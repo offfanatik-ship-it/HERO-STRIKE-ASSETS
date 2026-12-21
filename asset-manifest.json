@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "game": "HERO STRIKE 5V5",
+  "asset_directories": ["assets/characters", "assets/maps", "assets/textures", "assets/audio", "assets/ui", "assets/fx"],
+  "initial_content": {"character": "Shadow", "map": "Dust District"},
+  "packaging": "Copied into Godot project before import and bundled into Android APK."
+}
