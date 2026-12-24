@@ -41,10 +41,14 @@ namespace HeroStrike
         {
             if (controller == null || cameraRoot == null || (brPlayer != null && brPlayer.IsDead)) return;
             ReadTouch();
-            float mx = Input.GetAxis("Mouse X");
-            float my = Input.GetAxis("Mouse Y");
-            yaw += mx * 2.4f;
-            pitch = Mathf.Clamp(pitch - my * 2.0f, -15f, 65f);
+            // Do not let touch-to-mouse emulation rotate the camera from the left joystick.
+            if (Input.touchCount == 0)
+            {
+                float mx = Input.GetAxis("Mouse X");
+                float my = Input.GetAxis("Mouse Y");
+                yaw += mx * 2.4f;
+                pitch = Mathf.Clamp(pitch - my * 2.0f, -15f, 65f);
+            }
 
             Vector2 move = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             if (moveTouch.sqrMagnitude > .01f) move = moveTouch;
