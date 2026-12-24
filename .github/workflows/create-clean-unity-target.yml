@@ -1,0 +1,90 @@
+name: Create clean Unity WebGL target
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/create-clean-unity-target.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  create-target:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Create a separate WebGL build target
+        shell: bash
+        env:
+          UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
+          UNITY_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: "10171697256977"
+          UNITY_PROJECT_ID: "fb7f03d7-64bd-4ba9-9a11-8aead936edb3"
+        run: |
+          set -euo pipefail
+          BASE="https://build-automation.services.api.unity.com/v2/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
+          if [[ -z "$UNITY_KEY_ID" || -z "$UNITY_SECRET" ]]; then
+            echo "::error::Unity service account secrets are missing."
+            exit 1
+          fi
+
+          TARGETS="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/buildtargets?platform=webgl")"
+          SOURCE_ID="$(printf '%s' "$TARGETS" | jq -r '
+            (if type == "array" then . else (.buildTargets // .items // []) end)
+            | map(select((.platform // "" | ascii_downcase) == "webgl"))
+            | (map(select((.name // "" | ascii_downcase | contains("hero strike webgl fresh"))))
+               + map(select((.name // "" | ascii_downcase | contains("webgl"))))
+              )
+            | .[0].buildtargetid // .[0].buildTargetId // empty')"
+          if [[ -z "$SOURCE_ID" ]]; then
+            echo "::error::Could not find an existing WebGL target to copy settings from."
+            exit 1
+          fi
+
+          SOURCE="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/buildtargets/$SOURCE_ID")"
+          CONNECTION_ID="$(printf '%s' "$SOURCE" | jq -r '.connectionId // empty')"
+          if [[ -z "$CONNECTION_ID" ]]; then
+            echo "::error::The existing WebGL target has no source-control connectionId."
+            exit 1
+          fi
+
+          EXISTING_ID="$(printf '%s' "$TARGETS" | jq -r '
+            (if type == "array" then . else (.buildTargets // .items // []) end)
+            | map(select((.name // "") == "HERO STRIKE WebGL Clean Checkout"))
+            | .[0].buildtargetid // .[0].buildTargetId // empty')"
+          if [[ -n "$EXISTING_ID" ]]; then
+            echo "Clean target already exists: $EXISTING_ID"
+            exit 0
+          fi
+
+          PAYLOAD="$(printf '%s' "$SOURCE" | jq '
+            {
+              connectionId: .connectionId,
+              name: "HERO STRIKE WebGL Clean Checkout",
+              createdBy: "ui",
+              platform: "webgl",
+              targetType: (.targetType // "normal"),
+              enabled: true,
+              generateProjectPreview3D: (.generateProjectPreview3D // false),
+              scenePreview: (.scenePreview // false),
+              settings: (.settings // {})
+            }
+            | .settings.remoteCacheStrategy = "none"
+            | if (.settings.scm | type) == "object" then .settings.scm.branch = "unity-clean-checkout" else . end
+          ')"
+
+          echo "Creating a new isolated Unity WebGL target from the existing target settings..."
+          RESPONSE="$(curl --fail-with-body -sS -X POST -u "$UNITY_KEY_ID:$UNITY_SECRET" \
+            -H "Content-Type: application/json" \
+            --data-binary "$PAYLOAD" \
+            "$BASE/buildtargets")"
+          printf '%s' "$RESPONSE" | jq '{name, buildtargetid, platform, enabled, connectionId}'
+          NEW_ID="$(printf '%s' "$RESPONSE" | jq -r '.buildtargetid // .buildTargetId // empty')"
+          if [[ -z "$NEW_ID" ]]; then
+            echo "::error::Unity response did not contain a build target ID."
+            printf '%s\n' "$RESPONSE" | jq .
+            exit 1
+          fi
+          echo "Created isolated build target: $NEW_ID"
