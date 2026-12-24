@@ -88,3 +88,5 @@ jobs:
             exit 1
           fi
           echo "Created isolated build target: $NEW_ID"
+
+# Trigger a fresh execution after enabling the workflow.
