@@ -1,0 +1,82 @@
+name: Inspect Golden Pavilion import compatibility
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/inspect-golden-pavilion.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Inspect Unity package paths, types, and collisions
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import tarfile, pathlib, collections, json, os
+          pkg = pathlib.Path("UnityProject/Assets/ExternalAssets/GoldenPavilion/GoldenPavilion_Kinkakuji_v1.0.0.unitypackage")
+          project = pathlib.Path("UnityProject/Assets")
+          report = []
+          counts = collections.Counter()
+          collisions = []
+          unsafe = []
+          missing_pathnames = []
+          with tarfile.open(pkg, "r:gz") as tf:
+              members = tf.getmembers()
+              by_guid = collections.defaultdict(dict)
+              for m in members:
+                  parts = pathlib.PurePosixPath(m.name).parts
+                  if len(parts) == 2:
+                      by_guid[parts[0]][parts[1]] = m
+              for guid, entries in sorted(by_guid.items()):
+                  p = entries.get("pathname")
+                  if not p:
+                      missing_pathnames.append(guid)
+                      continue
+                  f = tf.extractfile(p)
+                  raw = f.read().decode("utf-8", "replace").strip()
+                  rel = pathlib.PurePosixPath(raw)
+                  if rel.is_absolute() or ".." in rel.parts:
+                      unsafe.append(raw)
+                      continue
+                  if rel.parts and rel.parts[0] == "Assets":
+                      rel = pathlib.PurePosixPath(*rel.parts[1:])
+                  target = project / "GoldenPavilionImported" / pathlib.Path(*rel.parts)
+                  if target.exists():
+                      collisions.append(str(target))
+                  ext = pathlib.Path(raw).suffix.lower() or "[no extension]"
+                  counts[ext] += 1
+                  asset = entries.get("asset")
+                  size = asset.size if asset else 0
+                  report.append({"guid":guid,"pathname":raw,"extension":ext,"bytes":size,"target":str(target)})
+          pathlib.Path("golden-pavilion-import-report.json").write_text(json.dumps({
+              "asset_count":len(report),"extension_counts":counts,"collisions":collisions,
+              "unsafe_paths":unsafe,"missing_pathnames":missing_pathnames,"assets":report
+          }, indent=2, default=dict))
+          print("Assets in package:", len(report))
+          print("File types:", dict(counts))
+          print("Existing path collisions:", len(collisions))
+          print("Unsafe paths:", len(unsafe))
+          print("Missing pathnames:", len(missing_pathnames))
+          print("Scenes:", [x["pathname"] for x in report if x["extension"] == ".unity"])
+          print("Materials:", [x["pathname"] for x in report if x["extension"] == ".mat"][:50])
+          print("Shaders:", [x["pathname"] for x in report if x["extension"] == ".shader"][:50])
+          print("Large files:", [x for x in report if x["bytes"] > 20*1024*1024][:30])
+          if unsafe or missing_pathnames:
+              raise SystemExit("Package structure is not safe to import automatically")
+          PY
+      - name: Upload import compatibility report
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-pavilion-import-compatibility
+          path: golden-pavilion-import-report.json
