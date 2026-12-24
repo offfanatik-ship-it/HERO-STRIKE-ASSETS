@@ -8,4 +8,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Bootstrap.unity
     guid: a07b1d2c3e4f567890123456789abcde
+  - enabled: 1
+    path: Assets/GoldenPavilion/GoldenPavilion/Scenes/GoldenPavilion.unity
+    guid: c6400d6a69d9e744ab4e7865f0b92a48
   m_configObjects: {}
