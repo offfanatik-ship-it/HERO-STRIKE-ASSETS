@@ -24,7 +24,6 @@ namespace HeroStrike
         private const int TreeCount = 90;
 #endif
         private const float TerrainMaxHeight = 42f;
-        private Terrain activeTerrain;
         private float dustGroundHeight;
         private static readonly Dictionary<Color, Material> MaterialCache = new Dictionary<Color, Material>();
         private static Material runtimeLitTemplate;
@@ -107,26 +106,7 @@ namespace HeroStrike
 
         private void CreateTerrain()
         {
-            // Prefer the editable TerrainData generated from ambientCG Terrain001.
-            TerrainData sourceTerrain = Resources.Load<TerrainData>("Terrain001/Terrain001_Data");
-            if (sourceTerrain != null)
-            {
-                GameObject terrainObject = Terrain.CreateTerrainGameObject(sourceTerrain);
-                terrainObject.name = "Battle Island - Terrain001 5km Editable Terrain";
-                terrainObject.transform.position = new Vector3(-WorldHalfSize, 0f, -WorldHalfSize);
-                activeTerrain = terrainObject.GetComponent<Terrain>();
-                activeTerrain.heightmapPixelError = 20f;
-                activeTerrain.basemapDistance = 1500f;
-                activeTerrain.drawInstanced = true;
-                Material terrainMaterial = Resources.Load<Material>("Terrain001/Terrain001_Material");
-                if (terrainMaterial != null)
-                    activeTerrain.materialTemplate = terrainMaterial;
-                terrainObject.isStatic = true;
-                Debug.Log("HERO STRIKE: loaded editable Terrain001 5km x 5km Unity Terrain.");
-                return;
-            }
-
-            Debug.LogWarning("HERO STRIKE: Terrain001 TerrainData is missing; using the lightweight procedural fallback terrain.");
+            // Use the built-in lightweight procedural terrain; no external map assets are required.
             GameObject terrain = new GameObject("Battle Island - Procedural Terrain 5km");
             MeshFilter filter = terrain.AddComponent<MeshFilter>();
             MeshRenderer renderer = terrain.AddComponent<MeshRenderer>();
@@ -177,9 +157,6 @@ namespace HeroStrike
 
         private float TerrainHeight(float x, float z)
         {
-            if (activeTerrain != null)
-                return activeTerrain.SampleHeight(new Vector3(x, 0f, z));
-
             float broad = Mathf.PerlinNoise((x + 1400f) * .00115f, (z + 900f) * .00115f);
             float detail = Mathf.PerlinNoise((x - 310f) * .0042f, (z + 170f) * .0042f);
             float hills = (broad - .48f) * TerrainMaxHeight + (detail - .5f) * 5.5f;
@@ -224,8 +201,6 @@ namespace HeroStrike
             // place on this flat, readable 900 m x 900 m urban blockout.
             dustGroundHeight = TerrainHeight(0f, 0f);
 
-            // Do not cover the imported Terrain001 landscape with a flat placeholder plane.
-            // Keep the Dust District cover/buildings on top of the real heightmap terrain.
 
             Color sandstone = new Color(.69f, .57f, .40f);
             Color darkStone = new Color(.42f, .37f, .30f);
