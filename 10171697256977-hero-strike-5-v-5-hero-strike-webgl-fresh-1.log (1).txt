@@ -1,0 +1,267 @@
+Running as SYSTEM
+Running Prebuild steps
+In quiet period, build will start momentarily...
+[2026-12-24T16:51:51Z] - INFO: Initializing disk
+Current Partition Information:
+MSFT_Partition (ObjectId = "{1}\\bot-mYF7MRU\root/Microsoft/Windows...)
+OS disk unallocated bytes: 0
+OS disk already fully allocated (<1GB free) - C: at max, skipping Get-PartitionSupportedSize + resize
+[2026-12-24T16:51:54Z] - INFO: Finished disk initialization
+[2026-12-24T16:51:54Z] - INFO: Mounting Unity Version: 6000_0_58f2
+[2026-12-24T16:51:55Z] - INFO: Mounting NAS (Azure File Share)
+[2026-12-24T16:51:55Z] - INFO: Network connectivity confirmed
+[2026-12-24T16:51:55Z] - INFO: Using managed identity authentication
+[2026-12-24T16:51:55Z] - INFO: Setting managed identity credentials (attempt 1 of 3)
+[2026-12-24T16:51:56Z] - INFO: Managed identity credentials set successfully
+[2026-12-24T16:51:56Z] - INFO: Kerberos ticket found in cache
+[2026-12-24T16:52:01Z] - INFO: Mounting NAS drive (attempt 1 of 3)
+The network connection could not be found.
+More help is available by typing NET HELPMSG 2250.
+[2026-12-24T16:52:02Z] - INFO: Successfully mounted NAS drive using managed identity authentication
+Mounting WIM image (attempt 1 of 3)...
+WIM image mounted successfully
+[2026-12-24T16:53:00Z] - INFO: Re-stamping mounted editor tool mtimes
+Re-stamped 6379 directories and 0 future-dated of 70754 files under C:\Mount\Unity\Data in 7.5s, left 0 reparse point(s) alone
+RESTAMP root=C:\Mount\Unity\Data dirs=6379 dfail=0 verify_ok=6379 verify_bad=0 files=0/70754 ffail=0 rpskip=0 listfail=0 trunc=0 secs=7.5
+RESTAMP-SUMMARY roots=1 dirs=6379 dfail=0 verify_ok=6379 verify_bad=0 ffail=0 rpskip=0 listfail=0 trunc=0
+[2026-12-24T16:53:08Z] - INFO: Finished re-stamping mounted editor tool mtimes
+[2026-12-24T16:53:08Z] - INFO: Installing WebGL emcc import shield
+emcc shield installed into C:\Mount\Unity\Data\PlaybackEngines\WebGLSupport\BuildTools\Emscripten\.emscripten
+emcc shield: 1 installed, 0 already present, 0 failed
+[2026-12-24T16:53:09Z] - INFO: Finished installing WebGL emcc import shield
+[2026-12-24T16:53:09Z] - INFO: Copying UnityLinker editor folders to local disk
+LOCALCOPY dir=Managed files=264 mb=67 secs=0.8 result=ok
+LOCALCOPY dir=il2cpp files=2060 mb=124 secs=2.6 result=ok
+[2026-12-24T16:53:13Z] - INFO: Finished copying UnityLinker editor folders to local disk
+[2026-12-24T16:53:13Z] - INFO: Copying Emscripten to local disk
+LOCALCOPY dir=Emscripten\emscripten files=4721 mb=88 secs=7.2 result=ok
+LOCALCOPY dir=Emscripten\python files=618 mb=33 secs=0.8 result=ok
+[2026-12-24T16:53:21Z] - INFO: Finished copying Emscripten to local disk
+[2026-12-24T16:53:22Z] - INFO: Finished Mounting Unity Version
+[warning] Warning! PATH is not properly set up, /home/buildbot/.rvm/gems/ruby-3.3.5/bin is not at first place.
+         <log>Usually this is caused by shell initialization files. Search for <code>PATH=...</code> entries.
+         You can also re-add RVM to your profile by running: <code>rvm get stable --auto-dotfiles</code>
+         To fix it temporarily in this shell session run: <code>rvm use ruby-3.3.5</code>
+[error]          To ignore this error add <code>rvm_silence_path_mismatch_check_flag=1</code> to your <code>~/.rvmrc</code> file.
+Using /home/buildbot/.rvm/gems/ruby-3.3.5
+[2026-12-24T16:53:29Z] - INFO: Beginning dependency updates
+[2026-12-24T16:53:32Z] - INFO: Installing latest BVR version.
+1 gem installed
+[2026-12-24T16:53:45Z] - INFO: Removing BVR 7.6.75.3.3.5
+Successfully uninstalled bvr-7.6.75.3.3.5
+[2026-12-24T16:53:46Z] - INFO: BuildPack DLL 'buildpack-aef7795.zip' already on disk, skipping download
+Requesting Unity licenses for this machine...
+[2026-12-24T16:54:05.004Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++++++++++++++++++++++
+[2026-12-24T16:54:05.004Z] - 7.6.76.3.3.5 - INFO: + Acquiring Unity License
+[2026-12-24T16:54:05.005Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++++++++++++++++++++++
+[2026-12-24T16:54:05.013Z] - 7.6.76.3.3.5 - INFO: Attempting to activate a token based license
+[2026-12-24T16:54:12.526Z] - 7.6.76.3.3.5 - INFO: BVR_LICENSE_ACTIVATION {"event":"bvr_license_activation","metric":"unity.cloud.bvr.license.token","count":1,"tags":{"businessunit":"cs","platform":"windows","product":"cloudbuild","role":"license","env":"production","provider":"AzureMounted","licensetype":"token"}}
+[2026-12-24T16:54:13.102Z] - 7.6.76.3.3.5 - INFO: [24/Dec/2026:16:54:12] Sent Unity activation metrics
+[2026-12-24T16:54:13.219Z] - 7.6.76.3.3.5 - INFO: Sent Unity activation metric to Kronus
+[2026-12-24T16:54:13Z] - INFO: Finished updating dependencies
+[2026-12-24T16:54:28.437Z] - 7.6.76.3.3.5 - INFO: CA bundle filter: source=/etc/pki/tls/cert.pem before=136 after=136 unparsable=0 dropped=[]
+[2026-12-24T16:54:28.455Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++ SECTION ++++++++++++++++++++
+[2026-12-24T16:54:28.455Z] - 7.6.76.3.3.5 - INFO: + Configuring Build Attempt
+[2026-12-24T16:54:28.455Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++ SECTION ++++++++++++++++++++
+[2026-12-24T16:54:28.456Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++++++++++++++++++++++
+[2026-12-24T16:54:28.456Z] - 7.6.76.3.3.5 - INFO: + Updating Pre-Build Status
+[2026-12-24T16:54:28.457Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++++++++++++++++++++++
+[2026-12-24T16:54:29.062Z] - 7.6.76.3.3.5 - INFO: prebuildstatus finished successfully.
+[2026-12-24T16:54:29.062Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++++++++++++++++++++++
+[2026-12-24T16:54:29.062Z] - 7.6.76.3.3.5 - INFO: + Setting run time variables
+[2026-12-24T16:54:29.062Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++++++++++++++++++++++
+[2026-12-24T16:54:29.460Z] - 7.6.76.3.3.5 - INFO: Measured disk BUILD_PATH/p: 549162299392 bytes total, 266715164672 used
+[2026-12-24T16:54:29.467Z] - 7.6.76.3.3.5 - INFO: Setting up SSH keys using ssh-agent
+[2026-12-24T16:54:29.790Z] - 7.6.76.3.3.5 - INFO: SSH key added to agent
+[2026-12-24T16:54:40.423Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++ SECTION ++++++++++++++++++++
+[2026-12-24T16:54:40.423Z] - 7.6.76.3.3.5 - INFO: + Checking out Source Code
+[2026-12-24T16:54:40.423Z] - 7.6.76.3.3.5 - INFO: ++++++++++++++++++++ SECTION ++++++++++++++++++++
+[2026-12-24T16:54:40.427Z] - 7.6.76.3.3.5 - INFO: SCM Checkout
+[2026-12-24T16:54:40.431Z] - 7.6.76.3.3.5 - INFO: GIT PAT: Checkout project...
+[2026-12-24T16:54:40.989Z] - 7.6.76.3.3.5 - INFO: GIT: git version (2.44.0)
+[2026-12-24T16:54:40.989Z] - 7.6.76.3.3.5 - INFO: GIT PAT: Checking out https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS.git/main with depth of -1
+[2026-12-24T16:54:46.659Z] - 7.6.76.3.3.5 - INFO: GIT: Checking out via URI...
+[2026-12-24T16:54:46.659Z] - 7.6.76.3.3.5 - INFO: Attempt 1 of 5 to clone repository.
+[2026-12-24T16:54:46.659Z] - 7.6.76.3.3.5 - INFO: GIT: No .git folder was found in BUILD_PATH/p. Cloning repository.
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:297:in `block in command_line_result'
+    <internal:kernel>:90:in `tap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:292:in `command_line_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:283:in `process_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:200:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/lib.rb:1963:in `command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/lib.rb:156:in `clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/base.rb:24:in `clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git.rb:196:in `clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:221:in `block in fresh_clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:406:in `timed'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:221:in `fresh_clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:98:in `block (2 levels) in clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:83:in `block in clone_with_retry'
+    <internal:kernel>:187:in `loop'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:75:in `clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:60:in `clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/****_scm.rb:55:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/source_control_manager.rb:31:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:95:in `block (2 levels) in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:94:in `block in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:73:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/command.rb:27:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/invocation.rb:126:in `invoke_command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor.rb:369:in `dispatch'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/base.rb:444:in `start'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/bin/source-control:11:in `<main>'
+[2026-12-24T16:54:51.795Z] - 7.6.76.3.3.5 - INFO: Attempt 2 of 5 to clone repository.
+[2026-12-24T16:54:51.795Z] - 7.6.76.3.3.5 - INFO: GIT: Found existing .git folder in BUILD_PATH/p.
+[2026-12-24T16:54:53.511Z] - 7.6.76.3.3.5 - INFO: Fetched remote changes for main in 0 seconds.
+[2026-12-24T16:54:53.847Z] - 7.6.76.3.3.5 - INFO: Finished force clean of repo in 0 seconds.
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:297:in `block in command_line_result'
+    <internal:kernel>:90:in `tap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:292:in `command_line_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:283:in `process_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:200:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/lib.rb:1963:in `command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/git_lib.rb:41:in `stash'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/git_lib.rb:91:in `stash'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:72:in `block in checkout_existing_remote'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:406:in `timed'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:72:in `checkout_existing_remote'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:94:in `block (2 levels) in clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:83:in `block in clone_with_retry'
+    <internal:kernel>:187:in `loop'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:75:in `clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:60:in `clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/****_scm.rb:55:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/source_control_manager.rb:31:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:95:in `block (2 levels) in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:94:in `block in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:73:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/command.rb:27:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/invocation.rb:126:in `invoke_command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor.rb:369:in `dispatch'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/base.rb:444:in `start'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/bin/source-control:11:in `<main>'
+[2026-12-24T16:54:55.100Z] - 7.6.76.3.3.5 - INFO: Attempt 3 of 5 to clone repository.
+[2026-12-24T16:54:55.100Z] - 7.6.76.3.3.5 - INFO: GIT: Found existing .git folder in BUILD_PATH/p.
+[2026-12-24T16:54:56.824Z] - 7.6.76.3.3.5 - INFO: Fetched remote changes for main in 0 seconds.
+[2026-12-24T16:54:57.157Z] - 7.6.76.3.3.5 - INFO: Finished force clean of repo in 0 seconds.
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:297:in `block in command_line_result'
+    <internal:kernel>:90:in `tap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:292:in `command_line_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:283:in `process_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:200:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/lib.rb:1963:in `command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/git_lib.rb:41:in `stash'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/git_lib.rb:91:in `stash'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:72:in `block in checkout_existing_remote'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:406:in `timed'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:72:in `checkout_existing_remote'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:94:in `block (2 levels) in clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:83:in `block in clone_with_retry'
+    <internal:kernel>:187:in `loop'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:75:in `clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:60:in `clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/****_scm.rb:55:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/source_control_manager.rb:31:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:95:in `block (2 levels) in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:94:in `block in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:73:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/command.rb:27:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/invocation.rb:126:in `invoke_command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor.rb:369:in `dispatch'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/base.rb:444:in `start'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/bin/source-control:11:in `<main>'
+[2026-12-24T16:54:58.476Z] - 7.6.76.3.3.5 - INFO: Attempt 4 of 5 to clone repository.
+[2026-12-24T16:54:58.476Z] - 7.6.76.3.3.5 - INFO: GIT: Found existing .git folder in BUILD_PATH/p.
+[2026-12-24T16:55:00.155Z] - 7.6.76.3.3.5 - INFO: Fetched remote changes for main in 0 seconds.
+[2026-12-24T16:55:00.490Z] - 7.6.76.3.3.5 - INFO: Finished force clean of repo in 0 seconds.
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:297:in `block in command_line_result'
+    <internal:kernel>:90:in `tap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:292:in `command_line_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:283:in `process_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:200:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/lib.rb:1963:in `command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/git_lib.rb:41:in `stash'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/git_lib.rb:91:in `stash'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:72:in `block in checkout_existing_remote'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:406:in `timed'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:72:in `checkout_existing_remote'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:94:in `block (2 levels) in clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:83:in `block in clone_with_retry'
+    <internal:kernel>:187:in `loop'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:75:in `clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:60:in `clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/****_scm.rb:55:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/source_control_manager.rb:31:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:95:in `block (2 levels) in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:94:in `block in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:73:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/command.rb:27:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/invocation.rb:126:in `invoke_command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor.rb:369:in `dispatch'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/base.rb:444:in `start'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/bin/source-control:11:in `<main>'
+[2026-12-24T16:55:01.778Z] - 7.6.76.3.3.5 - INFO: Attempt 5 of 5 to clone repository.
+[2026-12-24T16:55:01.778Z] - 7.6.76.3.3.5 - INFO: GIT: Found existing .git folder in BUILD_PATH/p.
+[2026-12-24T16:55:03.478Z] - 7.6.76.3.3.5 - INFO: Fetched remote changes for main in 0 seconds.
+[2026-12-24T16:55:03.814Z] - 7.6.76.3.3.5 - INFO: Finished force clean of repo in 0 seconds.
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:297:in `block in command_line_result'
+    <internal:kernel>:90:in `tap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:292:in `command_line_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:283:in `process_result'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/command_line.rb:200:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/git-4.0.6/lib/git/lib.rb:1963:in `command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/git_lib.rb:41:in `stash'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/git_lib.rb:91:in `stash'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:72:in `block in checkout_existing_remote'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:406:in `timed'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/git/checkout.rb:72:in `checkout_existing_remote'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:94:in `block (2 levels) in clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:83:in `block in clone_with_retry'
+    <internal:kernel>:187:in `loop'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:75:in `clone_with_retry'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/checkout.rb:60:in `clone'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/managers/****/****_scm.rb:55:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/source_control_manager.rb:31:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:95:in `block (2 levels) in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:94:in `block in checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/utils/timing.rb:27:in `wrap'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/lib/source-control/cli.rb:73:in `checkout'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/command.rb:27:in `run'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/invocation.rb:126:in `invoke_command'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor.rb:369:in `dispatch'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/thor-0.19.4/lib/thor/base.rb:444:in `start'
+    /home/buildbot/.rvm/gems/ruby-3.3.5/gems/bvr-7.6.76.3.3.5/bin/source-control:11:in `<main>'
+[error] [2026-12-24T16:55:05.035Z] - 7.6.76.3.3.5 - ERROR: GIT PAT: Error during checkout: Exceeded maximum retries for git
+[error] [2026-12-24T16:55:05.036Z] - 7.6.76.3.3.5 - ERROR: Checkout failed: Exceeded maximum retries for git
+Build failed. Please check the log for further details.
+[warning] Warning! PATH is not properly set up, /home/buildbot/.rvm/gems/ruby-3.3.5/bin is not at first place.
+         <log>Usually this is caused by shell initialization files. Search for <code>PATH=...</code> entries.
+         You can also re-add RVM to your profile by running: <code>rvm get stable --auto-dotfiles</code>
+         To fix it temporarily in this shell session run: <code>rvm use ruby-3.3.5</code>
+[error]          To ignore this error add <code>rvm_silence_path_mismatch_check_flag=1</code> to your <code>~/.rvmrc</code> file.
+Using /home/buildbot/.rvm/gems/ruby-3.3.5
+[2026-12-24T16:55:28.271Z] - 7.6.76.3.3.5 - INFO: CA bundle filter: source=/etc/pki/tls/cert.pem before=136 after=136 unparsable=0 dropped=[]
+[2026-12-24T16:55:39.109Z] - 7.6.76.3.3.5 - INFO: postbuildsteps finished successfully
+[2026-12-24T16:55:49.492Z] - 7.6.76.3.3.5 - INFO: CA bundle filter: source=/etc/pki/tls/cert.pem before=136 after=136 unparsable=0 dropped=[]
+[2026-12-24T16:56:00.331Z] - 7.6.76.3.3.5 - INFO: postbuildstatus finished successfully.
+Build step 'Execute scripts' marked build as failure
+[error] Finished: FAILURE
