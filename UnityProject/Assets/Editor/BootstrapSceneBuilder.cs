@@ -68,14 +68,28 @@ namespace HeroStrike.Editor
 
             if (pipeline == null)
             {
-                pipeline = UniversalRenderPipelineAsset.Create(rendererData);
-                if (pipeline == null)
+                // URP 17.0 does not expose the later UniversalRenderPipelineAsset.Create API.
+                // Build the asset with the serialized renderer list supported by URP 17.0.
+                pipeline = ScriptableObject.CreateInstance<UniversalRenderPipelineAsset>();
+                pipeline.name = "HERO STRIKE URP";
+
+                var pipelineSettings = new SerializedObject(pipeline);
+                SerializedProperty rendererList = pipelineSettings.FindProperty("m_RendererDataList");
+                if (rendererList == null)
                 {
-                    Debug.LogError("HERO STRIKE: could not create the URP Pipeline Asset.");
+                    Debug.LogError("HERO STRIKE: URP 17.0 renderer list property was not found.");
+                    DestroyImmediate(pipeline);
                     return;
                 }
 
-                pipeline.name = "HERO STRIKE URP";
+                rendererList.arraySize = 1;
+                rendererList.GetArrayElementAtIndex(0).objectReferenceValue = rendererData;
+
+                SerializedProperty defaultRenderer = pipelineSettings.FindProperty("m_DefaultRendererIndex");
+                if (defaultRenderer != null)
+                    defaultRenderer.intValue = 0;
+
+                pipelineSettings.ApplyModifiedPropertiesWithoutUndo();
                 AssetDatabase.CreateAsset(pipeline, PipelineAssetPath);
             }
 
