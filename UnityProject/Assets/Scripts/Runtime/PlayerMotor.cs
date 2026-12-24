@@ -14,6 +14,12 @@ namespace HeroStrike
         private bool fireTouchHeld;
         private bool fireTouchWasHeld;
         private bool jumpTouch;
+        private int joystickFingerId = -1;
+        private int cameraFingerId = -1;
+        private Vector2 joystickScreenPosition;
+
+        public Vector2 JoystickScreenPosition => joystickScreenPosition;
+        public bool IsJoystickActive => joystickFingerId >= 0;
 
         public float Health => brPlayer != null ? brPlayer.CurrentHealth : 100f;
         public int Ammo => combat != null ? combat.CurrentAmmo : 0;
@@ -66,27 +72,58 @@ namespace HeroStrike
         private void ReadTouch()
         {
             moveTouch = Vector2.zero;
-            float hudButtonWidth = Mathf.Clamp(Screen.width * .19f, 112f, 170f);
-            float hudButtonLeft = Screen.width - hudButtonWidth - 28f;
-            const float hudButtonTouchHeight = 250f;
+            float buttonWidth = Mathf.Clamp(Screen.width * .19f, 112f, 170f);
+            float buttonLeft = Screen.width - buttonWidth - 18f;
+            const float buttonTouchHeight = 250f;
+            Vector2 joystickCenter = new Vector2(Screen.width * .18f, Screen.height * .22f);
+            float joystickRadius = Mathf.Clamp(Screen.height * .13f, 58f, 92f);
+            joystickScreenPosition = joystickCenter;
 
             for (int i = 0; i < Input.touchCount; i++)
             {
-                Touch t = Input.GetTouch(i);
+                Touch touch = Input.GetTouch(i);
 
-                // Do not interpret touches on the right-side HUD buttons as camera drags.
-                bool overHudButtons = t.position.x >= hudButtonLeft && t.position.y <= hudButtonTouchHeight;
-                if (overHudButtons) continue;
-
-                if (t.position.x < Screen.width * .42f)
+                if (touch.phase == TouchPhase.Began)
                 {
-                    Vector2 center = new Vector2(Screen.width * .20f, Screen.height * .22f);
-                    moveTouch = Vector2.ClampMagnitude((t.position - center) / (Screen.height * .14f), 1f);
+                    // Left lower quadrant is reserved exclusively for movement.
+                    if (joystickFingerId < 0 && touch.position.x < Screen.width * .44f &&
+                        touch.position.y < Screen.height * .58f)
+                    {
+                        joystickFingerId = touch.fingerId;
+                    }
+                    // Right half is reserved for camera look, except the right-side action buttons.
+                    else if (cameraFingerId < 0 && touch.position.x >= Screen.width * .44f &&
+                             !(touch.position.x >= buttonLeft && touch.position.y <= buttonTouchHeight))
+                    {
+                        cameraFingerId = touch.fingerId;
+                    }
                 }
-                else if (t.phase == TouchPhase.Moved)
+
+                if (touch.fingerId == joystickFingerId)
                 {
-                    yaw += t.deltaPosition.x * .12f;
-                    pitch = Mathf.Clamp(pitch - t.deltaPosition.y * .10f, -15f, 65f);
+                    if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                    {
+                        joystickFingerId = -1;
+                        moveTouch = Vector2.zero;
+                        joystickScreenPosition = joystickCenter;
+                    }
+                    else
+                    {
+                        Vector2 offset = Vector2.ClampMagnitude(touch.position - joystickCenter, joystickRadius);
+                        moveTouch = offset / joystickRadius;
+                        joystickScreenPosition = joystickCenter + offset;
+                    }
+                }
+
+                if (touch.fingerId == cameraFingerId)
+                {
+                    if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                        cameraFingerId = -1;
+                    else if (touch.phase == TouchPhase.Moved)
+                    {
+                        yaw += touch.deltaPosition.x * .12f;
+                        pitch = Mathf.Clamp(pitch - touch.deltaPosition.y * .10f, -15f, 65f);
+                    }
                 }
             }
         }
