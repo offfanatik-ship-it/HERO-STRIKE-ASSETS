@@ -17,8 +17,10 @@ namespace HeroStrike
         private int joystickFingerId = -1;
         private int cameraFingerId = -1;
         private Vector2 joystickScreenPosition;
+        private Vector2 joystickOriginPosition;
 
         public Vector2 JoystickScreenPosition => joystickScreenPosition;
+        public Vector2 JoystickOriginScreenPosition => joystickOriginPosition;
         public bool IsJoystickActive => joystickFingerId >= 0;
 
         public float Health => brPlayer != null ? brPlayer.CurrentHealth : 100f;
@@ -55,7 +57,10 @@ namespace HeroStrike
             if ((Input.GetKeyDown(KeyCode.Space) || jumpTouch) && controller.isGrounded) verticalVelocity = 8.2f;
             jumpTouch = false;
             controller.Move((direction * speed + Vector3.up * verticalVelocity) * Time.deltaTime);
-            if (direction.sqrMagnitude > .02f) transform.rotation = Quaternion.Euler(0, yaw, 0);
+            // Rotate the character toward its actual travel direction. Camera yaw is
+            // independent and changes only from right-side look input.
+            if (direction.sqrMagnitude > .02f)
+                transform.rotation = Quaternion.LookRotation(direction.normalized, Vector3.up);
 
             Vector3 look = Quaternion.Euler(pitch, yaw, 0) * new Vector3(0, 0, -5.2f);
             cameraRoot.position = transform.position + Vector3.up * 2.25f + look;
@@ -75,9 +80,13 @@ namespace HeroStrike
             float buttonWidth = Mathf.Clamp(Screen.width * .19f, 112f, 170f);
             float buttonLeft = Screen.width - buttonWidth - 18f;
             const float buttonTouchHeight = 250f;
-            Vector2 joystickCenter = new Vector2(Screen.width * .18f, Screen.height * .22f);
+            Vector2 defaultJoystickCenter = new Vector2(Screen.width * .18f, Screen.height * .22f);
             float joystickRadius = Mathf.Clamp(Screen.height * .13f, 58f, 92f);
-            joystickScreenPosition = joystickCenter;
+            if (joystickFingerId < 0)
+            {
+                joystickOriginPosition = defaultJoystickCenter;
+                joystickScreenPosition = defaultJoystickCenter;
+            }
 
             for (int i = 0; i < Input.touchCount; i++)
             {
@@ -85,14 +94,16 @@ namespace HeroStrike
 
                 if (touch.phase == TouchPhase.Began)
                 {
-                    // Left lower quadrant is reserved exclusively for movement.
-                    if (joystickFingerId < 0 && touch.position.x < Screen.width * .44f &&
-                        touch.position.y < Screen.height * .58f)
+                    // The entire left half is movement-only. The touch point becomes
+                    // the temporary joystick origin, so the right half never drives movement.
+                    if (joystickFingerId < 0 && touch.position.x < Screen.width * .5f)
                     {
                         joystickFingerId = touch.fingerId;
+                        joystickOriginPosition = touch.position;
+                        joystickScreenPosition = touch.position;
                     }
-                    // Right half is reserved for camera look, except the right-side action buttons.
-                    else if (cameraFingerId < 0 && touch.position.x >= Screen.width * .44f &&
+                    // The entire right half controls camera look, except action-button hit areas.
+                    else if (cameraFingerId < 0 && touch.position.x >= Screen.width * .5f &&
                              !(touch.position.x >= buttonLeft && touch.position.y <= buttonTouchHeight))
                     {
                         cameraFingerId = touch.fingerId;
@@ -105,13 +116,14 @@ namespace HeroStrike
                     {
                         joystickFingerId = -1;
                         moveTouch = Vector2.zero;
-                        joystickScreenPosition = joystickCenter;
+                        joystickOriginPosition = defaultJoystickCenter;
+                        joystickScreenPosition = defaultJoystickCenter;
                     }
                     else
                     {
-                        Vector2 offset = Vector2.ClampMagnitude(touch.position - joystickCenter, joystickRadius);
+                        Vector2 offset = Vector2.ClampMagnitude(touch.position - joystickOriginPosition, joystickRadius);
                         moveTouch = offset / joystickRadius;
-                        joystickScreenPosition = joystickCenter + offset;
+                        joystickScreenPosition = joystickOriginPosition + offset;
                     }
                 }
 
