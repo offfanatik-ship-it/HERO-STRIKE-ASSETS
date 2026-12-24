@@ -1,22 +1,16 @@
-# HERO STRIKE 5V5 — Shared Game Assets
+# HERO STRIKE 5V5 — Unity project and shared assets
 
-This repository stores real 3D assets used by the Android build. The build workflow copies `assets/` into the Godot project before APK export, so included files can be packaged offline inside the APK (no runtime download is required).
+The Unity 6 Android project is stored in **`UnityProject/`**. Its root contains the required `Assets/`, `Packages/` and `ProjectSettings/` folders.
 
-## Current 3D files
+## Unity Build Automation
+- Repository: `offfanatik-ship-it/HERO-STRIKE-ASSETS`
+- Project subfolder path: `UnityProject`
+- Unity version: `6000.0.34f1` (or auto-detect from ProjectVersion.txt)
+- Target platform: Android
+- Output: APK (disable AAB output)
 
-- `assets/characters/shadow_base_soldier.glb` — CC0 stylized humanoid soldier base model. This is a starting mesh for the Shadow skin, not yet a finished Shadow-specific character.
-- `assets/maps/building-type-a.glb` through `building-type-d.glb` — four Kenney City Kit building models.
-- `assets/maps/fence-1x4.glb`, `assets/maps/driveway-long.glb` — environment props.
-- `assets/textures/kenney-city-colormap.png` — Kenney texture atlas.
+## Shared source assets
+The original shared asset library remains in `assets/`, with license copies in `licenses/`. Unity-importable copies of the current character, building, prop and texture assets are also included under `UnityProject/Assets/Art/`.
 
-## License and sources
-
-The listed models and texture are CC0 / public-domain assets. Original sources and license copies:
-- Quaternius/Kenney character model via [Shooter Asset Library](https://github.com/Touhid-HZ/shooter-asset-library), license copy: `licenses/SHOOTER-ASSET-LIBRARY-LICENSE.txt`.
-- Kenney City Kit Suburban via [FPS Buildings Environment Kit](https://github.com/petroulacl/fps-buildings-env-kit), license copy: `licenses/KENNEY-CITY-KIT-LICENSE.txt`.
-
-See `asset-manifest.json` for file-level source metadata.
-
-## Important status
-
-The files are now stored here as real GLB/PNG binaries. Storing assets in this repository does not by itself place them into a playable scene: the Godot scene still needs to instantiate the buildings and character, set materials/collisions, and wire up player movement and camera. The APK build workflow copies the files into the project; gameplay integration must be tested separately.
+## Project status
+This repository contains an early Unity prototype. It is not yet a finished commercial game, and a successful Android build/device test has not yet been confirmed.

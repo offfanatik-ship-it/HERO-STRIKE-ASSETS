@@ -9,22 +9,29 @@
     "assets/ui",
     "assets/fx"
   ],
+  "unity_import_paths": [
+    "UnityProject/Assets/Art/Characters",
+    "UnityProject/Assets/Art/Maps",
+    "UnityProject/Assets/Art/Textures"
+  ],
   "initial_content": {
     "character": "Shadow",
     "map": "Dust District"
   },
-  "packaging": "Copied into Godot project before import and bundled into Android APK.",
+  "packaging": "Unity project lives in UnityProject/. Shared assets are mirrored into UnityProject/Assets/Art for Unity import; original source copies remain under assets/.",
   "assets": [
     {
       "path": "assets/characters/shadow_base_soldier.glb",
+      "unity_path": "UnityProject/Assets/Art/Characters/shadow_base_soldier.glb",
       "type": "character_base",
       "format": "glb",
       "license": "CC0-1.0",
       "source": "https://github.com/Touhid-HZ/shooter-asset-library/blob/main/assets/characters/q-toonshooter-character-soldier.glb",
-      "note": "Base humanoid model; needs Shadow-specific material/hood pass in Godot."
+      "note": "Base humanoid model; needs Shadow-specific material/hood pass and animation setup."
     },
     {
       "path": "assets/maps/building-type-a.glb",
+      "unity_path": "UnityProject/Assets/Art/Maps/building-type-a.glb",
       "type": "environment_building",
       "format": "glb",
       "license": "CC0-1.0",
@@ -32,6 +39,7 @@
     },
     {
       "path": "assets/maps/building-type-b.glb",
+      "unity_path": "UnityProject/Assets/Art/Maps/building-type-b.glb",
       "type": "environment_building",
       "format": "glb",
       "license": "CC0-1.0",
@@ -39,6 +47,7 @@
     },
     {
       "path": "assets/maps/building-type-c.glb",
+      "unity_path": "UnityProject/Assets/Art/Maps/building-type-c.glb",
       "type": "environment_building",
       "format": "glb",
       "license": "CC0-1.0",
@@ -46,6 +55,7 @@
     },
     {
       "path": "assets/maps/building-type-d.glb",
+      "unity_path": "UnityProject/Assets/Art/Maps/building-type-d.glb",
       "type": "environment_building",
       "format": "glb",
       "license": "CC0-1.0",
@@ -53,6 +63,7 @@
     },
     {
       "path": "assets/maps/fence-1x4.glb",
+      "unity_path": "UnityProject/Assets/Art/Maps/fence-1x4.glb",
       "type": "environment_prop",
       "format": "glb",
       "license": "CC0-1.0",
@@ -60,6 +71,7 @@
     },
     {
       "path": "assets/maps/driveway-long.glb",
+      "unity_path": "UnityProject/Assets/Art/Maps/driveway-long.glb",
       "type": "environment_prop",
       "format": "glb",
       "license": "CC0-1.0",
@@ -67,6 +79,7 @@
     },
     {
       "path": "assets/textures/kenney-city-colormap.png",
+      "unity_path": "UnityProject/Assets/Art/Textures/kenney-city-colormap.png",
       "type": "texture_atlas",
       "format": "png",
       "license": "CC0-1.0",
@@ -74,5 +87,5 @@
     }
   ],
   "license": "CC0-1.0 for listed model/texture assets; see licenses/",
-  "last_updated": "2026-12-22"
+  "last_updated": "2026-12-24"
 }
