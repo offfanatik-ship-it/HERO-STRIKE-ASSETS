@@ -157,7 +157,7 @@ namespace HeroStrike
                         cameraFingerId = -1;
                     else if (touch.phase == TouchPhase.Moved)
                     {
-                        yaw -= touch.deltaPosition.x * .12f; // Normal mobile look: swipe right rotates camera right.
+                        yaw += touch.deltaPosition.x * .12f; // Swipe right increases yaw and rotates the camera right.
                         pitch = Mathf.Clamp(pitch + touch.deltaPosition.y * .10f, -15f, 65f); // Swipe up/down follows the requested vertical camera direction.
                     }
                 }
