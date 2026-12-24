@@ -26,3 +26,5 @@ jobs:
           BASE="https://build-automation.services.api.unity.com/v2/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
           T="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/buildtargets/hero-strike-webgl-clean-checkout")"
           printf '%s' "$T" | jq '{name, buildtargetid, platform, enabled, connectionId, branch, settings: {remoteCacheStrategy: .settings.remoteCacheStrategy, unityVersion: .settings.unityVersion, autoDetectUnityVersion: .settings.autoDetectUnityVersion, scmBranch: .settings.scm.branch, scmUrl: .settings.scm.url}}'
+
+# Trigger verification.
