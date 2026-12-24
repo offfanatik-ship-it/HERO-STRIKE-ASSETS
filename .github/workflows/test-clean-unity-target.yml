@@ -71,3 +71,5 @@ jobs:
           exit 1
 
 # Trigger isolated clean checkout validation.
+
+# Trigger validation after removing Terrain001 from the clean-checkout branch.
