@@ -10,7 +10,7 @@ namespace HeroStrike
         public Transform Player { get; private set; }
         public BattleRoyaleSystem BattleRoyale { get; private set; }
 
-        private const float WorldHalfSize = 1000f;
+        private const float WorldHalfSize = 2500f;
 #if UNITY_WEBGL && !UNITY_EDITOR
         // Lower scene density keeps the first browser build responsive on Android phones.
         private const int TerrainResolution = 65;
@@ -24,6 +24,7 @@ namespace HeroStrike
         private const int TreeCount = 90;
 #endif
         private const float TerrainMaxHeight = 42f;
+        private Terrain activeTerrain;
         private static readonly Dictionary<Color, Material> MaterialCache = new Dictionary<Color, Material>();
         private static Material runtimeLitTemplate;
 
@@ -91,7 +92,7 @@ namespace HeroStrike
 
             for (int i = 0; i < BotCount; i++)
             {
-                Vector3 p = new Vector3(Random.Range(-760f, 760f), 0f, Random.Range(-760f, 760f));
+                Vector3 p = new Vector3(Random.Range(-1900f, 1900f), 0f, Random.Range(-1900f, 1900f));
                 if (Vector3.Distance(p, player.transform.position) < 100f) p += Vector3.forward * 180f;
                 p.y = TerrainHeight(p.x, p.z) + 1f;
                 CreateBot(p, i);
@@ -106,7 +107,27 @@ namespace HeroStrike
 
         private void CreateTerrain()
         {
-            GameObject terrain = new GameObject("Battle Island - Sculpted Terrain 2km");
+            // Prefer the editable TerrainData generated from ambientCG Terrain001.
+            TerrainData sourceTerrain = Resources.Load<TerrainData>("Terrain001/Terrain001_Data");
+            if (sourceTerrain != null)
+            {
+                GameObject terrainObject = Terrain.CreateTerrainGameObject(sourceTerrain);
+                terrainObject.name = "Battle Island - Terrain001 5km Editable Terrain";
+                terrainObject.transform.position = new Vector3(-WorldHalfSize, 0f, -WorldHalfSize);
+                activeTerrain = terrainObject.GetComponent<Terrain>();
+                activeTerrain.heightmapPixelError = 20f;
+                activeTerrain.basemapDistance = 1500f;
+                activeTerrain.drawInstanced = true;
+                Material terrainMaterial = Resources.Load<Material>("Terrain001/Terrain001_Material");
+                if (terrainMaterial != null)
+                    activeTerrain.materialTemplate = terrainMaterial;
+                terrainObject.isStatic = true;
+                Debug.Log("HERO STRIKE: loaded editable Terrain001 5km x 5km Unity Terrain.");
+                return;
+            }
+
+            Debug.LogWarning("HERO STRIKE: Terrain001 TerrainData is missing; using the lightweight procedural fallback terrain.");
+            GameObject terrain = new GameObject("Battle Island - Procedural Terrain 5km");
             MeshFilter filter = terrain.AddComponent<MeshFilter>();
             MeshRenderer renderer = terrain.AddComponent<MeshRenderer>();
             MeshCollider collider = terrain.AddComponent<MeshCollider>();
@@ -154,8 +175,11 @@ namespace HeroStrike
             terrain.isStatic = true;
         }
 
-        private static float TerrainHeight(float x, float z)
+        private float TerrainHeight(float x, float z)
         {
+            if (activeTerrain != null)
+                return activeTerrain.SampleHeight(new Vector3(x, 0f, z));
+
             float broad = Mathf.PerlinNoise((x + 1400f) * .00115f, (z + 900f) * .00115f);
             float detail = Mathf.PerlinNoise((x - 310f) * .0042f, (z + 170f) * .0042f);
             float hills = (broad - .48f) * TerrainMaxHeight + (detail - .5f) * 5.5f;
@@ -172,7 +196,7 @@ namespace HeroStrike
         {
             for (int i = 0; i < LootCount; i++)
             {
-                Vector3 position = new Vector3(Random.Range(-850f, 850f), 0f, Random.Range(-850f, 850f));
+                Vector3 position = new Vector3(Random.Range(-2200f, 2200f), 0f, Random.Range(-2200f, 2200f));
                 position.y = TerrainHeight(position.x, position.z) + .7f;
                 GameObject pickup = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 pickup.name = "Loot Pickup " + (i + 1);
@@ -215,7 +239,7 @@ namespace HeroStrike
         {
             for (int i = 0; i < TreeCount; i++)
             {
-                Vector3 p = new Vector3(Random.Range(-950f, 950f), 0f, Random.Range(-950f, 950f));
+                Vector3 p = new Vector3(Random.Range(-2350f, 2350f), 0f, Random.Range(-2350f, 2350f));
                 if (Vector3.Distance(p, Vector3.zero) < 100f) continue;
                 float ground = TerrainHeight(p.x, p.z);
                 var tree = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
