@@ -1,0 +1,97 @@
+name: Unity WebGL Build
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trigger-unity-webgl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Проверить секреты
+        shell: bash
+        env:
+          UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
+          UNITY_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$UNITY_KEY_ID" || -z "$UNITY_SECRET" ]]; then
+            echo "::error::Не найдены секреты UNITY_SERVICE_ACCOUNT_KEY_ID и/или UNITY_SERVICE_ACCOUNT_SECRET."
+            exit 1
+          fi
+          echo "Оба секрета доступны в GitHub Actions."
+
+      - name: Найти конфигурацию WebGL и запустить сборку
+        shell: bash
+        env:
+          UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
+          UNITY_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: "10171697256977"
+          UNITY_PROJECT_ID: "fb7f03d7-64bd-4ba9-9a11-8aead936edb3"
+        run: |
+          set -euo pipefail
+          BASE="https://build-automation.services.api.unity.com/v2/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
+          echo "Запрашиваю список конфигураций Unity WebGL..."
+          TARGETS="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/buildtargets?platform=webgl")"
+          TARGET_ID="$(printf '%s' "$TARGETS" | jq -r '
+            (if type == "array" then . else (.buildTargets // .items // []) end)
+            | map(select((.platform // "" | ascii_downcase) == "webgl"))
+            | (map(select((.name // "" | ascii_downcase | contains("hero strike webgl fresh"))))
+               + map(select((.name // "" | ascii_downcase | contains("webgl")))))
+            | .[0].buildtargetid // .[0].buildTargetId // empty')"
+          if [[ -z "$TARGET_ID" ]]; then
+            echo "::error::В проекте не найдена конфигурация WebGL. Ответ Unity:"
+            printf '%s\n' "$TARGETS" | jq .
+            exit 1
+          fi
+          echo "Найдена конфигурация WebGL: $TARGET_ID"
+          echo "Запускаю чистую сборку ветки main..."
+          BUILD_RESPONSE="$(curl --fail-with-body -sS -X POST -u "$UNITY_KEY_ID:$UNITY_SECRET" \
+            -H "Content-Type: application/json" \
+            --data '{"clean":true,"delay":0,"branch":"main","platform":"webgl","machineTypeLabel":"win11_micro_v1"}' \
+            "$BASE/buildtargets/$TARGET_ID/builds")"
+          printf '%s\n' "$BUILD_RESPONSE" | jq .
+          BUILD_NUMBER="$(printf '%s' "$BUILD_RESPONSE" | jq -r 'if type == "array" then .[0].build // empty else .build // empty end')"
+          if [[ -z "$BUILD_NUMBER" ]]; then
+            echo "::error::Unity приняла запрос, но номер сборки не удалось прочитать из ответа."
+            exit 1
+          fi
+          echo "UNITY_BUILD_TARGET_ID=$TARGET_ID" >> "$GITHUB_ENV"
+          echo "UNITY_BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "Запрос на сборку принят. Номер сборки: $BUILD_NUMBER"
+
+      - name: Проверить результат сборки
+        shell: bash
+        env:
+          UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
+          UNITY_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: "10171697256977"
+          UNITY_PROJECT_ID: "fb7f03d7-64bd-4ba9-9a11-8aead936edb3"
+        run: |
+          set -euo pipefail
+          BASE="https://build-automation.services.api.unity.com/v2/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
+          for attempt in $(seq 1 80); do
+            BUILD_INFO="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" \
+              "$BASE/buildtargets/$UNITY_BUILD_TARGET_ID/builds/$UNITY_BUILD_NUMBER")"
+            STATUS="$(printf '%s' "$BUILD_INFO" | jq -r '.buildStatus // "unknown"')"
+            echo "Проверка $attempt/80: статус Unity Build Automation = $STATUS"
+            if [[ "$STATUS" == "success" ]]; then
+              echo "WebGL-сборка успешно завершена."
+              printf '%s\n' "$BUILD_INFO" | jq '{build, buildStatus, platform, buildTargetName, created, finished, buildTimeInSeconds, buildReport}'
+              exit 0
+            fi
+            if [[ "$STATUS" == "failure" || "$STATUS" == "canceled" || "$STATUS" == "cancelled" || "$STATUS" == "aborted" ]]; then
+              echo "::error::Unity WebGL-сборка завершилась со статусом $STATUS."
+              printf '%s\n' "$BUILD_INFO" | jq '{build, buildStatus, failureDetails, error, buildReport}'
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::За 40 минут Unity не сообщила финальный статус сборки."
+          exit 1
