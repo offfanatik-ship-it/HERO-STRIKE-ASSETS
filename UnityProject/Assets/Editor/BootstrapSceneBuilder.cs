@@ -78,7 +78,7 @@ namespace HeroStrike.Editor
                 if (rendererList == null)
                 {
                     Debug.LogError("HERO STRIKE: URP 17.0 renderer list property was not found.");
-                    DestroyImmediate(pipeline);
+                    UnityEngine.Object.DestroyImmediate(pipeline);
                     return;
                 }
 
