@@ -13,7 +13,7 @@ namespace HeroStrike
 
         private void Start()
         {
-            savedVolume = AudioListener.volume;
+            savedVolume = PlayerPrefs.GetFloat("HeroStrike.Volume", 0.8f);
             BuildMenuBackdrop();
         }
 
@@ -161,7 +161,7 @@ namespace HeroStrike
             GUI.Label(new Rect(left, y - 70f * scale, bw, 52f * scale), "НАСТРОЙКИ", titleStyle);
             GUI.Label(new Rect(left, y, bw, 28f), "ГРОМКОСТЬ", subtitleStyle);
             savedVolume = GUI.HorizontalSlider(new Rect(left, y + 42f * scale, bw, 28f), savedVolume, 0f, 1f);
-            AudioListener.volume = savedVolume;
+            PlayerPrefs.SetFloat("HeroStrike.Volume", savedVolume);
             GUI.Label(new Rect(left, y + 72f * scale, bw, 28f), Mathf.RoundToInt(savedVolume * 100f) + "%", smallStyle);
             DrawButton(new Rect(left, y + 125f * scale, bw, 58f * scale), "НАЗАД", () => settingsOpen = false);
         }
