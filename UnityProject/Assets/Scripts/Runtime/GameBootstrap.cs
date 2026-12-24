@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace HeroStrike
 {
@@ -25,6 +26,8 @@ namespace HeroStrike
 #endif
         private const float TerrainMaxHeight = 42f;
         private float dustGroundHeight;
+        private Bounds activeMapBounds;
+        private bool hasActiveMapBounds;
         private static readonly Dictionary<Color, Material> MaterialCache = new Dictionary<Color, Material>();
         private static Material runtimeLitTemplate;
 
@@ -49,11 +52,158 @@ namespace HeroStrike
         {
             if (matchStarted) return;
             matchStarted = true;
-            BuildWorld();
+            StartCoroutine(LoadGoldenPavilionAndBuildWorld());
         }
 
-        private void BuildWorld()
+        private System.Collections.IEnumerator LoadGoldenPavilionAndBuildWorld()
         {
+            const string mapSceneName = "GoldenPavilion";
+            Scene mapScene = SceneManager.GetSceneByName(mapSceneName);
+            if (!mapScene.isLoaded)
+            {
+                AsyncOperation loadOperation = null;
+                try
+                {
+                    loadOperation = SceneManager.LoadSceneAsync(mapSceneName, LoadSceneMode.Additive);
+                }
+                catch (System.Exception exception)
+                {
+                    Debug.LogWarning("HERO STRIKE: Golden Pavilion scene could not be loaded: " + exception.Message);
+                }
+
+                if (loadOperation == null)
+                {
+                    Debug.LogWarning("HERO STRIKE: Golden Pavilion is not in Build Settings. Using the procedural fallback map.");
+                    matchStarted = false;
+                    BuildProceduralWorld();
+                    yield break;
+                }
+
+                yield return loadOperation;
+                mapScene = SceneManager.GetSceneByName(mapSceneName);
+            }
+
+            if (!mapScene.IsValid() || !mapScene.isLoaded)
+            {
+                Debug.LogError("HERO STRIKE: Golden Pavilion scene did not finish loading. Using the procedural fallback map.");
+                matchStarted = false;
+                BuildProceduralWorld();
+                yield break;
+            }
+
+            SceneManager.SetActiveScene(mapScene);
+            foreach (GameObject root in mapScene.GetRootGameObjects())
+            {
+                foreach (Camera mapCamera in root.GetComponentsInChildren<Camera>(true))
+                    mapCamera.enabled = false;
+                foreach (AudioListener listener in root.GetComponentsInChildren<AudioListener>(true))
+                    listener.enabled = false;
+            }
+
+            BuildGoldenPavilionWorld(mapScene);
+        }
+
+        private void BuildGoldenPavilionWorld(Scene mapScene)
+        {
+            Random.InitState(20261225);
+            List<Renderer> mapRenderers = new List<Renderer>();
+            foreach (GameObject root in mapScene.GetRootGameObjects())
+                mapRenderers.AddRange(root.GetComponentsInChildren<Renderer>(true));
+
+            bool hasBounds = false;
+            Bounds bounds = new Bounds(Vector3.zero, Vector3.one);
+            foreach (Renderer mapRenderer in mapRenderers)
+            {
+                if (mapRenderer == null || !mapRenderer.enabled || !mapRenderer.gameObject.activeInHierarchy)
+                    continue;
+                if (!hasBounds) { bounds = mapRenderer.bounds; hasBounds = true; }
+                else bounds.Encapsulate(mapRenderer.bounds);
+            }
+
+            if (!hasBounds)
+            {
+                Debug.LogError("HERO STRIKE: Golden Pavilion scene contains no visible renderers. Using procedural fallback.");
+                matchStarted = false;
+                BuildProceduralWorld();
+                return;
+            }
+
+            activeMapBounds = bounds;
+            hasActiveMapBounds = true;
+            Vector3 spawnGround = FindMapGroundPoint(bounds, bounds.center);
+            dustGroundHeight = spawnGround.y;
+            Debug.Log("HERO STRIKE: Golden Pavilion loaded. World bounds: " + bounds + "; player spawn: " + spawnGround);
+
+            var player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            player.name = "Player - Vanguard";
+            player.transform.position = spawnGround + Vector3.up * 1.1f;
+            player.GetComponent<Renderer>().material = MakeMat(new Color(.10f, .55f, .92f));
+            Destroy(player.GetComponent<CapsuleCollider>());
+            var controller = player.AddComponent<CharacterController>();
+            controller.height = 1.8f;
+            controller.radius = .38f;
+            controller.center = new Vector3(0f, .9f, 0f);
+            Player = player.transform;
+
+            var camObj = new GameObject("Third Person Camera");
+            var cam = camObj.AddComponent<Camera>();
+            cam.fieldOfView = 72f;
+            cam.nearClipPlane = .05f;
+            camObj.tag = "MainCamera";
+            player.AddComponent<BRPlayer>();
+            player.AddComponent<BRCombatSystem>();
+            var motor = player.AddComponent<PlayerMotor>();
+            motor.Initialize(cam.transform);
+
+            float spawnRadius = Mathf.Clamp(Mathf.Min(bounds.extents.x, bounds.extents.z) * .28f, 8f, 35f);
+            for (int i = 0; i < BotCount; i++)
+            {
+                float angle = (i / (float)Mathf.Max(1, BotCount)) * Mathf.PI * 2f;
+                Vector3 candidate = spawnGround + new Vector3(Mathf.Cos(angle) * spawnRadius, 0f, Mathf.Sin(angle) * spawnRadius);
+                Vector3 botGround = FindMapGroundPoint(bounds, candidate);
+                CreateBot(botGround + Vector3.up, i);
+            }
+
+            var battleRoyaleObject = new GameObject("Battle Royale Match System");
+            BattleRoyale = battleRoyaleObject.AddComponent<BattleRoyaleSystem>();
+            CreateLoot();
+            CreateHudHint();
+            StartCoroutine(StartMatchWhenPlayersRegister());
+        }
+
+        private Vector3 FindMapGroundPoint(Bounds bounds, Vector3 preferred)
+        {
+            float[] offsets = { 0f, .10f, -.10f, .20f, -.20f, .30f, -.30f, .40f, -.40f };
+            float castHeight = bounds.max.y + Mathf.Max(80f, bounds.size.y + 40f);
+            float castDistance = Mathf.Max(500f, bounds.size.y + 500f);
+
+            foreach (float zOffset in offsets)
+            foreach (float xOffset in offsets)
+            {
+                Vector3 candidate = new Vector3(
+                    preferred.x + xOffset * bounds.extents.x,
+                    castHeight,
+                    preferred.z + zOffset * bounds.extents.z);
+
+                if (!Physics.Raycast(candidate, Vector3.down, out RaycastHit hit, castDistance, ~0, QueryTriggerInteraction.Ignore))
+                    continue;
+                if (hit.normal.y < .55f) continue;
+
+                string colliderName = hit.collider.name.ToLowerInvariant();
+                if (colliderName.Contains("water") || colliderName.Contains("pond") ||
+                    colliderName.Contains("leaf") || colliderName.Contains("card"))
+                    continue;
+
+                return hit.point;
+            }
+
+            Debug.LogWarning("HERO STRIKE: No walkable Golden Pavilion surface was found by raycast; using the scene bounds floor.");
+            return new Vector3(preferred.x, bounds.min.y, preferred.z);
+        }
+
+        private void BuildProceduralWorld()
+        {
+            hasActiveMapBounds = false;
             Random.InitState(20261224);
             RenderSettings.ambientLight = new Color(.48f, .52f, .58f);
             RenderSettings.fog = true;
@@ -173,7 +323,18 @@ namespace HeroStrike
         {
             for (int i = 0; i < LootCount; i++)
             {
-                Vector3 position = new Vector3(Random.Range(-390f, 390f), dustGroundHeight + .7f, Random.Range(-390f, 390f));
+                Vector3 position;
+                if (hasActiveMapBounds)
+                {
+                    float x = Random.Range(activeMapBounds.min.x + activeMapBounds.size.x * .12f, activeMapBounds.max.x - activeMapBounds.size.x * .12f);
+                    float z = Random.Range(activeMapBounds.min.z + activeMapBounds.size.z * .12f, activeMapBounds.max.z - activeMapBounds.size.z * .12f);
+                    Vector3 ground = FindMapGroundPoint(activeMapBounds, new Vector3(x, 0f, z));
+                    position = ground + Vector3.up * .7f;
+                }
+                else
+                {
+                    position = new Vector3(Random.Range(-390f, 390f), dustGroundHeight + .7f, Random.Range(-390f, 390f));
+                }
                 GameObject pickup = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 pickup.name = "Loot Pickup " + (i + 1);
                 pickup.transform.position = position;
