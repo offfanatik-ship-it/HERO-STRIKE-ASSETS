@@ -106,13 +106,12 @@ namespace HeroStrike
             float x = Screen.width - w - 18f;
             float h = 48f;
             float gap = 9f;
-            cachedMotor.SetTouchFire(GUI.RepeatButton(new Rect(x, Screen.height - h - 16f, w, h), "FIRE", button));
-            if (GUI.Button(new Rect(x, Screen.height - (h + gap) * 2f, w, h), "JUMP", button))
-                cachedMotor.TouchJump();
-            if (GUI.Button(new Rect(x, Screen.height - (h + gap) * 3f, w, h), "RELOAD", button))
-                cachedMotor.TouchReload();
-            if (GUI.Button(new Rect(x, Screen.height - (h + gap) * 4f, w, h), "HEAL", button))
-                cachedMotor.TouchHeal();
+            // Draw action controls only. PlayerMotor reads each touch finger independently,
+            // allowing jump/fire while the movement joystick remains held.
+            GUI.Box(new Rect(x, Screen.height - h - 16f, w, h), "FIRE", button);
+            GUI.Box(new Rect(x, Screen.height - (h + gap) * 2f, w, h), "JUMP", button);
+            GUI.Box(new Rect(x, Screen.height - (h + gap) * 3f, w, h), "RELOAD", button);
+            GUI.Box(new Rect(x, Screen.height - (h + gap) * 4f, w, h), "HEAL", button);
 
             GUI.Label(new Rect(20, Screen.height - 34, 440, 24),
                 "LEFT HALF: MOVE ONLY   |   RIGHT HALF: CAMERA LOOK", info);
