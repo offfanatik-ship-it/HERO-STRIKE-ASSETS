@@ -143,9 +143,15 @@ namespace HeroStrike
                 GameBootstrap.Instance.StartGame();
             });
             DrawButton(new Rect(x, y + bh + 13f * scale, bw, bh), "НАСТРОЙКИ", () => settingsOpen = true);
+#if !UNITY_WEBGL || UNITY_EDITOR
             DrawButton(new Rect(x, y + (bh + 13f * scale) * 2f, bw, bh), "ВЫХОД", () => Application.Quit());
+#endif
 
+#if UNITY_WEBGL && !UNITY_EDITOR
+            GUI.Label(new Rect(left, h - 42f, w * .7f, 24f), "WEB BROWSER TEST  •  HERO STRIKE", smallStyle);
+#else
             GUI.Label(new Rect(left, h - 42f, w * .7f, 24f), "ANDROID EDITION  •  HERO STRIKE 5V5", smallStyle);
+#endif
         }
 
         private void DrawSettings(float left, float height, float scale)
