@@ -36,10 +36,10 @@ namespace HeroStrike.Editor
             // Keep the first mobile-browser prototype single-threaded so it does not
             // require cross-origin isolation headers (COOP/COEP) from the host.
             PlayerSettings.WebGL.threadsSupport = false;
-            PlayerSettings.WebGL.memorySize = 512;
+            PlayerSettings.WebGL.memorySize = 256;
             PlayerSettings.runInBackground = true;
 
-            Debug.Log("HERO STRIKE WEB: Gzip + decompression fallback, browser cache enabled, threads disabled, 512 MB WebAssembly memory.");
+            Debug.Log("HERO STRIKE WEB: Gzip + decompression fallback, browser cache enabled, threads disabled, 256 MB WebAssembly memory.");
         }
 
         [MenuItem("HERO STRIKE/Build Web Prototype (Development)")]
