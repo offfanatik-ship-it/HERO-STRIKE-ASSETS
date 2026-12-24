@@ -16,6 +16,7 @@ namespace HeroStrike
         private bool jumpTouch;
         private int joystickFingerId = -1;
         private int cameraFingerId = -1;
+        private int fireFingerId = -1;
         private Vector2 joystickScreenPosition;
         private Vector2 joystickOriginPosition;
 
@@ -81,6 +82,7 @@ namespace HeroStrike
         private void ReadTouch()
         {
             moveTouch = Vector2.zero;
+            fireTouchHeld = false;
             float buttonWidth = Mathf.Clamp(Screen.width * .19f, 112f, 170f);
             float buttonLeft = Screen.width - buttonWidth - 18f;
             const float buttonTouchHeight = 250f;
@@ -106,12 +108,30 @@ namespace HeroStrike
                         joystickOriginPosition = touch.position;
                         joystickScreenPosition = touch.position;
                     }
-                    // The entire right half controls camera look, except action-button hit areas.
-                    else if (cameraFingerId < 0 && touch.position.x >= Screen.width * .5f &&
-                             !(touch.position.x >= buttonLeft && touch.position.y <= buttonTouchHeight))
+                    // Right-side action buttons are handled as independent touch controls,
+                    // so they can be pressed while the left joystick is held.
+                    else if (touch.position.x >= buttonLeft && touch.position.x <= Screen.width - 18f &&
+                             touch.position.y >= 16f && touch.position.y <= buttonTouchHeight)
+                    {
+                        float y = touch.position.y;
+                        if (y <= 64f) fireFingerId = touch.fingerId;
+                        else if (y >= 66f && y <= 114f) jumpTouch = true;
+                        else if (y >= 123f && y <= 171f) TouchReload();
+                        else if (y >= 180f && y <= 228f) TouchHeal();
+                    }
+                    // Remaining right-half touches control camera look.
+                    else if (cameraFingerId < 0 && touch.position.x >= Screen.width * .5f)
                     {
                         cameraFingerId = touch.fingerId;
                     }
+                }
+
+                if (touch.fingerId == fireFingerId)
+                {
+                    if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
+                        fireFingerId = -1;
+                    else
+                        fireTouchHeld = true;
                 }
 
                 if (touch.fingerId == joystickFingerId)
