@@ -1,0 +1,71 @@
+name: Test clean Unity WebGL checkout
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/test-clean-unity-target.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test-clean-checkout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Start clean checkout build
+        shell: bash
+        env:
+          UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
+          UNITY_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: "10171697256977"
+          UNITY_PROJECT_ID: "fb7f03d7-64bd-4ba9-9a11-8aead936edb3"
+        run: |
+          set -euo pipefail
+          BASE="https://build-automation.services.api.unity.com/v2/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
+          TARGET_ID="hero-strike-webgl-clean-checkout"
+          echo "Starting a clean WebGL build from unity-clean-checkout..."
+          RESPONSE="$(curl --fail-with-body -sS -X POST -u "$UNITY_KEY_ID:$UNITY_SECRET" \
+            -H "Content-Type: application/json" \
+            --data '{"clean":true,"delay":0,"branch":"unity-clean-checkout","platform":"webgl","machineTypeLabel":"win11_micro_v1"}' \
+            "$BASE/buildtargets/$TARGET_ID/builds")"
+          printf '%s' "$RESPONSE" | jq .
+          BUILD_NUMBER="$(printf '%s' "$RESPONSE" | jq -r 'if type == "array" then .[0].build // empty else .build // empty end')"
+          if [[ -z "$BUILD_NUMBER" ]]; then
+            echo "::error::Unity did not return a build number."
+            exit 1
+          fi
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "Build number: $BUILD_NUMBER"
+
+      - name: Wait for build and report result
+        shell: bash
+        env:
+          UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
+          UNITY_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: "10171697256977"
+          UNITY_PROJECT_ID: "fb7f03d7-64bd-4ba9-9a11-8aead936edb3"
+        run: |
+          set -euo pipefail
+          BASE="https://build-automation.services.api.unity.com/v2/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
+          TARGET_ID="hero-strike-webgl-clean-checkout"
+          for attempt in $(seq 1 90); do
+            INFO="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/buildtargets/$TARGET_ID/builds/$BUILD_NUMBER")"
+            STATUS="$(printf '%s' "$INFO" | jq -r '.buildStatus // "unknown"')"
+            echo "Poll $attempt/90: $STATUS"
+            if [[ "$STATUS" == "success" ]]; then
+              printf '%s' "$INFO" | jq '{build, buildStatus, buildTargetName, platform, created, finished, buildTimeInSeconds, artifacts}'
+              exit 0
+            fi
+            if [[ "$STATUS" == "failure" || "$STATUS" == "canceled" || "$STATUS" == "cancelled" || "$STATUS" == "aborted" ]]; then
+              printf '%s' "$INFO" | jq '{build, buildStatus, failureDetails, error}'
+              LOG="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/buildtargets/$TARGET_ID/builds/$BUILD_NUMBER/log" || true)"
+              if [[ -n "$LOG" ]]; then printf '%s\n' "$LOG" | tail -c 40000; fi
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "::error::Build did not finish within 45 minutes."
+          exit 1
