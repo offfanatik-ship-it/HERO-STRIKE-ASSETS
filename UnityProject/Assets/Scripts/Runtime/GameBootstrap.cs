@@ -25,6 +25,7 @@ namespace HeroStrike
 #endif
         private const float TerrainMaxHeight = 42f;
         private Terrain activeTerrain;
+        private float dustGroundHeight;
         private static readonly Dictionary<Color, Material> MaterialCache = new Dictionary<Color, Material>();
         private static Material runtimeLitTemplate;
 
@@ -71,7 +72,7 @@ namespace HeroStrike
 
             var player = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             player.name = "Player - Vanguard";
-            player.transform.position = new Vector3(-300f, TerrainHeight(-300f, -300f) + 1.1f, -300f);
+            player.transform.position = new Vector3(-320f, dustGroundHeight + 1.1f, -320f);
             player.GetComponent<Renderer>().material = MakeMat(new Color(.10f, .55f, .92f));
             Destroy(player.GetComponent<CapsuleCollider>());
             var controller = player.AddComponent<CharacterController>();
@@ -92,9 +93,8 @@ namespace HeroStrike
 
             for (int i = 0; i < BotCount; i++)
             {
-                Vector3 p = new Vector3(Random.Range(-1900f, 1900f), 0f, Random.Range(-1900f, 1900f));
-                if (Vector3.Distance(p, player.transform.position) < 100f) p += Vector3.forward * 180f;
-                p.y = TerrainHeight(p.x, p.z) + 1f;
+                Vector3 p = new Vector3(Random.Range(-360f, 360f), dustGroundHeight + 1f, Random.Range(-360f, 360f));
+                if (Vector3.Distance(p, player.transform.position) < 95f) p += Vector3.forward * 150f;
                 CreateBot(p, i);
             }
 
@@ -196,8 +196,7 @@ namespace HeroStrike
         {
             for (int i = 0; i < LootCount; i++)
             {
-                Vector3 position = new Vector3(Random.Range(-2200f, 2200f), 0f, Random.Range(-2200f, 2200f));
-                position.y = TerrainHeight(position.x, position.z) + .7f;
+                Vector3 position = new Vector3(Random.Range(-390f, 390f), dustGroundHeight + .7f, Random.Range(-390f, 390f));
                 GameObject pickup = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 pickup.name = "Loot Pickup " + (i + 1);
                 pickup.transform.position = position;
@@ -220,43 +219,105 @@ namespace HeroStrike
 
         private void BuildTown()
         {
-            for (int x = -3; x <= 3; x++)
-            for (int z = -3; z <= 3; z++)
-            {
-                if (Random.value < .28f) continue;
-                Vector3 p = new Vector3(x * 42f + Random.Range(-8f, 8f), 0f, z * 42f + Random.Range(-8f, 8f));
-                float height = Random.Range(8f, 16f);
-                var building = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                building.name = "Town Building";
-                building.transform.position = new Vector3(p.x, TerrainHeight(p.x, p.z) + height * .5f, p.z);
-                building.transform.localScale = new Vector3(Random.Range(12f, 22f), height, Random.Range(12f, 22f));
-                building.GetComponent<Renderer>().material = MakeMat(new Color(.36f, .38f, .42f));
-                building.isStatic = true;
-            }
+            // First browser map: a compact, sand-colored Dust District arena.
+            // The broad island remains as the surrounding world, while combat takes
+            // place on this flat, readable 900 m x 900 m urban blockout.
+            dustGroundHeight = TerrainHeight(0f, 0f);
+
+            GameObject sandFloor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            sandFloor.name = "DUST DISTRICT - Sand Arena Ground";
+            sandFloor.transform.position = new Vector3(0f, dustGroundHeight - .22f, 0f);
+            sandFloor.transform.localScale = new Vector3(90f, 1f, 90f);
+            sandFloor.GetComponent<Renderer>().material = MakeMat(new Color(.66f, .52f, .32f));
+            sandFloor.isStatic = true;
+
+            Color sandstone = new Color(.69f, .57f, .40f);
+            Color darkStone = new Color(.42f, .37f, .30f);
+            Color plaster = new Color(.78f, .68f, .51f);
+            Color shadowStone = new Color(.31f, .30f, .28f);
+
+            // Perimeter walls create a clear arena boundary without closing the lanes.
+            CreateDustBlock("Dust District Outer West Wall", new Vector3(-438f, 0f, 0f), new Vector3(12f, 15f, 876f), darkStone);
+            CreateDustBlock("Dust District Outer East Wall", new Vector3(438f, 0f, 0f), new Vector3(12f, 15f, 876f), darkStone);
+            CreateDustBlock("Dust District Outer North Wall", new Vector3(0f, 0f, 438f), new Vector3(876f, 15f, 12f), darkStone);
+            CreateDustBlock("Dust District Outer South Wall", new Vector3(0f, 0f, -438f), new Vector3(876f, 15f, 12f), darkStone);
+
+            // A-site courtyard and surrounding low-rise sandstone buildings.
+            CreateDustBlock("A Site - Main Building", new Vector3(-285f, 0f, -245f), new Vector3(125f, 24f, 92f), sandstone);
+            CreateDustBlock("A Site - Back Building", new Vector3(-120f, 0f, -330f), new Vector3(92f, 18f, 76f), plaster);
+            CreateDustBlock("A Site - Long Cover Wall", new Vector3(-235f, 0f, -125f), new Vector3(150f, 7f, 10f), darkStone);
+            CreateDustBlock("A Site - Corner Cover", new Vector3(-365f, 0f, -155f), new Vector3(10f, 6f, 72f), shadowStone);
+
+            // B-site courtyard, market block and a narrow approach lane.
+            CreateDustBlock("B Site - Market Building", new Vector3(285f, 0f, 245f), new Vector3(125f, 22f, 100f), plaster);
+            CreateDustBlock("B Site - Rear Building", new Vector3(115f, 0f, 335f), new Vector3(100f, 18f, 70f), sandstone);
+            CreateDustBlock("B Site - Site Divider", new Vector3(240f, 0f, 105f), new Vector3(10f, 7f, 150f), darkStone);
+            CreateDustBlock("B Site - Corner Cover", new Vector3(365f, 0f, 150f), new Vector3(10f, 6f, 76f), shadowStone);
+
+            // Mid lane, central arch-like passage and opposing apartment blocks.
+            CreateDustBlock("Mid - West Apartment", new Vector3(-270f, 0f, 135f), new Vector3(110f, 20f, 100f), plaster);
+            CreateDustBlock("Mid - East Apartment", new Vector3(270f, 0f, -135f), new Vector3(110f, 20f, 100f), sandstone);
+            CreateDustBlock("Mid - North Divider", new Vector3(0f, 0f, 285f), new Vector3(150f, 8f, 12f), darkStone);
+            CreateDustBlock("Mid - South Divider", new Vector3(0f, 0f, -285f), new Vector3(150f, 8f, 12f), darkStone);
+            CreateDustBlock("Mid - Central Cover", new Vector3(0f, 0f, 0f), new Vector3(54f, 5f, 18f), shadowStone);
+            CreateDustBlock("Mid - West Lane Wall", new Vector3(-125f, 0f, 0f), new Vector3(12f, 9f, 180f), darkStone);
+            CreateDustBlock("Mid - East Lane Wall", new Vector3(125f, 0f, 0f), new Vector3(12f, 9f, 180f), darkStone);
+
+            // Short walls and door-side cover make the lanes playable for the current bots.
+            CreateDustBlock("Dust Cover 01", new Vector3(-355f, 0f, 35f), new Vector3(48f, 5f, 10f), shadowStone);
+            CreateDustBlock("Dust Cover 02", new Vector3(-185f, 0f, 285f), new Vector3(10f, 5f, 48f), darkStone);
+            CreateDustBlock("Dust Cover 03", new Vector3(355f, 0f, -35f), new Vector3(48f, 5f, 10f), shadowStone);
+            CreateDustBlock("Dust Cover 04", new Vector3(185f, 0f, -285f), new Vector3(10f, 5f, 48f), darkStone);
         }
 
         private void BuildCover()
         {
-            for (int i = 0; i < TreeCount; i++)
-            {
-                Vector3 p = new Vector3(Random.Range(-2350f, 2350f), 0f, Random.Range(-2350f, 2350f));
-                if (Vector3.Distance(p, Vector3.zero) < 100f) continue;
-                float ground = TerrainHeight(p.x, p.z);
-                var tree = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                tree.name = "Forest Tree Trunk";
-                tree.transform.position = p + Vector3.up * (ground + 2.4f);
-                tree.transform.localScale = new Vector3(.65f, 2.4f, .65f);
-                tree.GetComponent<Renderer>().material = MakeMat(new Color(.22f, .13f, .08f));
-                tree.isStatic = true;
+            Color crateColor = new Color(.43f, .29f, .16f);
+            Color barrelColor = new Color(.32f, .34f, .31f);
 
-                var crown = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                crown.name = "Tree Crown";
-                crown.transform.position = p + Vector3.up * (ground + 5.4f);
-                crown.transform.localScale = Vector3.one * 5.5f;
-                crown.GetComponent<Renderer>().material = MakeMat(new Color(.10f, .28f, .12f));
-                Destroy(crown.GetComponent<Collider>());
-                crown.isStatic = true;
+            Vector3[] cratePositions =
+            {
+                new Vector3(-340f, 0f, -300f), new Vector3(-315f, 0f, -300f),
+                new Vector3(-175f, 0f, -190f), new Vector3(-150f, 0f, -190f),
+                new Vector3(330f, 0f, 300f), new Vector3(305f, 0f, 300f),
+                new Vector3(175f, 0f, 190f), new Vector3(150f, 0f, 190f),
+                new Vector3(-55f, 0f, 210f), new Vector3(55f, 0f, -210f),
+                new Vector3(-360f, 0f, 230f), new Vector3(360f, 0f, -230f)
+            };
+
+            for (int i = 0; i < cratePositions.Length; i++)
+            {
+                float size = i % 3 == 0 ? 8f : 6f;
+                CreateDustBlock("Dust Supply Crate " + (i + 1), cratePositions[i],
+                    new Vector3(size, size, size), crateColor);
             }
+
+            Vector3[] barrelPositions =
+            {
+                new Vector3(-300f, 0f, -175f), new Vector3(-285f, 0f, -175f),
+                new Vector3(300f, 0f, 175f), new Vector3(285f, 0f, 175f),
+                new Vector3(-70f, 0f, 75f), new Vector3(70f, 0f, -75f)
+            };
+
+            for (int i = 0; i < barrelPositions.Length; i++)
+            {
+                GameObject barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                barrel.name = "Dust District Barrel " + (i + 1);
+                barrel.transform.position = new Vector3(barrelPositions[i].x, dustGroundHeight + 2.2f, barrelPositions[i].z);
+                barrel.transform.localScale = new Vector3(2.2f, 2.2f, 2.2f);
+                barrel.GetComponent<Renderer>().material = MakeMat(barrelColor);
+                barrel.isStatic = true;
+            }
+        }
+
+        private void CreateDustBlock(string objectName, Vector3 groundPosition, Vector3 size, Color color)
+        {
+            GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            block.name = objectName;
+            block.transform.position = new Vector3(groundPosition.x, dustGroundHeight + size.y * .5f, groundPosition.z);
+            block.transform.localScale = size;
+            block.GetComponent<Renderer>().material = MakeMat(color);
+            block.isStatic = true;
         }
 
         private void CreateBot(Vector3 position, int index)
