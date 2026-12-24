@@ -88,7 +88,14 @@ jobs:
             fi
             if [[ "$STATUS" == "failure" || "$STATUS" == "canceled" || "$STATUS" == "cancelled" || "$STATUS" == "aborted" ]]; then
               echo "::error::Unity WebGL-сборка завершилась со статусом $STATUS."
-              printf '%s\n' "$BUILD_INFO" | jq '{build, buildStatus, failureDetails, error, buildReport}'
+              printf '%s\n' "$BUILD_INFO" | jq '{build, buildStatus, failureDetails, error, buildReport, artifacts}'
+              echo "Получаю подробный журнал Unity Build Automation..."
+              UNITY_LOG="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/buildtargets/$UNITY_BUILD_TARGET_ID/builds/$UNITY_BUILD_NUMBER/log" || true)"
+              if [[ -n "$UNITY_LOG" ]]; then
+                printf '%s\n' "$UNITY_LOG" | tail -c 30000
+              else
+                echo "Unity не вернула текст журнала по endpoint /log."
+              fi
               exit 1
             fi
             sleep 30
