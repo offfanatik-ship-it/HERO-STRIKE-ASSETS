@@ -11,7 +11,18 @@ namespace HeroStrike
         public BattleRoyaleSystem BattleRoyale { get; private set; }
 
         private const float WorldHalfSize = 1000f;
+#if UNITY_WEBGL && !UNITY_EDITOR
+        // Lower scene density keeps the first browser build responsive on Android phones.
+        private const int TerrainResolution = 65;
+        private const int BotCount = 8;
+        private const int LootCount = 24;
+        private const int TreeCount = 55;
+#else
         private const int TerrainResolution = 81;
+        private const int BotCount = 12;
+        private const int LootCount = 36;
+        private const int TreeCount = 90;
+#endif
         private const float TerrainMaxHeight = 42f;
         private static readonly Dictionary<Color, Material> MaterialCache = new Dictionary<Color, Material>();
         private static Material runtimeLitTemplate;
@@ -78,7 +89,7 @@ namespace HeroStrike
             var motor = player.AddComponent<PlayerMotor>();
             motor.Initialize(cam.transform);
 
-            for (int i = 0; i < 12; i++)
+            for (int i = 0; i < BotCount; i++)
             {
                 Vector3 p = new Vector3(Random.Range(-760f, 760f), 0f, Random.Range(-760f, 760f));
                 if (Vector3.Distance(p, player.transform.position) < 100f) p += Vector3.forward * 180f;
@@ -159,7 +170,7 @@ namespace HeroStrike
 
         private void CreateLoot()
         {
-            for (int i = 0; i < 36; i++)
+            for (int i = 0; i < LootCount; i++)
             {
                 Vector3 position = new Vector3(Random.Range(-850f, 850f), 0f, Random.Range(-850f, 850f));
                 position.y = TerrainHeight(position.x, position.z) + .7f;
@@ -202,7 +213,7 @@ namespace HeroStrike
 
         private void BuildCover()
         {
-            for (int i = 0; i < 90; i++)
+            for (int i = 0; i < TreeCount; i++)
             {
                 Vector3 p = new Vector3(Random.Range(-950f, 950f), 0f, Random.Range(-950f, 950f));
                 if (Vector3.Distance(p, Vector3.zero) < 100f) continue;
