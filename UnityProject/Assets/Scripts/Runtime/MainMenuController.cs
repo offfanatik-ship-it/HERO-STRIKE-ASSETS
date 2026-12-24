@@ -9,6 +9,7 @@ namespace HeroStrike
         private GUIStyle titleStyle, subtitleStyle, buttonStyle, smallStyle;
         private Texture2D panelTexture, buttonTexture;
         private bool settingsOpen;
+        private bool exitPromptOpen;
         private float savedVolume = 0.8f;
 
         private void Start()
@@ -132,19 +133,32 @@ namespace HeroStrike
                 return;
             }
 
+            if (exitPromptOpen)
+            {
+                float messageY = h * .48f;
+                GUI.Label(new Rect(left, messageY - 55f * scale, w * .78f, 70f * scale),
+                    "ЧТОБЫ ВЫЙТИ, ЗАКРОЙТЕ ВКЛАДКУ БРАУЗЕРА", subtitleStyle);
+                DrawButton(new Rect(left, messageY + 25f * scale, Mathf.Min(w * .55f, 330f * scale), 52f * scale),
+                    "ПОНЯТНО", () => exitPromptOpen = false);
+                return;
+            }
+
             float bw = Mathf.Min(w * .55f, 330f * scale);
-            float bh = 58f * scale;
+            float bh = Mathf.Clamp(h * .14f, 44f, 58f * scale);
+            float gap = 13f * scale;
             float x = left;
-            float y = h * .49f;
+            float y = Mathf.Min(h * .43f, h - (bh * 3f + gap * 2f) - 18f);
             DrawButton(new Rect(x, y, bw, bh), "ИГРАТЬ", () => {
                 if (menuRoot != null) Destroy(menuRoot);
                 if (menuCamera != null) Destroy(menuCamera.gameObject);
                 enabled = false;
                 GameBootstrap.Instance.StartGame();
             });
-            DrawButton(new Rect(x, y + bh + 13f * scale, bw, bh), "НАСТРОЙКИ", () => settingsOpen = true);
-#if !UNITY_WEBGL || UNITY_EDITOR
-            DrawButton(new Rect(x, y + (bh + 13f * scale) * 2f, bw, bh), "ВЫХОД", () => Application.Quit());
+            DrawButton(new Rect(x, y + bh + gap, bw, bh), "НАСТРОЙКИ", () => settingsOpen = true);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            DrawButton(new Rect(x, y + (bh + gap) * 2f, bw, bh), "ВЫХОД", () => exitPromptOpen = true);
+#else
+            DrawButton(new Rect(x, y + (bh + gap) * 2f, bw, bh), "ВЫХОД", () => Application.Quit());
 #endif
 
 #if UNITY_WEBGL && !UNITY_EDITOR
