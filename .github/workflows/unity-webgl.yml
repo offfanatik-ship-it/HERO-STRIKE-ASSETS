@@ -71,10 +71,29 @@ jobs:
           fi
 
           echo "Запускаю чистую сборку ветки main..."
-          BUILD_RESPONSE="$(curl --fail-with-body -sS -X POST -u "$UNITY_KEY_ID:$UNITY_SECRET" \
-            -H "Content-Type: application/json" \
-            --data '{"clean":true,"delay":0,"branch":"main","platform":"webgl","machineTypeLabel":"win11_micro_v1"}' \
-            "$BASE/buildtargets/$TARGET_ID/builds")"
+          BUILD_RESPONSE=""
+          for attempt in $(seq 1 20); do
+            HTTP_CODE="$(curl -sS -o /tmp/unity-build-response.json -w '%{http_code}' -X POST -u "$UNITY_KEY_ID:$UNITY_SECRET" \
+              -H "Content-Type: application/json" \
+              --data '{"clean":true,"delay":0,"branch":"main","platform":"webgl","machineTypeLabel":"win11_micro_v1"}' \
+              "$BASE/buildtargets/$TARGET_ID/builds")"
+            if [[ "$HTTP_CODE" =~ ^2 ]]; then
+              BUILD_RESPONSE="$(cat /tmp/unity-build-response.json)"
+              break
+            fi
+            if [[ "$HTTP_CODE" == "409" ]]; then
+              echo "Unity Build Automation занята (409). Повтор $attempt/20 через 60 секунд..."
+              sleep 60
+              continue
+            fi
+            echo "::error::Unity Build Automation вернула HTTP $HTTP_CODE"
+            cat /tmp/unity-build-response.json
+            exit 1
+          done
+          if [[ -z "$BUILD_RESPONSE" ]]; then
+            echo "::error::Unity Build Automation оставалась занята более 20 минут."
+            exit 1
+          fi
           printf '%s\n' "$BUILD_RESPONSE" | jq .
           BUILD_NUMBER="$(printf '%s' "$BUILD_RESPONSE" | jq -r 'if type == "array" then .[0].build // empty else .build // empty end')"
           if [[ -z "$BUILD_NUMBER" ]]; then
