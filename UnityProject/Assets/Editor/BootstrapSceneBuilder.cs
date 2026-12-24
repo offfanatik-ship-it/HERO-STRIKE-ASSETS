@@ -6,6 +6,8 @@ using UnityEditor;
 using UnityEditor.Build.Profile;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 
 namespace HeroStrike.Editor
@@ -14,22 +16,114 @@ namespace HeroStrike.Editor
     public static class BootstrapSceneBuilder
     {
         private const string ScenePath = "Assets/Scenes/Bootstrap.unity";
+        private const string SettingsDirectory = "Assets/Settings";
+        private const string RendererAssetPath = SettingsDirectory + "/HERO_STRIKE_UniversalRenderer.asset";
+        private const string PipelineAssetPath = SettingsDirectory + "/HERO_STRIKE_URP.asset";
+        private const string RuntimeMaterialDirectory = "Assets/Resources";
+        private const string RuntimeMaterialPath = RuntimeMaterialDirectory + "/HeroStrikeLit.mat";
 
         static BootstrapSceneBuilder()
         {
-            EditorApplication.delayCall += EnsureScene;
+            EditorApplication.delayCall += EnsureProjectSetup;
         }
 
-        private static void EnsureScene()
+        private static void EnsureProjectSetup()
         {
             if (EditorApplication.isCompiling || EditorApplication.isUpdating)
             {
-                EditorApplication.delayCall += EnsureScene;
+                EditorApplication.delayCall += EnsureProjectSetup;
                 return;
             }
 
             Directory.CreateDirectory("Assets/Scenes");
+            EnsureUrpConfiguration();
+            EnsureScene();
 
+            PlayerSettings.companyName = "HERO STRIKE Studio";
+            PlayerSettings.productName = "HERO STRIKE";
+            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.herostrike.battleroyale");
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            ConfigureInputHandling();
+        }
+
+        private static void EnsureUrpConfiguration()
+        {
+            Directory.CreateDirectory(SettingsDirectory);
+            Directory.CreateDirectory(RuntimeMaterialDirectory);
+
+            UniversalRendererData rendererData =
+                AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererAssetPath);
+
+            if (rendererData == null)
+            {
+                rendererData = ScriptableObject.CreateInstance<UniversalRendererData>();
+                rendererData.name = "HERO STRIKE Universal Renderer";
+                AssetDatabase.CreateAsset(rendererData, RendererAssetPath);
+            }
+
+            UniversalRenderPipelineAsset pipeline =
+                AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(PipelineAssetPath);
+
+            if (pipeline == null)
+            {
+                pipeline = UniversalRenderPipelineAsset.Create(rendererData);
+                if (pipeline == null)
+                {
+                    Debug.LogError("HERO STRIKE: could not create the URP Pipeline Asset.");
+                    return;
+                }
+
+                pipeline.name = "HERO STRIKE URP";
+                AssetDatabase.CreateAsset(pipeline, PipelineAssetPath);
+            }
+
+            // The project uses URP. Assign it globally and to every quality level so
+            // that a quality override cannot silently switch the player back to Built-in.
+            GraphicsSettings.defaultRenderPipeline = pipeline;
+
+            int previousQuality = QualitySettings.GetQualityLevel();
+            string[] qualityLevels = QualitySettings.names;
+            for (int i = 0; i < qualityLevels.Length; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.renderPipeline = pipeline;
+            }
+            if (qualityLevels.Length > 0)
+                QualitySettings.SetQualityLevel(Mathf.Clamp(previousQuality, 0, qualityLevels.Length - 1), false);
+
+            EnsureRuntimeLitMaterial();
+            EditorUtility.SetDirty(rendererData);
+            EditorUtility.SetDirty(pipeline);
+            AssetDatabase.SaveAssets();
+
+            Debug.Log("HERO STRIKE: URP is assigned in Graphics and all Quality levels; runtime Lit material is included through Resources.");
+        }
+
+        private static void EnsureRuntimeLitMaterial()
+        {
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit");
+            if (litShader == null)
+            {
+                Debug.LogError("HERO STRIKE: URP/Lit was not found. Check that com.unity.render-pipelines.universal is installed and imported.");
+                return;
+            }
+
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(RuntimeMaterialPath);
+            if (material == null)
+            {
+                material = new Material(litShader);
+                material.name = "HERO STRIKE Runtime Lit";
+                AssetDatabase.CreateAsset(material, RuntimeMaterialPath);
+            }
+            else if (material.shader != litShader)
+            {
+                material.shader = litShader;
+                EditorUtility.SetDirty(material);
+            }
+        }
+
+        private static void EnsureScene()
+        {
             if (!File.Exists(ScenePath))
             {
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -43,12 +137,6 @@ namespace HeroStrike.Editor
                 scenes.Add(new EditorBuildSettingsScene(ScenePath, true));
                 EditorBuildSettings.scenes = scenes.ToArray();
             }
-
-            PlayerSettings.companyName = "HERO STRIKE Studio";
-            PlayerSettings.productName = "HERO STRIKE";
-            PlayerSettings.SetApplicationIdentifier(BuildTargetGroup.Android, "com.herostrike.battleroyale");
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-            ConfigureInputHandling();
         }
 
         private static void ConfigureInputHandling()
