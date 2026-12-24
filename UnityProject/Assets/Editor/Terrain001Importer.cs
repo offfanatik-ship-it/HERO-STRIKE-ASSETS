@@ -224,7 +224,9 @@ namespace HeroStrike.Editor
                     string target = Path.GetFullPath(Path.Combine(destination, entry.FullName));
                     if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase)) continue;
                     Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    entry.ExtractToFile(target, true);
+                    using (Stream input = entry.Open())
+                    using (FileStream output = new FileStream(target, FileMode.Create, FileAccess.Write))
+                        input.CopyTo(output);
                 }
             }
         }
