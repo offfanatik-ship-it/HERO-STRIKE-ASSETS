@@ -26,6 +26,15 @@ namespace HeroStrike
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this;
             DontDestroyOnLoad(gameObject);
+            gameObject.AddComponent<MainMenuController>();
+        }
+
+        private bool matchStarted;
+
+        public void StartGame()
+        {
+            if (matchStarted) return;
+            matchStarted = true;
             BuildWorld();
         }
 
