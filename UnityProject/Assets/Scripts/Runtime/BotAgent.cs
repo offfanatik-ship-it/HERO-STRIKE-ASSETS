@@ -89,8 +89,8 @@ namespace HeroStrike
                 && !obstacle.collider.transform.IsChildOf(transform))
             {
                 Vector3 side = Vector3.Cross(Vector3.up, desiredDirection).normalized;
-                bool leftBlocked = Physics.SphereCast(origin, 0.4f, side, 1.5f,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                bool leftBlocked = Physics.SphereCast(origin, 0.4f, side, out RaycastHit sideObstacle,
+                    1.5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
                 moveDirection = leftBlocked ? -side : side;
             }
 
