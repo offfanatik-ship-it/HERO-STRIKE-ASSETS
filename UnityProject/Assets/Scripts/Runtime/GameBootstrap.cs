@@ -100,6 +100,8 @@ namespace HeroStrike
                     listener.enabled = false;
             }
 
+            // Imported FBX colliders and scene transforms must be registered before spawn raycasts.
+            Physics.SyncTransforms();
             BuildGoldenPavilionWorld(mapScene);
         }
 
@@ -143,12 +145,19 @@ namespace HeroStrike
             controller.height = 1.8f;
             controller.radius = .38f;
             controller.center = new Vector3(0f, .9f, 0f);
+            controller.skinWidth = .08f;
+            controller.stepOffset = .3f;
+            controller.slopeLimit = 50f;
             Player = player.transform;
 
             var camObj = new GameObject("Third Person Camera");
             var cam = camObj.AddComponent<Camera>();
             cam.fieldOfView = 72f;
             cam.nearClipPlane = .05f;
+            cam.farClipPlane = 1000f;
+            cam.allowHDR = false;
+            cam.allowMSAA = false;
+            cam.depth = 0;
             camObj.tag = "MainCamera";
             player.AddComponent<BRPlayer>();
             player.AddComponent<BRCombatSystem>();
@@ -228,12 +237,19 @@ namespace HeroStrike
             controller.height = 1.8f;
             controller.radius = .38f;
             controller.center = new Vector3(0f, .9f, 0f);
+            controller.skinWidth = .08f;
+            controller.stepOffset = .3f;
+            controller.slopeLimit = 50f;
             Player = player.transform;
 
             var camObj = new GameObject("Third Person Camera");
             var cam = camObj.AddComponent<Camera>();
             cam.fieldOfView = 72f;
             cam.nearClipPlane = .05f;
+            cam.farClipPlane = 1000f;
+            cam.allowHDR = false;
+            cam.allowMSAA = false;
+            cam.depth = 0;
             camObj.tag = "MainCamera";
             player.AddComponent<BRPlayer>();
             player.AddComponent<BRCombatSystem>();
