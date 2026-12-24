@@ -87,5 +87,10 @@
     }
   ],
   "license": "CC0-1.0 for listed model/texture assets; see licenses/",
-  "last_updated": "2026-12-24"
+  "last_updated": "2026-12-24",
+  "map_update": {
+    "status": "webgl_blockout",
+    "description": "Sandstone urban arena with A Site, B Site, Mid lane, perimeter walls, cover crates and barrels. Generated from Unity primitives at runtime; final art and animation pass still pending.",
+    "updated": "2026-12-24"
+  }
 }
