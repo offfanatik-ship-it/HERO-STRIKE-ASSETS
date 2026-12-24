@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace HeroStrike
 {
@@ -13,6 +14,7 @@ namespace HeroStrike
         private const int TerrainResolution = 81;
         private const float TerrainMaxHeight = 42f;
         private static readonly Dictionary<Color, Material> MaterialCache = new Dictionary<Color, Material>();
+        private static Material runtimeLitTemplate;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void CreateRuntime()
@@ -244,19 +246,33 @@ namespace HeroStrike
             if (MaterialCache.TryGetValue(color, out Material cached) && cached != null)
                 return cached;
 
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null) shader = Shader.Find("Standard");
+            bool urpActive = GraphicsSettings.currentRenderPipeline != null;
+            Material template = null;
+
+            if (urpActive)
+            {
+                if (runtimeLitTemplate == null)
+                    runtimeLitTemplate = Resources.Load<Material>("HeroStrikeLit");
+
+                template = runtimeLitTemplate;
+            }
+
+            Shader shader = template != null
+                ? template.shader
+                : Shader.Find(urpActive ? "Universal Render Pipeline/Lit" : "Standard");
+
             if (shader == null)
             {
-                Debug.LogError("HERO STRIKE: no supported rendering shader was found.");
+                Debug.LogError(
+                    "HERO STRIKE: required shader is missing. Active pipeline: " +
+                    (urpActive ? "Scriptable Render Pipeline (expected URP)" : "Built-in") +
+                    ". Verify the URP asset and the Resources/HeroStrikeLit.mat asset.");
                 return null;
             }
 
-            var material = new Material(shader)
-            {
-                name = "HERO STRIKE Runtime Material",
-                color = color
-            };
+            Material material = template != null ? new Material(template) : new Material(shader);
+            material.name = "HERO STRIKE Runtime Material";
+            material.color = color;
             MaterialCache[color] = material;
             return material;
         }
