@@ -224,12 +224,8 @@ namespace HeroStrike
             // place on this flat, readable 900 m x 900 m urban blockout.
             dustGroundHeight = TerrainHeight(0f, 0f);
 
-            GameObject sandFloor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            sandFloor.name = "DUST DISTRICT - Sand Arena Ground";
-            sandFloor.transform.position = new Vector3(0f, dustGroundHeight - .22f, 0f);
-            sandFloor.transform.localScale = new Vector3(90f, 1f, 90f);
-            sandFloor.GetComponent<Renderer>().material = MakeMat(new Color(.66f, .52f, .32f));
-            sandFloor.isStatic = true;
+            // Do not cover the imported Terrain001 landscape with a flat placeholder plane.
+            // Keep the Dust District cover/buildings on top of the real heightmap terrain.
 
             Color sandstone = new Color(.69f, .57f, .40f);
             Color darkStone = new Color(.42f, .37f, .30f);
