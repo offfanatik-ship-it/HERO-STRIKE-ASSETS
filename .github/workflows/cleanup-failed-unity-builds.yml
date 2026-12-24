@@ -1,0 +1,70 @@
+name: Очистка неудачных сборок Unity
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/cleanup-failed-unity-builds.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup-failed-builds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Удалить только завершившиеся неудачные WebGL-сборки
+        shell: bash
+        env:
+          UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
+          UNITY_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: "10171697256977"
+          UNITY_PROJECT_ID: "fb7f03d7-64bd-4ba9-9a11-8aead936edb3"
+        run: |
+          set -euo pipefail
+          if [[ -z "$UNITY_KEY_ID" || -z "$UNITY_SECRET" ]]; then
+            echo "::error::Не найдены секреты Unity Service Account."
+            exit 1
+          fi
+
+          BASE="https://build-automation.services.api.unity.com/v2/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
+          echo "Определяю WebGL-конфигурацию проекта..."
+          TARGETS="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/buildtargets?platform=webgl")"
+          TARGET_ID="$(printf '%s' "$TARGETS" | jq -r '
+            (if type == "array" then . else (.buildTargets // .items // []) end)
+            | map(select((.platform // "" | ascii_downcase) == "webgl"))
+            | (map(select((.name // "" | ascii_downcase | contains("hero strike webgl fresh"))))
+               + map(select((.name // "" | ascii_downcase | contains("webgl")))))
+            | .[0].buildtargetid // .[0].buildTargetId // empty')"
+
+          if [[ -z "$TARGET_ID" ]]; then
+            echo "::error::Не удалось однозначно определить WebGL-конфигурацию. Ничего не удалено."
+            printf '%s\n' "$TARGETS" | jq .
+            exit 1
+          fi
+
+          echo "WebGL target: $TARGET_ID"
+          CUTOFF="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          BODY="$(jq -n --arg target "$TARGET_ID" --arg cutoff "$CUTOFF" '{
+            excludedBuilds: [],
+            filters: {
+              target: $target,
+              platform: "webgl",
+              buildStatus: ["failure"]
+            },
+            deleteOnOrBeforeDate: $cutoff
+          }')"
+
+          echo "Удаляю артефакты и журналы только завершившихся сборок со статусом failure."
+          echo "Успешные, активные, ожидающие и избранные сборки защищены фильтром Unity."
+          RESULT="$(curl --fail-with-body -sS -X POST -u "$UNITY_KEY_ID:$UNITY_SECRET" \
+            -H "Content-Type: application/json" \
+            --data "$BODY" \
+            "$BASE/artifacts/delete?allWithExclusions=true")"
+
+          printf '%s\n' "$RESULT" | jq .
+          DELETED="$(printf '%s' "$RESULT" | jq -r '.numberOfDeletedBuildArtifacts // 0')"
+          echo "Завершено. Unity сообщила об удалении артефактов для $DELETED сборок."
