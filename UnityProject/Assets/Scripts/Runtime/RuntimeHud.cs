@@ -88,8 +88,13 @@ namespace HeroStrike
 
             // The joystick is drawn here; PlayerMotor independently tracks its touch.
             float stickRadius = Mathf.Clamp(Screen.height * .13f, 58f, 92f);
-            Vector2 stickCenter = new Vector2(Screen.width * .18f, Screen.height * .22f);
-            Vector2 stickKnob = cachedMotor.IsJoystickActive ? cachedMotor.JoystickScreenPosition : stickCenter;
+            Vector2 defaultStickCenter = new Vector2(Screen.width * .18f, Screen.height * .22f);
+            Vector2 stickCenter = cachedMotor.IsJoystickActive
+                ? cachedMotor.JoystickOriginScreenPosition
+                : defaultStickCenter;
+            Vector2 stickKnob = cachedMotor.IsJoystickActive
+                ? cachedMotor.JoystickScreenPosition
+                : defaultStickCenter;
             float baseSize = stickRadius * 2f;
             GUI.DrawTexture(new Rect(stickCenter.x - stickRadius,
                 Screen.height - stickCenter.y - stickRadius, baseSize, baseSize), joystickBaseTexture);
@@ -110,7 +115,7 @@ namespace HeroStrike
                 cachedMotor.TouchHeal();
 
             GUI.Label(new Rect(20, Screen.height - 34, 440, 24),
-                "LEFT: MOVE   |   RIGHT: CAMERA   |   JUMP: SEPARATE BUTTON", info);
+                "LEFT HALF: MOVE ONLY   |   RIGHT HALF: CAMERA LOOK", info);
         }
     }
 }
