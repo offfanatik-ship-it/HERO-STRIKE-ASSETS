@@ -48,8 +48,10 @@ namespace HeroStrike.Editor
 
         private static void EnsureUrpConfiguration()
         {
-            Directory.CreateDirectory(SettingsDirectory);
-            Directory.CreateDirectory(RuntimeMaterialDirectory);
+            if (!AssetDatabase.IsValidFolder(SettingsDirectory))
+                AssetDatabase.CreateFolder("Assets", "Settings");
+            if (!AssetDatabase.IsValidFolder(RuntimeMaterialDirectory))
+                AssetDatabase.CreateFolder("Assets", "Resources");
 
             UniversalRendererData rendererData =
                 AssetDatabase.LoadAssetAtPath<UniversalRendererData>(RendererAssetPath);
