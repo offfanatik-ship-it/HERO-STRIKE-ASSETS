@@ -27,7 +27,7 @@ jobs:
           fi
           echo "Оба секрета доступны в GitHub Actions."
 
-      - name: Найти конфигурацию WebGL и запустить сборку
+      - name: Найти конфигурацию WebGL, отключить кэш и запустить сборку
         shell: bash
         env:
           UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
@@ -46,11 +46,28 @@ jobs:
                + map(select((.name // "" | ascii_downcase | contains("webgl")))))
             | .[0].buildtargetid // .[0].buildTargetId // empty')"
           if [[ -z "$TARGET_ID" ]]; then
-            echo "::error::В проекте не найдена конфигурация WebGL. Ответ Unity:"
+            echo "::error::В проекте не найдена конфигурация WebGL."
             printf '%s\n' "$TARGETS" | jq .
             exit 1
           fi
           echo "Найдена конфигурация WebGL: $TARGET_ID"
+
+          echo "Читаю текущие настройки конфигурации..."
+          TARGET_INFO="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/buildtargets/$TARGET_ID")"
+          printf '%s' "$TARGET_INFO" | jq '{name, platform, settings: {remoteCacheStrategy: .settings.remoteCacheStrategy}}'
+
+          CURRENT_CACHE="$(printf '%s' "$TARGET_INFO" | jq -r '.settings.remoteCacheStrategy // "inherit"')"
+          if [[ "$CURRENT_CACHE" != "none" ]]; then
+            echo "Отключаю кэш Unity Build Automation (remoteCacheStrategy=none)..."
+            UPDATED_TARGET="$(printf '%s' "$TARGET_INFO" | jq '.settings.remoteCacheStrategy = "none"')"
+            curl --fail-with-body -sS -X PUT -u "$UNITY_KEY_ID:$UNITY_SECRET" \
+              -H "Content-Type: application/json" \
+              --data-binary "$UPDATED_TARGET" \
+              "$BASE/buildtargets/$TARGET_ID" | jq '{name, platform, settings: {remoteCacheStrategy: .settings.remoteCacheStrategy}}'
+          else
+            echo "Кэш уже отключён."
+          fi
+
           echo "Запускаю чистую сборку ветки main..."
           BUILD_RESPONSE="$(curl --fail-with-body -sS -X POST -u "$UNITY_KEY_ID:$UNITY_SECRET" \
             -H "Content-Type: application/json" \
