@@ -20,3 +20,5 @@ Unity Build Automation project and WebGL target checkout settings have been veri
 
 
 <!-- Git LFS checkout diagnostic enabled for Unity Build Automation investigation. -->
+
+<!-- Trigger Unity SCM connection inspection after Git LFS objects verified. -->
