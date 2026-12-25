@@ -1,26 +1,22 @@
-# HERO STRIKE 5V5 — Unity project and shared assets
+# HERO STRIKE 5v5 — canonical project repository
 
-The Unity 6 Android project is stored in **`UnityProject/`**. Its root contains the required `Assets/`, `Packages/` and `ProjectSettings/` folders.
+**This repository is the single source of truth for HERO STRIKE 5v5.**
 
-## Unity Build Automation
-- Repository: `offfanatik-ship-it/HERO-STRIKE-ASSETS`
-- Project subfolder path: `UnityProject`
-- Unity version: `6000.0.34f1` (or auto-detect from ProjectVersion.txt)
-- Target platform: Android
-- Output: APK (disable AAB output)
+## Engine and project
+- Engine: **Godot 4.3**
+- Main Android project: [GodotProject/](GodotProject/)
+- Android package: `com.herostrike.game`
+- Android export preset: `GodotProject/export_presets.cfg`
 
-## Shared source assets
-The original shared asset library remains in `assets/`, with license copies in `licenses/`. Unity-importable copies of the current character, building, prop and texture assets are also included under `UnityProject/Assets/Art/`.
+## Shared assets
+The shared asset library remains in [assets/](assets/). The Godot project exposes the same files at `GodotProject/assets/` so scenes and scripts can load them using `res://assets/...`. Keep maps, character models, textures, UI backgrounds, audio and effects in this repository only.
 
-## Project status
-This repository contains an early Unity prototype. It is not yet a finished commercial game, and a successful Android build/device test has not yet been confirmed.
+## Project rules
+- Do not use Unity for active development.
+- Do not make `HERO-STRIKE-5V5` a runtime or asset dependency.
+- Keep source scenes, scripts, build workflows and all game assets in this repository.
+- Preserve original asset licenses in [licenses/](licenses/).
+- The old Unity prototype under `UnityProject/` is retained temporarily as historical material only; it is not the active game project.
 
-## Checkout repair verification
-Unity Build Automation project and WebGL target checkout settings have been verified through the Unity API. A fresh WebGL build is being used to confirm that the actual Git checkout stage succeeds.
-
-
-<!-- Git LFS checkout diagnostic enabled for Unity Build Automation investigation. -->
-
-<!-- Trigger Unity SCM connection inspection after Git LFS objects verified. -->
-
-<!-- Fresh WebGL build requested on 2026-12-25. -->
+## Migration note
+The Godot source project has been copied into `GodotProject/`. The asset library is shared in-repository through a Git tree entry rather than duplicated, avoiding a second copy of large model and texture files. Verify Android export and scene imports before treating a new APK as release-ready.
