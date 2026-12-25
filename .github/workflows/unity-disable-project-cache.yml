@@ -1,0 +1,37 @@
+name: Disable Unity Build Automation project cache
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/unity-disable-project-cache.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disable-project-cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Disable project-level Unity cache safely
+        shell: bash
+        env:
+          UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
+          UNITY_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: "10171697256977"
+          UNITY_PROJECT_ID: "fb7f03d7-64bd-4ba9-9a11-8aead936edb3"
+        run: |
+          set -euo pipefail
+          BASE="https://build-automation.services.api.unity.com/v3/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
+          CURRENT="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE")"
+          echo "Current project cache strategy:"
+          printf '%s' "$CURRENT" | jq -r '.settings.remoteCacheStrategy // "unset"'
+          UPDATED="$(printf '%s' "$CURRENT" | jq '.settings.remoteCacheStrategy = "none"')"
+          RESULT="$(curl --fail-with-body -sS -X PUT -u "$UNITY_KEY_ID:$UNITY_SECRET" -H "Content-Type: application/json" --data-binary "$UPDATED" "$BASE")"
+          echo "Updated Unity project settings:"
+          printf '%s' "$RESULT" | jq '{name, guid, defaultConnection, settings: {remoteCacheStrategy: .settings.remoteCacheStrategy, shallowClone: .settings.shallowClone}}'
+          STRATEGY="$(printf '%s' "$RESULT" | jq -r '.settings.remoteCacheStrategy // ""')"
+          test "$STRATEGY" = "none"
+          echo "PROJECT_CACHE=DISABLED"
