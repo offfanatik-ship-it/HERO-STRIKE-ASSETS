@@ -17,3 +17,6 @@ This repository contains an early Unity prototype. It is not yet a finished comm
 
 ## Checkout repair verification
 Unity Build Automation project and WebGL target checkout settings have been verified through the Unity API. A fresh WebGL build is being used to confirm that the actual Git checkout stage succeeds.
+
+
+<!-- Git LFS checkout diagnostic enabled for Unity Build Automation investigation. -->
