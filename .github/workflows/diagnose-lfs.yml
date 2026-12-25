@@ -33,7 +33,7 @@ jobs:
           echo "Verify downloaded LFS objects:"
           git lfs fsck
           echo "Actual file sizes:"
-          find UnityProject/Assets -type f \\( -name '*.unitypackage' -o -name '*.exr' \\) -printf '%s %p\\n' | sort -nr
+          find UnityProject/Assets -type f -name '*.unitypackage' -exec stat -c '%s %n' {} \\; | sort -nr\n          find UnityProject/Assets -type f -name '*.exr' -exec stat -c '%s %n' {} \\; | sort -nr
           echo "LFS checkout verification passed."
 
 # Trigger LFS diagnostic on this revision.
