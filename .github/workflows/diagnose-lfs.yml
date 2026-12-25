@@ -1,0 +1,37 @@
+name: Diagnose Git LFS checkout
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/diagnose-lfs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lfs-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with Git LFS
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 1
+
+      - name: Verify LFS objects and report sizes
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Git version:"
+          git --version
+          echo "Git LFS version:"
+          git lfs version
+          echo "Tracked LFS objects:"
+          git lfs ls-files
+          echo "Verify downloaded LFS objects:"
+          git lfs fsck
+          echo "Actual file sizes:"
+          find UnityProject/Assets -type f \\( -name '*.unitypackage' -o -name '*.exr' \\) -printf '%s %p\\n' | sort -nr
+          echo "LFS checkout verification passed."
