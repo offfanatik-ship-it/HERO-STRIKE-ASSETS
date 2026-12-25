@@ -1,1 +1,0 @@
-Golden Pavilion Unity package extraction completed. See GitHub Actions workflow artifacts for import inspection. This text file is only a build trigger/status note.

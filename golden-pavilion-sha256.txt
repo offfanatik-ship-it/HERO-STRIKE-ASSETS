@@ -1,1 +1,0 @@
-c453f7917c6c40264cb8ef73b29fdb0cfbc53d2cf78bc28c977b9b83260f3060  Assets/ExternalAssets/GoldenPavilion/GoldenPavilion_Kinkakuji_v1.0.0.unitypackage
