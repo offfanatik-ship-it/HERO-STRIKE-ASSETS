@@ -50,11 +50,11 @@ jobs:
             [[ -n "$TARGET_ID" ]] || continue
             echo "Updating target: $TARGET_NAME ($TARGET_ID)"
             TARGET="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$V2/buildtargets/$TARGET_ID")"
-            UPDATED_TARGET="$(printf '%s' "$TARGET" | jq '.remoteCacheStrategy = "none" | .windowsGitBinary = "native"')"
+            UPDATED_TARGET="$(printf '%s' "$TARGET" | jq '.settings.remoteCacheStrategy = "none" | .settings.windowsGitBinary = "native"')"
             curl --fail-with-body -sS -X PUT -u "$UNITY_KEY_ID:$UNITY_SECRET" -H "Content-Type: application/json" --data-binary "$UPDATED_TARGET" "$V2/buildtargets/$TARGET_ID" > /tmp/target-put.json
             VERIFY="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$V2/buildtargets/$TARGET_ID")"
-            printf '%s' "$VERIFY" | jq '{name, platform, remoteCacheStrategy, windowsGitBinary}'
-            printf '%s' "$VERIFY" | jq -e '.remoteCacheStrategy == "none" and .windowsGitBinary == "native"' >/dev/null || {
+            printf '%s' "$VERIFY" | jq '{name, platform, remoteCacheStrategy: .settings.remoteCacheStrategy, windowsGitBinary: .settings.windowsGitBinary}'
+            printf '%s' "$VERIFY" | jq -e '.settings.remoteCacheStrategy == "none" and .settings.windowsGitBinary == "native"' >/dev/null || {
               echo "::error::WebGL target settings did not persist for $TARGET_NAME ($TARGET_ID)."
               exit 1
             }
