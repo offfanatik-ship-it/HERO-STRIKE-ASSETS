@@ -45,9 +45,11 @@ jobs:
             [[ -n "$TARGET_ID" ]] || continue
             echo "Updating target: $TARGET_NAME ($TARGET_ID)"
             TARGET="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$V2/buildtargets/$TARGET_ID")"
-            UPDATED_TARGET="$(printf '%s' "$TARGET" | jq '.remoteCacheStrategy = "none" | .windowsGitBinary = "native" | .settings.scm.shallowclone = true')"
+            UPDATED_TARGET="$(printf '%s' "$TARGET" | jq '.remoteCacheStrategy = "none" | .settings.scm.shallowclone = true | .settings.scm.windowsGitBinary = "native'")"
             RESULT="$(curl --fail-with-body -sS -X PUT -u "$UNITY_KEY_ID:$UNITY_SECRET" -H "Content-Type: application/json" --data-binary "$UPDATED_TARGET" "$V2/buildtargets/$TARGET_ID")"
-            printf '%s' "$RESULT" | jq '{name, platform, remoteCacheStrategy, windowsGitBinary, scmShallowClone: .settings.scm.shallowclone}'
+            printf '%s' "$RESULT" | jq '{name, platform, remoteCacheStrategy, scmGit: {shallowclone: .settings.scm.shallowclone, windowsGitBinary: .settings.scm.windowsGitBinary}}'
+            VERIFY="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$V2/buildtargets/$TARGET_ID")"
+            printf '%s' "$VERIFY" | jq '{name, remoteCacheStrategy, scmGit: {shallowclone: .settings.scm.shallowclone, windowsGitBinary: .settings.scm.windowsGitBinary}}'
           done < /tmp/targets.tsv
 
           echo "CHECKOUT_SETTINGS=APPLIED"
