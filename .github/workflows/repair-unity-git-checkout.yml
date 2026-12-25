@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Apply fresh-clone and native-Git settings to Unity Build Automation
+      - name: Apply and verify supported Unity Build Automation checkout settings
         shell: bash
         env:
           UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
@@ -27,13 +27,18 @@ jobs:
           V3="https://build-automation.services.api.unity.com/v3/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
           V2="https://build-automation.services.api.unity.com/v2/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID"
 
-          echo "1) Set project cache to none, enable shallow clone, and select native Git for Windows builders."
+          echo "1) Configure project-level checkout settings (the supported location for shallowClone)."
           PROJECT="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$V3")"
           UPDATED_PROJECT="$(printf '%s' "$PROJECT" | jq '.settings.remoteCacheStrategy = "none" | .settings.shallowClone = true | .settings.windowsGitBinary = "native"')"
-          PROJECT_RESULT="$(curl --fail-with-body -sS -X PUT -u "$UNITY_KEY_ID:$UNITY_SECRET" -H "Content-Type: application/json" --data-binary "$UPDATED_PROJECT" "$V3")"
-          printf '%s' "$PROJECT_RESULT" | jq '{name, guid, defaultConnection, settings: {remoteCacheStrategy: .settings.remoteCacheStrategy, shallowClone: .settings.shallowClone, windowsGitBinary: .settings.windowsGitBinary}}'
+          curl --fail-with-body -sS -X PUT -u "$UNITY_KEY_ID:$UNITY_SECRET" -H "Content-Type: application/json" --data-binary "$UPDATED_PROJECT" "$V3" > /tmp/project-put.json
+          PROJECT_VERIFY="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$V3")"
+          printf '%s' "$PROJECT_VERIFY" | jq '{name, settings: {remoteCacheStrategy: .settings.remoteCacheStrategy, shallowClone: .settings.shallowClone, windowsGitBinary: .settings.windowsGitBinary}}'
+          printf '%s' "$PROJECT_VERIFY" | jq -e '.settings.remoteCacheStrategy == "none" and .settings.shallowClone == true and .settings.windowsGitBinary == "native"' >/dev/null || {
+            echo "::error::Project checkout settings did not persist."
+            exit 1
+          }
 
-          echo "2) Read WebGL build targets."
+          echo "2) Configure WebGL target-level settings. shallowclone is intentionally not set here: Unity documents it as ignored on build targets."
           TARGETS="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$V2/buildtargets?platform=webgl")"
           printf '%s' "$TARGETS" | jq -r '(if type == "array" then . else (.buildTargets // .items // []) end) | .[] | [.buildtargetid // .buildTargetId // "", .name // "", .platform // ""] | @tsv' > /tmp/targets.tsv
           if [[ ! -s /tmp/targets.tsv ]]; then
@@ -45,11 +50,14 @@ jobs:
             [[ -n "$TARGET_ID" ]] || continue
             echo "Updating target: $TARGET_NAME ($TARGET_ID)"
             TARGET="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$V2/buildtargets/$TARGET_ID")"
-            UPDATED_TARGET="$(printf '%s' "$TARGET" | jq '.remoteCacheStrategy = "none" | .settings.scm.shallowclone = true |  .settings.scm.windowsGitBinary = "native"')"
-            RESULT="$(curl --fail-with-body -sS -X PUT -u "$UNITY_KEY_ID:$UNITY_SECRET" -H "Content-Type: application/json" --data-binary "$UPDATED_TARGET" "$V2/buildtargets/$TARGET_ID")"
-            printf '%s' "$RESULT" | jq '{name, platform, remoteCacheStrategy, scmGit: {shallowclone: .settings.scm.shallowclone, windowsGitBinary: .settings.scm.windowsGitBinary}}'
+            UPDATED_TARGET="$(printf '%s' "$TARGET" | jq '.remoteCacheStrategy = "none" | .windowsGitBinary = "native"')"
+            curl --fail-with-body -sS -X PUT -u "$UNITY_KEY_ID:$UNITY_SECRET" -H "Content-Type: application/json" --data-binary "$UPDATED_TARGET" "$V2/buildtargets/$TARGET_ID" > /tmp/target-put.json
             VERIFY="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$V2/buildtargets/$TARGET_ID")"
-            printf '%s' "$VERIFY" | jq '{name, remoteCacheStrategy, scmGit: {shallowclone: .settings.scm.shallowclone, windowsGitBinary: .settings.scm.windowsGitBinary}}'
+            printf '%s' "$VERIFY" | jq '{name, platform, remoteCacheStrategy, windowsGitBinary}'
+            printf '%s' "$VERIFY" | jq -e '.remoteCacheStrategy == "none" and .windowsGitBinary == "native"' >/dev/null || {
+              echo "::error::WebGL target settings did not persist for $TARGET_NAME ($TARGET_ID)."
+              exit 1
+            }
           done < /tmp/targets.tsv
 
-          echo "CHECKOUT_SETTINGS=APPLIED"
+          echo "CHECKOUT_SETTINGS=VERIFIED"
