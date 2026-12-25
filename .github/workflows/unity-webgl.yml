@@ -29,6 +29,36 @@ jobs:
           fi
           echo "Оба секрета доступны в GitHub Actions."
 
+      - name: Диагностика подключения GitHub в Unity Build Automation
+        shell: bash
+        env:
+          UNITY_KEY_ID: ${{ secrets.UNITY_SERVICE_ACCOUNT_KEY_ID }}
+          UNITY_SECRET: ${{ secrets.UNITY_SERVICE_ACCOUNT_SECRET }}
+          UNITY_ORG_ID: "10171697256977"
+          UNITY_PROJECT_ID: "fb7f03d7-64bd-4ba9-9a11-8aead936edb3"
+        run: |
+          set -euo pipefail
+          BASE="https://build-automation.services.api.unity.com"
+          echo "Читаю подключения SCM проекта через Unity API v3..."
+          CONNECTIONS="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/v3/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID/connections")"
+          printf '%s' "$CONNECTIONS" | jq '[.[] | {
+            id, name, type, gitProvider,
+            url: ((.url // "") | gsub("https?://[^/@]+@"; "https://[redacted]@")),
+            repository: (.github.repository // .gitlab.repository // .bitbucket.repository // null)
+          }]'
+          echo "Читаю привязку проекта и ветку SCM через API v2..."
+          PROJECT="$(curl --fail-with-body -sS -u "$UNITY_KEY_ID:$UNITY_SECRET" "$BASE/v2/orgs/$UNITY_ORG_ID/projects/$UNITY_PROJECT_ID")"
+          printf '%s' "$PROJECT" | jq '{
+            defaultConnection,
+            scmType: .settings.scm.type,
+            scmProvider: .settings.scm.oauth.scm_provider,
+            scmUrl: ((.settings.scm.url // "") | gsub("https?://[^/@]+@"; "https://[redacted]@")),
+            cloneUrl: ((.settings.scm.oauth.github.repository.clone_url // "") | gsub("https?://[^/@]+@"; "https://[redacted]@")),
+            repository: .settings.scm.oauth.github.repository.full_name,
+            branch: .settings.scm.branch,
+            authType: .settings.scm.authType,
+            shallowClone: .settings.scm.shallowclone
+          }'
       - name: Найти конфигурацию WebGL, отключить кэш и запустить сборку
         shell: bash
         env:
