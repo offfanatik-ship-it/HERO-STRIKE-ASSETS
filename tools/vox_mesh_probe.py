@@ -54,13 +54,9 @@ def main():
                     raise RuntimeError("VOX has no RGBA palette chunk")
                 palette=np.asarray(raw_palette,dtype=np.uint8)
                 materials={int(x["id"]):dict(x["properties"]) for x in raw_graph["materials"]}
-                named=[]
-                for shape in raw_graph["nodes"]:
-                    if shape["kind"]!="nSHP": continue
-                    object_name=shape.get("name") or f"nSHP_{shape['id']}"
-                    for model in shape["models"]:
-                        named.append({"name":object_name,"node_id":shape["id"],
-                            "model_id":int(model["model_id"]),"attributes":dict(model["attributes"])})
+                named=[{"name":item["object_name"],"node_id":item["shape_node_id"],
+                        "model_id":int(item["model_id"]),"transform_chain":item["transform_chain"]}
+                       for item in raw_graph.get("model_nodes",[])]
                 model_count=len(raw_graph["models"])
                 vm=parse_vox_metadata(raw)
                 palette_matches_custom=(raw_palette==vm.get("palette_rgba",[])[:255])
