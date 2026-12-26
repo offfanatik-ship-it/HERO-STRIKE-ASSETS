@@ -6,7 +6,7 @@ import numpy as np
 from midvoxio.voxio import vox_to_arr
 
 SAMPLES={
- "factory-new-year.zip":[
+ "Factory_New_Year.zip":[
   "assets/industrial/beams.vox",
   "assets/wf textures/cargo_container_side_diff.vox",
   "assets/industrial/concrete_hangar_wall.vox"],
