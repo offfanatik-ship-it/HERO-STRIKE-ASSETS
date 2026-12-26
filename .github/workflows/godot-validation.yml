@@ -1,0 +1,62 @@
+name: Godot project validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "GodotProject/**"
+      - ".github/workflows/godot-validation.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "GodotProject/**"
+      - ".github/workflows/godot-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Import and launch main scene (headless)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository and LFS assets
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Download Godot 4.8
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip \
+            --output /tmp/godot.zip
+          unzip -o /tmp/godot.zip -d /tmp/godot
+          GODOT_BIN="$(find /tmp/godot -maxdepth 1 -type f -name 'Godot_v4.8-stable_linux.x86_64' -print -quit)"
+          test -n "$GODOT_BIN"
+          chmod +x "$GODOT_BIN"
+          echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
+          "$GODOT_BIN" --version
+
+      - name: Import project resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path GodotProject --editor --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/godot-import.log; then
+            echo "Godot reported errors while importing the project."
+            exit 1
+          fi
+
+      - name: Launch main menu scene headlessly
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path GodotProject --quit-after 5 2>&1 | tee /tmp/godot-run.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/godot-run.log; then
+            echo "Godot reported errors while starting the main scene."
+            exit 1
+          fi
+          echo "Godot import and main-scene startup completed without logged errors."
