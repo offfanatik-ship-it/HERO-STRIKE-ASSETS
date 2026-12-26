@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: godot-main-${{ github.ref }}
+  group: godot-build-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
