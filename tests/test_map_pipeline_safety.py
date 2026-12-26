@@ -52,7 +52,8 @@ class MapPipelineSafetyTests(unittest.TestCase):
         self.assertIn("if attempt<2:", main_source)
         self.assertIn("if throttled:", main_source)
         self.assertIn("did not issue a public GET", main_source)
-\n    def test_converter_does_not_claim_manifest_or_upload_on_failed_scene(self):
+
+    def test_converter_does_not_claim_manifest_or_upload_on_failed_scene(self):
         node = function("convert")
         calls = [n.func.id for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
         self.assertIn("vox_asset_to_glb", calls)
