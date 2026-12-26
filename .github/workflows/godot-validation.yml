@@ -290,6 +290,31 @@ jobs:
           for hit in lod_hits[:100]:
               print('LOD_HIT', hit)
           PY
+      - name: Execute intermediate converter on the real Widestreet archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/convert_warface_vox.py /tmp/warface.zip ffa_widestreet.xml -o /tmp/widestreet-intermediate.json
+          python3 - <<'PY'
+          import json, os
+          p='/tmp/widestreet-intermediate.json'
+          d=json.load(open(p, encoding='utf-8'))
+          print('INTERMEDIATE_JSON_BYTES=', os.path.getsize(p))
+          print('SOURCE_MAP=', d['source_map'])
+          print('VOX_MODELS=', len(d['models']))
+          print('PLACEMENTS=', len(d['placements']))
+          print('UNRESOLVED=', len(d['unresolved']))
+          print('UNSUPPORTED_TAGS=', d['unsupported_xml_tags'])
+          assert d['models'] > 0
+          assert d['placements'] > 0
+          PY
+      - name: Upload Widestreet intermediate scene
+        uses: actions/upload-artifact@v4
+        with:
+          name: widestreet-intermediate-scene
+          path: /tmp/widestreet-intermediate.json
+          retention-days: 7
+
       - name: Upload VOX and reference diagnostics
         uses: actions/upload-artifact@v4
         with:
