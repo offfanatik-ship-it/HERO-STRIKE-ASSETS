@@ -110,8 +110,8 @@ def vox_audit(data):
 
 def extract_path(value):
     """Return a path token only; avoid treating scalar material/texture parameters as paths."""
-    v=value.strip().replace("\\\\","/")
-    m=re.search(r"(?:MOD|BUILT-IN|LEVEL)/[^\\s\"']+",v)
+    v=value.strip().replace("\\","/")
+    m=re.search(r"(?:MOD|BUILT-IN|LEVEL)/[^\s\"']+",v)
     if m: return m.group(0).rstrip(",;)")
     if v.startswith(("../","./","/")) and PurePosixPath(v).suffix.lower() in EXTS: return v
     if "/" in v and PurePosixPath(v).suffix.lower() in EXTS: return v
