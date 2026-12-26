@@ -11,7 +11,7 @@ MAPS = {
  "warface-voxel-widestreet": ("3601800503__TDWF__Widestreet_____Warface_Voxel.zip", "Warface Voxel Widestreet"),
  "zone9-standoff-2": ("zone9-standoff-2.zip", "Zone 9 Standoff 2"),
 }
-PATH_ATTRS = {"file","path","src","texture","material","script","model","brush","prefab","heightmap","sound","image"}
+PATH_ATTRS = {"file","path","src","texture","material","script","model","brush","prefab","heightmap","sound","image","type"}
 EXTS = (".xml",".vox",".lua",".png",".jpg",".jpeg",".dds",".ogg",".tga",".wav",".glb",".gltf",".tde")
 CALLS = re.compile(r"\b(Load[A-Za-z0-9_]*|Create[A-Za-z0-9_]*|SpawnLayer|Spawn|StartLevel|Vox|Heightmap|GetString|Include|dofile|require)\s*\(")
 STRINGS = re.compile(r"""(['"])([^'"\r\n]{1,400})\1""")
@@ -202,7 +202,7 @@ def audit(path,map_id,title,out):
                 original=mapping.get(k,k)
                 if original=="object": symbolic.append({"source":src,"element":node.tag,"value":v})
                 else:
-                    candidate=extract_path(v)
+                    candidate=extract_path(v) if original.lower() in PATH_ATTRS else None
                     if candidate:
                         selector=None
                         if ":" in candidate:
@@ -230,7 +230,9 @@ def audit(path,map_id,title,out):
                     deps.append({"source":src,"line":ln,"attribute":"lua_literal","value":candidate,**resolve(candidate,src,aliases)})
             if calls and (".." in line or "string.format" in line or "%s" in line):
                 dynamic.append({"source":src,"line":ln,"calls":calls,"text":line.strip()[:400]})
-    entries=[p for p in xmls if PurePosixPath(p).name.lower() in ("main1.xml","ffa_widestreet.xml","main.xml")]
+    root_xml=[p for p in xmls if PurePosixPath(p).name.lower()=="main.xml"]
+    entries=[p for p in xmls if PurePosixPath(p).name.lower() in ("main1.xml","ffa_widestreet.xml")]
+    if not entries: entries=root_xml
     reachable=set(); todo=deque(entries)
     while todo:
         p=todo.popleft()
@@ -248,7 +250,7 @@ def audit(path,map_id,title,out):
     unique_map={}
     for item in deps: unique_map[(item["value"],item["status"],item.get("resolved"))]=item
     counts=dict(Counter(x["status"] for x in unique_map.values()))
-    result={"id":map_id,"title":title,"archive":{"name":path.name,"bytes":path.stat().st_size,"sha256":sha(path.read_bytes()),"files":len(inventory)},"inventory":inventory,"dependency_counts":counts,"dependency_occurrence_counts":occurrence_counts,"unique_dependency_count":len(unique_map),"dependencies":deps,"symbolic_object_names":symbolic,"xml_entries":entries,"static_xml_reachable":sorted(reachable),"static_instance_cycles":cycles,"lua_call_sites":lua_sites,"lua_dynamic_candidates":dynamic,"spawnpoints":spawns,"limitations":["static references only; Lua was not executed","BUILT-IN resources require matching source engine","world transforms and spawn safety were not computed","archive presence does not prove scene runtime correctness","official Teardown documentation identifies .tde as encrypted .ogg audio; extension classification does not verify decryption or playback"]}
+    result={"id":map_id,"title":title,"archive":{"name":path.name,"bytes":path.stat().st_size,"sha256":sha(path.read_bytes()),"files":len(inventory)},"inventory":inventory,"dependency_counts":counts,"dependency_occurrence_counts":occurrence_counts,"unique_dependency_count":len(unique_map),"dependencies":deps,"symbolic_object_names":symbolic,"root_xml_files":root_xml,"xml_entries":entries,"static_xml_reachable":sorted(reachable),"static_instance_cycles":cycles,"lua_call_sites":lua_sites,"lua_dynamic_candidates":dynamic,"spawnpoints":spawns,"limitations":["static references only; Lua was not executed","BUILT-IN resources require matching source engine","world transforms and spawn safety were not computed","archive presence does not prove scene runtime correctness","official Teardown documentation identifies .tde as encrypted .ogg audio; extension classification does not verify decryption or playback"]}
     out.mkdir(parents=True,exist_ok=True)
     (out/(map_id+".json")).write_text(json.dumps(result,ensure_ascii=False,indent=2))
     md=["# Stage A.3 — "+title,"", "Archive bytes: "+str(result["archive"]["bytes"]), "Archive SHA-256: "+result["archive"]["sha256"],"Files: "+str(len(inventory)),"Parsed XML: "+str(sum(x.get("xml_parse")=="ok" for x in inventory)),"Lua files: "+str(len(luas)),"VOX files: "+str(sum(x["format"]=="vox" for x in inventory)),"Reachable XML: "+str(len(reachable)),"Spawnpoints: "+str(len(spawns)),"","## Dependency statuses",""]
@@ -264,6 +266,8 @@ def self_test():
     assert parsed.find("item") is not None
     assert len(mapping)==1 and list(mapping.values())==["2_Dirt"]
     assert extract_path("MOD/sounds/weapon_fire")=="MOD/sounds/weapon_fire"
+    assert extract_path("MOD/war props/lantern.xml")=="MOD/war props/lantern.xml"
+    assert extract_path("MOD/assets/industrial/components.vox:wall-brick-plain")=="MOD/assets/industrial/components.vox:wall-brick-plain"
     assert extract_path("10 0.6") is None
     child=b"PACK"+struct.pack("<II",4,0)+struct.pack("<I",1)
     vox=b"VOX "+struct.pack("<I",150)+b"MAIN"+struct.pack("<II",0,len(child))+child
