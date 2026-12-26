@@ -51,8 +51,8 @@ def _parse_vox_translation(value):
 def decode_vox_transform(attributes):
     """Return a candidate affine transform in raw VOX axes; pivot is intentionally unresolved."""
     attrs = attributes or {}
-    rotation = decode_vox_rotation(attrs.get("_r", "4"))
-    translation = _parse_vox_translation(attrs.get("_t"))
+    rotation = decode_vox_rotation(attrs.get("_r", attrs.get("_frm_r", "4")))
+    translation = _parse_vox_translation(attrs.get("_t", attrs.get("_frm_t")) )
     matrix = np.eye(4, dtype=np.float64)
     matrix[:3, :3] = rotation
     matrix[:3, 3] = translation
