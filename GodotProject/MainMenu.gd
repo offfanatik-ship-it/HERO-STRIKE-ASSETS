@@ -3,10 +3,6 @@ extends Control
 ## menu_bg_final.png. Only the four artwork-matched TextureButtons are interactive.
 
 const FINAL_BACKGROUND := "res://UI/Backgrounds/menu_bg_final.png"
-const MAPS: Array[Dictionary] = [
-	{"id": "golden_pavilion", "title": "ЗОЛОТОЙ ПАВИЛЬОН"},
-	{"id": "imperial_china_village", "title": "ИМПЕРСКАЯ ДЕРЕВНЯ"}
-]
 const BUTTON_REGIONS := {
 	"play": Vector4(0.682, 0.418, 0.964, 0.555),
 	"settings": Vector4(0.682, 0.566, 0.964, 0.693),
@@ -196,13 +192,35 @@ func _build_maps_panel() -> void:
 	content.add_theme_constant_override("separation", 18)
 	_maps_panel.add_child(content)
 	content.add_child(_make_heading("ВЫБОР КАРТЫ"))
-	for map_info in MAPS:
-		var map_button := _make_panel_button(str(map_info.title))
-		map_button.pressed.connect(_on_map_selected.bind(str(map_info.id)))
-		content.add_child(map_button)
+	var maps := _load_downloaded_maps()
+	if maps.is_empty():
+		content.add_child(_make_label("Карты не загружены. Скачайте ресурсы."))
+	else:
+		for map_info in maps:
+			var map_button := _make_panel_button(str(map_info.get("title", map_info.get("id", "Карта"))))
+			map_button.pressed.connect(_on_map_selected.bind(str(map_info.get("id", ""))))
+			content.add_child(map_button)
 	var back := _make_panel_button("НАЗАД")
 	back.pressed.connect(_show_main_menu)
 	content.add_child(back)
+
+
+func _load_downloaded_maps() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	var resources_path := "user://resources"
+	var directory := DirAccess.open(resources_path)
+	if directory == null:
+		return found
+	for map_id in directory.get_directories():
+		var manifest_path := resources_path.path_join(map_id).path_join("manifest.json")
+		if not FileAccess.file_exists(manifest_path):
+			continue
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+		if parsed is Dictionary and str(parsed.get("id", "")) == map_id:
+			found.append(parsed)
+	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return str(a.get("title", a.get("id", ""))) < str(b.get("title", b.get("id", ""))))
+	return found
 
 
 func _build_notice_panel() -> void:
