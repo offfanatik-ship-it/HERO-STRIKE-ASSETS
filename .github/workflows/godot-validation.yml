@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: godot-main-${{ github.ref }}
+  group: godot-validation-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
