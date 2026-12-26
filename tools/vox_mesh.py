@@ -249,14 +249,14 @@ def parse_vox_scene_graph(data):
         c0=pos+12; c1=c0+content_size; c2=c1+children_size
         if c2>end: raise ValueError("chunk exceeds parent bounds: "+cid)
         return cid,c0,c1,c2
-    def parse_dict(pos,end):
+    def parse_dict(buf,pos,end):
         if pos+4>end: raise ValueError("truncated dictionary")
-        count=struct.unpack_from("<i",raw,pos)[0]; pos+=4
+        count=struct.unpack_from("<i",buf,pos)[0]; pos+=4
         if count<0 or count>100000: raise ValueError("invalid dictionary count")
         out={}
         for _ in range(count):
-            key,pos=_vox_string(raw,pos)
-            value,pos=_vox_string(raw,pos)
+            key,pos=_vox_string(buf,pos)
+            value,pos=_vox_string(buf,pos)
             out[key]=value
             if pos>end: raise ValueError("dictionary exceeds chunk")
         return out,pos
@@ -264,7 +264,7 @@ def parse_vox_scene_graph(data):
         pos=0
         if len(content)<4: raise ValueError("short "+kind+" node")
         node_id=struct.unpack_from("<i",content,pos)[0]; pos+=4
-        attrs,pos=parse_dict(pos,len(content))
+        attrs,pos=parse_dict(content,pos,len(content))
         node={"kind":kind,"id":node_id,"name":attrs.get("_name"),"attributes":attrs}
         if kind=="nTRN":
             if pos+16>len(content): raise ValueError("short nTRN")
@@ -319,7 +319,7 @@ def parse_vox_scene_graph(data):
             elif cid=="MATL":
                 if len(content)<4: raise ValueError("short MATL")
                 material_id=struct.unpack_from("<i",content,0)[0]
-                props,_=parse_dict(4,len(content))
+                props,_=parse_dict(content,4,len(content))
                 result["materials"].append({"id":material_id,"properties":props})
             elif cid in ("nTRN","nGRP","nSHP"):
                 add_node(cid,content)
