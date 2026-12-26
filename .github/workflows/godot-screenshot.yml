@@ -1,0 +1,83 @@
+name: Godot 4.8 rendered main menu screenshot
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "GodotProject/**"
+      - ".github/workflows/godot-screenshot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: godot-screenshot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    name: Render and capture MainMenu.tscn
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository and LFS assets
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install Xvfb and OpenGL runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            xvfb \
+            libgl1-mesa-dri \
+            libglu1-mesa \
+            libx11-6 \
+            libxcursor1 \
+            libxinerama1 \
+            libxi6 \
+            libxrandr2 \
+            libasound2 \
+            unzip \
+            curl
+
+      - name: Download official Godot 4.8 Linux x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /opt/godot
+          curl --fail --location --retry 3 \
+            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip \
+            --output /tmp/godot-4.8-linux.zip
+          unzip -o /tmp/godot-4.8-linux.zip -d /tmp/godot-4.8
+          GODOT_SOURCE="$(find /tmp/godot-4.8 -maxdepth 1 -type f -name 'Godot_v4.8-stable_linux.x86_64' -print -quit)"
+          test -n "$GODOT_SOURCE"
+          sudo install -m 0755 "$GODOT_SOURCE" /opt/godot/godot
+          /opt/godot/godot --version
+
+      - name: Import project resources
+        run: /opt/godot/godot --headless --path GodotProject --editor --quit
+
+      - name: Render menu and save screenshot (not headless)
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          xvfb-run -a -s "-screen 0 1920x1080x24" \
+            /opt/godot/godot --path GodotProject \
+            --rendering-driver opengl3 \
+            --resolution 1920x1080 \
+            --script res://tools/capture_menu.gd
+          test -s screenshot.png
+          file screenshot.png
+          identify screenshot.png
+          test "$(identify -format '%wx%h' screenshot.png)" = "1920x1080"
+
+      - name: Upload real Godot screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: HERO-STRIKE-MainMenu-Screenshot
+          path: screenshot.png
+          if-no-files-found: error
+          retention-days: 14
