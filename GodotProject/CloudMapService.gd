@@ -26,10 +26,9 @@ func _ready() -> void:
 	_manifest_request.request_completed.connect(_on_manifest_completed)
 	_archive_request = HTTPRequest.new()
 	_archive_request.timeout = 0.0
-	_archive_request.download_chunk_size = 65536
-	add_child(_archive_request)
+		add_child(_archive_request)
 	_archive_request.request_completed.connect(_on_archive_completed)
-	_archive_request.downloaded_bytes.connect(_on_downloaded_bytes)
+	_archive_request.request_progress.connect(_on_downloaded_bytes)
 
 
 func refresh_catalog() -> void:
@@ -103,7 +102,10 @@ func _on_archive_completed(result: int, response_code: int, _headers: PackedStri
 		return
 	var map_id := str(_active_map.get("id", ""))
 	var expected_size := int(_active_map.get("size", 0))
-	var actual_size := FileAccess.get_file_as_bytes(_active_zip_path).size()
+	var archive_file := FileAccess.open(_active_zip_path, FileAccess.READ)
+	var actual_size := archive_file.get_length() if archive_file != null else -1
+	if archive_file != null:
+		archive_file.close()
 	if actual_size != expected_size:
 		operation_failed.emit("Размер ZIP не совпадает с каталогом: %d вместо %d." % [actual_size, expected_size])
 		return
