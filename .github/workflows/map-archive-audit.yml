@@ -10,20 +10,39 @@ on:
 permissions:
   contents: read
 
+# Shared serialization lock: diagnostic workflows must never fetch source ZIPs from Neon.
+concurrency:
+  group: neon-map-source-access
+  cancel-in-progress: false
+
 jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - name: Download source archives from Neon
+      - name: Restore verified source ZIPs from GitHub cache (read-only)
+        uses: actions/cache/restore@v4
+        with:
+          path: source
+          key: hero-strike-source-zips-v1-4847fd5aa44e1359596ca8804f437b78da0347d8b5a8a91d1cee5690efa996ad-c2ed1c5d78d6ff62a6777aeeaf5931e3ca0f7ed683f499d7a31cdb310de8defb
+      - name: Verify cached source ZIPs before processing
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p source reports
-          curl -fL --retry 3 'https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech/hero-strike-assets/3601800503__TDWF__Widestreet_____Warface_Voxel.zip' -o source/warface_voxel.zip
-          curl -fL --retry 3 'https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech/hero-strike-assets/Factory_New_Year.zip' -o source/factory_new_year.zip
-          curl -fL --retry 3 'https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech/hero-strike-assets/zone9-standoff-2.zip' -o source/zone9_standoff_2.zip
-          sha256sum source/*.zip | tee reports/source-sha256.txt
-          du -h source/*.zip | tee reports/source-sizes.txt
+          python - <<'PY'
+          import hashlib, pathlib
+          expected = {
+            "3601800503__TDWF__Widestreet_____Warface_Voxel.zip": (160876855, "4847fd5aa44e1359596ca8804f437b78da0347d8b5a8a91d1cee5690efa996ad"),
+            "Factory_New_Year.zip": (61345817, "c2ed1c5d78d6ff62a6777aeeaf5931e3ca0f7ed683f499d7a31cdb310de8defb"),
+          }
+          root = pathlib.Path("source")
+          for name, (size, sha) in expected.items():
+            path = root / name
+            if not path.is_file() or path.stat().st_size != size:
+              raise SystemExit(f"Missing or wrong-size cached source ZIP: {name}")
+            if hashlib.sha256(path.read_bytes()).hexdigest() != sha:
+              raise SystemExit(f"SHA-256 mismatch in cached source ZIP: {name}")
+            print(f"Verified cached source: {name} ({size} bytes, SHA-256 OK)")
+          PY
       - name: Inspect archive contents
         shell: bash
         run: |
