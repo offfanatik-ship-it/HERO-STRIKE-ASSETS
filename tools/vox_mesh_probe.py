@@ -5,7 +5,6 @@ from collections import Counter
 from pathlib import Path
 import numpy as np
 import trimesh
-from midvoxio.voxio import get_vox
 from vox_mesh import vox_index_array_to_scene, parse_vox_metadata, parse_vox_scene_graph
 
 SAMPLES={
@@ -47,7 +46,6 @@ def main():
                 print("Reading named VOX models:",archive,name,flush=True)
                 raw=z.read(name)
                 local=Path(td)/"source.vox"; local.write_bytes(raw)
-                vox=get_vox(str(local))
                 raw_graph=parse_vox_scene_graph(raw)
                 if raw_graph["errors"]:
                     raise RuntimeError("Raw VOX scene graph errors: "+repr(raw_graph["errors"][:8]))
