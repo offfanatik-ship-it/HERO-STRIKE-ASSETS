@@ -42,45 +42,79 @@ func _build_background() -> void:
 	var tint := ColorRect.new()
 	tint.name = "ReadabilityOverlay"
 	tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tint.color = Color(0.035, 0.025, 0.09, 0.22)
+	tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tint.color = Color(0.018, 0.025, 0.075, 0.16)
 	add_child(tint)
 
 
 func _build_header() -> void:
-	var title := Label.new()
-	title.name = "GameLogo"
-	title.text = "HERO STRIKE"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 68)
-	title.add_theme_color_override("font_color", Color(0.96, 0.91, 1.0))
-	title.add_theme_color_override("font_shadow_color", Color(0.18, 0.08, 0.35, 0.9))
-	title.add_theme_constant_override("shadow_offset_x", 3)
-	title.add_theme_constant_override("shadow_offset_y", 4)
-	title.anchor_left = 0.5
-	title.anchor_right = 0.5
-	title.anchor_top = 0.12
-	title.anchor_bottom = 0.12
-	title.offset_left = -420
-	title.offset_right = 420
-	title.offset_top = 0
-	title.offset_bottom = 86
-	add_child(title)
+	var logo := HBoxContainer.new()
+	logo.name = "GameLogo"
+	logo.add_theme_constant_override("separation", 0)
+	logo.anchor_left = 0.035
+	logo.anchor_right = 0.035
+	logo.anchor_top = 0.055
+	logo.anchor_bottom = 0.055
+	logo.offset_left = 0
+	logo.offset_right = 720
+	logo.offset_top = 0
+	logo.offset_bottom = 82
+	add_child(logo)
+
+	var hero := Label.new()
+	hero.name = "LogoHero"
+	hero.text = "HERO"
+	hero.add_theme_font_size_override("font_size", 68)
+	hero.add_theme_color_override("font_color", Color(0.98, 0.98, 1.0))
+	hero.add_theme_color_override("font_shadow_color", Color(0.015, 0.01, 0.05, 0.95))
+	hero.add_theme_constant_override("shadow_offset_x", 3)
+	hero.add_theme_constant_override("shadow_offset_y", 4)
+	logo.add_child(hero)
+
+	var strike := Label.new()
+	strike.name = "LogoStrike"
+	strike.text = " STRIKE"
+	strike.add_theme_font_size_override("font_size", 68)
+	strike.add_theme_color_override("font_color", Color(0.68, 0.39, 1.0))
+	strike.add_theme_color_override("font_shadow_color", Color(0.015, 0.01, 0.05, 0.95))
+	strike.add_theme_constant_override("shadow_offset_x", 3)
+	strike.add_theme_constant_override("shadow_offset_y", 4)
+	logo.add_child(strike)
 
 	var subtitle := Label.new()
-	subtitle.name = "Slogan"
-	subtitle.text = "СРАЖАЙСЯ. ПОБЕЖДАЙ. СТАНЬ ЛЕГЕНДОЙ."
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 20)
-	subtitle.add_theme_color_override("font_color", Color(0.83, 0.78, 0.96))
-	subtitle.anchor_left = 0.5
-	subtitle.anchor_right = 0.5
-	subtitle.anchor_top = 0.22
-	subtitle.anchor_bottom = 0.22
-	subtitle.offset_left = -420
+	subtitle.name = "LogoSubtitle"
+	subtitle.text = "TACTICAL ANIME 5V5"
+	subtitle.add_theme_font_size_override("font_size", 22)
+	subtitle.add_theme_color_override("font_color", Color(0.78, 0.70, 1.0))
+	subtitle.add_theme_constant_override("outline_size", 2)
+	subtitle.add_theme_color_override("font_outline_color", Color(0.035, 0.02, 0.09, 0.9))
+	subtitle.anchor_left = 0.04
+	subtitle.anchor_right = 0.04
+	subtitle.anchor_top = 0.135
+	subtitle.anchor_bottom = 0.135
+	subtitle.offset_left = 4
 	subtitle.offset_right = 420
 	subtitle.offset_top = 0
-	subtitle.offset_bottom = 38
+	subtitle.offset_bottom = 34
 	add_child(subtitle)
+
+	var slogan := Label.new()
+	slogan.name = "Slogan"
+	slogan.text = "СРАЖАЙСЯ ВМЕСТЕ С ЛЕГЕНДАМИ!"
+	slogan.add_theme_font_size_override("font_size", 30)
+	slogan.add_theme_color_override("font_color", Color(0.96, 0.91, 1.0))
+	slogan.add_theme_color_override("font_shadow_color", Color(0.015, 0.01, 0.05, 0.95))
+	slogan.add_theme_constant_override("shadow_offset_x", 2)
+	slogan.add_theme_constant_override("shadow_offset_y", 3)
+	slogan.anchor_left = 0.04
+	slogan.anchor_right = 0.04
+	slogan.anchor_top = 0.88
+	slogan.anchor_bottom = 0.88
+	slogan.offset_left = 0
+	slogan.offset_right = 760
+	slogan.offset_top = 0
+	slogan.offset_bottom = 48
+	add_child(slogan)
 
 	var gear := Button.new()
 	gear.name = "SettingsShortcut"
@@ -90,13 +124,13 @@ func _build_header() -> void:
 	gear.custom_minimum_size = Vector2(72, 72)
 	gear.anchor_left = 1.0
 	gear.anchor_right = 1.0
-	gear.anchor_top = 0.04
-	gear.anchor_bottom = 0.04
-	gear.offset_left = -100
+	gear.anchor_top = 0.045
+	gear.anchor_bottom = 0.045
+	gear.offset_left = -108
 	gear.offset_right = -28
 	gear.offset_top = 0
-	gear.offset_bottom = 72
-	_style_button(gear, true)
+	gear.offset_bottom = 80
+	_style_button(gear, "gear")
 	gear.pressed.connect(_show_settings)
 	add_child(gear)
 
@@ -105,20 +139,20 @@ func _build_main_menu() -> void:
 	_main_panel = VBoxContainer.new()
 	_main_panel.name = "MainMenuButtons"
 	_main_panel.alignment = BoxContainer.ALIGNMENT_CENTER
-	_main_panel.add_theme_constant_override("separation", 18)
-	_main_panel.anchor_left = 0.5
-	_main_panel.anchor_right = 0.5
-	_main_panel.anchor_top = 0.58
-	_main_panel.anchor_bottom = 0.58
-	_main_panel.offset_left = -220
-	_main_panel.offset_right = 220
+	_main_panel.add_theme_constant_override("separation", 22)
+	_main_panel.anchor_left = 0.68
+	_main_panel.anchor_right = 0.965
+	_main_panel.anchor_top = 0.36
+	_main_panel.anchor_bottom = 0.76
+	_main_panel.offset_left = 0
+	_main_panel.offset_right = 0
 	_main_panel.offset_top = 0
-	_main_panel.offset_bottom = 300
+	_main_panel.offset_bottom = 0
 	add_child(_main_panel)
 
-	_add_menu_button(_main_panel, "ИГРАТЬ", _show_maps)
-	_add_menu_button(_main_panel, "НАСТРОЙКИ", _show_settings)
-	_add_menu_button(_main_panel, "ВЫХОД", _on_exit_pressed)
+	_add_menu_button(_main_panel, "ИГРАТЬ", _show_maps, "gold")
+	_add_menu_button(_main_panel, "НАСТРОЙКИ", _show_settings, "blue")
+	_add_menu_button(_main_panel, "ВЫХОД", _on_exit_pressed, "blue")
 
 
 func _build_settings_panel() -> void:
@@ -127,8 +161,7 @@ func _build_settings_panel() -> void:
 	content.add_theme_constant_override("separation", 16)
 	_settings_panel.add_child(content)
 
-	var heading := _make_heading("НАСТРОЙКИ")
-	content.add_child(heading)
+	content.add_child(_make_heading("НАСТРОЙКИ"))
 
 	content.add_child(_make_label("Качество графики"))
 	var quality := OptionButton.new()
@@ -221,8 +254,8 @@ func _make_panel(node_name: String, panel_size: Vector2) -> PanelContainer:
 
 func _panel_style() -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.055, 0.035, 0.12, 0.94)
-	style.border_color = Color(0.58, 0.36, 0.91, 0.95)
+	style.bg_color = Color(0.035, 0.045, 0.12, 0.96)
+	style.border_color = Color(0.30, 0.72, 1.0, 0.95)
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(14)
 	style.set_content_margin_all(28)
@@ -240,44 +273,70 @@ func _make_label(value: String) -> Label:
 	var label := Label.new()
 	label.text = value
 	label.add_theme_font_size_override("font_size", 20)
-	label.add_theme_color_override("font_color", Color(0.94, 0.91, 1.0))
+	label.add_theme_color_override("font_color", Color(0.94, 0.96, 1.0))
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return label
 
 
-func _add_menu_button(parent: VBoxContainer, value: String, callback: Callable) -> void:
-	var button := _make_action_button(value)
-	button.custom_minimum_size = Vector2(440, 76)
+func _add_menu_button(parent: VBoxContainer, value: String, callback: Callable, style_kind: String) -> void:
+	var button := _make_action_button(value, style_kind)
+	button.custom_minimum_size = Vector2(0, 84)
 	button.pressed.connect(callback)
 	parent.add_child(button)
 
 
-func _make_action_button(value: String) -> Button:
+func _make_action_button(value: String, style_kind: String = "blue") -> Button:
 	var button := Button.new()
 	button.text = value
 	button.custom_minimum_size = Vector2(0, 62)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", 23)
-	_style_button(button, false)
+	_style_button(button, style_kind)
 	return button
 
 
-func _style_button(button: Button, transparent: bool) -> void:
+func _style_button(button: Button, style_kind: String) -> void:
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0.08, 0.045, 0.17, 0.0 if transparent else 0.82)
-	normal.border_color = Color(0.68, 0.49, 0.96, 0.0 if transparent else 0.9)
-	normal.set_border_width_all(2 if not transparent else 0)
-	normal.set_corner_radius_all(10)
-	normal.set_content_margin_all(12)
+	var hover := StyleBoxFlat.new()
+	var pressed := StyleBoxFlat.new()
 
-	var hover := normal.duplicate() as StyleBoxFlat
-	hover.bg_color = Color(0.30, 0.16, 0.48, 0.42 if transparent else 0.96)
-	hover.border_color = Color(0.88, 0.74, 1.0, 0.95)
+	if style_kind == "gold":
+		normal.bg_color = Color(0.88, 0.59, 0.12, 0.97)
+		normal.border_color = Color(1.0, 0.86, 0.39, 1.0)
+		hover.bg_color = Color(1.0, 0.76, 0.20, 1.0)
+		hover.border_color = Color(1.0, 0.94, 0.64, 1.0)
+		pressed.bg_color = Color(0.68, 0.40, 0.07, 1.0)
+		pressed.border_color = Color(1.0, 0.82, 0.30, 1.0)
+		button.add_theme_color_override("font_color", Color(0.10, 0.065, 0.025, 1.0))
+		button.add_theme_color_override("font_hover_color", Color(0.08, 0.045, 0.015, 1.0))
+	else:
+		normal.bg_color = Color(0.025, 0.075, 0.16, 0.94)
+		normal.border_color = Color(0.28, 0.76, 1.0, 1.0)
+		hover.bg_color = Color(0.055, 0.19, 0.31, 0.98)
+		hover.border_color = Color(0.62, 0.91, 1.0, 1.0)
+		pressed.bg_color = Color(0.025, 0.12, 0.23, 1.0)
+		pressed.border_color = Color(0.42, 0.82, 1.0, 1.0)
+		button.add_theme_color_override("font_color", Color(0.91, 0.97, 1.0))
+		button.add_theme_color_override("font_hover_color", Color.WHITE)
+
+	for style in [normal, hover, pressed]:
+		style.set_border_width_all(2)
+		style.set_corner_radius_all(9)
+		style.set_content_margin_all(12)
+
+	if style_kind == "gear":
+		normal.bg_color = Color(0.02, 0.055, 0.12, 0.55)
+		normal.border_color = Color(0.28, 0.76, 1.0, 0.9)
+		hover.bg_color = Color(0.06, 0.18, 0.30, 0.92)
+		hover.border_color = Color(0.65, 0.92, 1.0, 1.0)
+		pressed.bg_color = hover.bg_color
+		pressed.border_color = hover.border_color
+		button.add_theme_color_override("font_color", Color(0.90, 0.96, 1.0))
+
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", hover)
-	button.add_theme_color_override("font_color", Color(0.97, 0.94, 1.0))
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_stylebox_override("pressed", pressed)
+	button.add_theme_color_override("font_focus_color", Color.WHITE)
 
 
 func _show_main_menu() -> void:
