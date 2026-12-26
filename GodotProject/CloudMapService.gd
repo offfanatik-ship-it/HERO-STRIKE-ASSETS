@@ -9,6 +9,8 @@ signal operation_failed(message: String)
 const MANIFEST_URL := "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/manifest.json"
 const DOWNLOAD_ROOT := "user://downloads"
 const RESOURCE_ROOT := "user://resources"
+
+## Android user:// resolves to the private persistent data directory.
 const MAX_ARCHIVE_BYTES := 1024 * 1024 * 1024
 const MAX_ENTRIES := 20000
 const MAX_EXPANDED_BYTES := 2 * 1024 * 1024 * 1024
@@ -38,6 +40,10 @@ func _process(delta: float) -> void:
 	if _progress_elapsed >= 0.25:
 		_progress_elapsed = 0.0
 		_on_downloaded_bytes(_archive_request.get_downloaded_bytes(), _archive_request.get_body_size())
+
+
+func get_map_storage_path() -> String:
+	return ProjectSettings.globalize_path(RESOURCE_ROOT)
 
 
 func refresh_catalog() -> void:
@@ -161,9 +167,13 @@ func _extract_archive(map_id: String, zip_path: String) -> String:
 		return ""
 	var target := RESOURCE_ROOT.path_join(map_id)
 	var staging := RESOURCE_ROOT.path_join("." + map_id + ".installing")
+	var backup := RESOURCE_ROOT.path_join("." + map_id + ".previous")
 	var staging_abs := ProjectSettings.globalize_path(staging)
 	var target_abs := ProjectSettings.globalize_path(target)
+	var backup_abs := ProjectSettings.globalize_path(backup)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(RESOURCE_ROOT))
 	_remove_tree(staging_abs)
+	_remove_tree(backup_abs)
 	DirAccess.make_dir_recursive_absolute(staging_abs)
 	var total_unpacked := 0
 	for entry in entries:
@@ -193,12 +203,21 @@ func _extract_archive(map_id: String, zip_path: String) -> String:
 		output.store_buffer(data)
 		output.close()
 	reader.close()
-	_remove_tree(target_abs)
+	var had_previous := DirAccess.dir_exists_absolute(target_abs)
+	if had_previous:
+		var backup_error := DirAccess.rename_absolute(target_abs, backup_abs)
+		if backup_error != OK:
+			_remove_tree(staging_abs)
+			operation_failed.emit("Не удалось безопасно обновить существующую карту: %s" % backup_error)
+			return ""
 	var rename_error := DirAccess.rename_absolute(staging_abs, target_abs)
 	if rename_error != OK:
+		if had_previous:
+			DirAccess.rename_absolute(backup_abs, target_abs)
 		_remove_tree(staging_abs)
 		operation_failed.emit("Не удалось завершить установку карты: %s" % rename_error)
 		return ""
+	_remove_tree(backup_abs)
 	return target
 
 
