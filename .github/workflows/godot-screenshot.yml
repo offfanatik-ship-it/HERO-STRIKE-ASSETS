@@ -71,7 +71,7 @@ jobs:
             --script res://tools/capture_menu.gd
           test -s screenshot.png
           file screenshot.png
-          python3 -c 'import struct; p=open("screenshot.png","rb").read(24); assert p[:8] == b"\\x89PNG\\r\\n\\x1a\\n"; w,h=struct.unpack(">II",p[16:24]); print(f"{w}x{h}"); assert (w,h) == (1920,1080)'
+          python3 -c 'import struct; p=open("screenshot.png","rb").read(24); assert p[:8].hex() == "89504e470d0a1a0a"; w,h=struct.unpack(">II",p[16:24]); print(f"{w}x{h}"); assert (w,h) == (1920,1080)'
 
       - name: Upload real Godot screenshot
         uses: actions/upload-artifact@v4
