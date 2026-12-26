@@ -17,7 +17,7 @@ XML_SUFFIXES = {".xml"}
 
 
 def _safe_relative(value: str):
-    value = value.strip().replace("\\\\", "/")
+    value = value.strip().replace("\\", "/")
     if not value:
         return None
     if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", value) or value.startswith("/"):
@@ -105,7 +105,7 @@ def resolve_xml_graph(root_dir: Path, entrypoint: str):
             parsed, renamed = parse_source(path)
         except Exception as exc:
             head = path.read_bytes()[:32]
-            kind = "rtf_mislabeled_as_xml" if head.lstrip().startswith(b"{\\\\rtf") else "xml_parse_error"
+            kind = "rtf_mislabeled_as_xml" if head.lstrip().startswith(b"{\\rtf") else "xml_parse_error"
             rows.append({"source_file": rel, "parse_status": kind,
                          "error_type": type(exc).__name__, "error": str(exc)[:500],
                          "references": []})
@@ -157,7 +157,7 @@ def main():
     report = resolve_xml_graph(Path(args.root), args.entrypoint)
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    out.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"XML graph: {report['reachable_xml_count']} reachable XML, "
           f"{report['dependency_reference_count']} refs, cycles={len(report['cycles'])}")
     print(json.dumps(report["dependency_status_counts"], sort_keys=True))
