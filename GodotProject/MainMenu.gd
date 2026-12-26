@@ -17,6 +17,7 @@ var _settings_panel: PanelContainer
 var _maps_panel: PanelContainer
 var _notice_panel: PanelContainer
 var _notice_map_label: Label
+var _cloud_status_label: Label
 
 
 func _ready() -> void:
@@ -30,7 +31,12 @@ func _ready() -> void:
 	_build_settings_panel()
 	_build_maps_panel()
 	_build_notice_panel()
+	CloudMapService.catalog_loaded.connect(_on_cloud_catalog_loaded)
+	CloudMapService.download_progress.connect(_on_cloud_progress)
+	CloudMapService.download_finished.connect(_on_cloud_download_finished)
+	CloudMapService.operation_failed.connect(_on_cloud_error)
 	_show_main_menu()
+	CloudMapService.refresh_catalog()
 
 
 func _build_artwork_canvas() -> void:
@@ -189,20 +195,70 @@ func _build_settings_panel() -> void:
 func _build_maps_panel() -> void:
 	_maps_panel = _make_panel("MapSelectionPanel", Vector2(700, 500))
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 18)
+	content.add_theme_constant_override("separation", 12)
 	_maps_panel.add_child(content)
 	content.add_child(_make_heading("ВЫБОР КАРТЫ"))
-	var maps := _load_downloaded_maps()
-	if maps.is_empty():
-		content.add_child(_make_label("Карты не загружены. Скачайте ресурсы."))
-	else:
-		for map_info in maps:
-			var map_button := _make_panel_button(str(map_info.get("title", map_info.get("id", "Карта"))))
-			map_button.pressed.connect(_on_map_selected.bind(str(map_info.get("id", ""))))
-			content.add_child(map_button)
+	_cloud_status_label = _make_label("Подключение к HERO STRIKE CLOUD...")
+	content.add_child(_cloud_status_label)
+	var refresh := _make_panel_button("ОБНОВИТЬ КАТАЛОГ")
+	refresh.pressed.connect(CloudMapService.refresh_catalog)
+	content.add_child(refresh)
+	_rebuild_map_buttons(content)
 	var back := _make_panel_button("НАЗАД")
 	back.pressed.connect(_show_main_menu)
 	content.add_child(back)
+
+
+func _rebuild_map_buttons(content: VBoxContainer) -> void:
+	for child in content.get_children():
+		if child.name.begins_with("CloudMap_") or child.name.begins_with("LocalMap_") or child.name == "NoMapsLabel":
+			child.queue_free()
+	var installed := _load_downloaded_maps()
+	if installed.is_empty() and CloudMapService.catalog.is_empty():
+		var empty_label := _make_label("В облачном каталоге пока нет опубликованных карт.")
+		empty_label.name = "NoMapsLabel"
+		content.add_child(empty_label)
+	for map_info in installed:
+		var local_id := str(map_info.get("id", ""))
+		var local_button := _make_panel_button("ЗАПУСТИТЬ: " + str(map_info.get("title", local_id)))
+		local_button.name = "LocalMap_" + local_id
+		local_button.pressed.connect(_on_map_selected.bind(local_id))
+		content.add_child(local_button)
+	for map_info in CloudMapService.catalog:
+		var map_id := str(map_info.get("id", ""))
+		var already_installed := false
+		for local_map in installed:
+			if str(local_map.get("id", "")) == map_id:
+				already_installed = true
+				break
+		if already_installed:
+			continue
+		var title := str(map_info.get("title", map_id))
+		var download_button := _make_panel_button("СКАЧАТЬ: " + title)
+		download_button.name = "CloudMap_" + map_id
+		download_button.pressed.connect(CloudMapService.download_map.bind(map_id))
+		content.add_child(download_button)
+
+
+func _on_cloud_catalog_loaded(maps: Array) -> void:
+	_cloud_status_label.text = "HERO STRIKE CLOUD: карт в каталоге — %d" % maps.size()
+	_rebuild_map_buttons(_maps_panel.get_child(0))
+
+
+func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
+	var percent := 0
+	if total > 0:
+		percent = int(float(downloaded) * 100.0 / float(total))
+	_cloud_status_label.text = "Загрузка %s: %d%% (%s / %s)" % [map_id, percent, String.humanize_size(downloaded), String.humanize_size(total)]
+
+
+func _on_cloud_download_finished(map_id: String, _install_path: String) -> void:
+	_cloud_status_label.text = "Карта %s загружена и проверена." % map_id
+	_rebuild_map_buttons(_maps_panel.get_child(0))
+
+
+func _on_cloud_error(message: String) -> void:
+	_cloud_status_label.text = message
 
 
 func _load_downloaded_maps() -> Array[Dictionary]:
