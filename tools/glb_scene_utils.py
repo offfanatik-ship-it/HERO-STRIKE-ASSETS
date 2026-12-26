@@ -3,6 +3,9 @@ from __future__ import annotations
 from typing import Callable, Iterable
 import numpy as np
 import trimesh
+import copy
+from trimesh.visual.texture import TextureVisuals
+from trimesh.visual.color import ColorVisuals
 
 def transformed_meshes(scene: trimesh.Scene):
     """Return one world-space mesh per geometry node, including repeated instances."""
@@ -52,6 +55,36 @@ def _targets(face_counts,budget,min_faces=4):
         targets[i]-=1
     return targets
 
+def transfer_visual(source,reduced):
+    """Transfer UVs/materials or vertex colors to simplified vertices using closest-surface barycentrics."""
+    kind=getattr(source.visual,"kind",None)
+    if kind=="texture":
+        uv=getattr(source.visual,"uv",None)
+        if uv is None: raise ValueError("Textured source mesh has no UV coordinates")
+        closest,_,face_ids=trimesh.proximity.closest_point(source,reduced.vertices)
+        source_faces=source.faces[face_ids]
+        triangles=source.vertices[source_faces]
+        bary=trimesh.triangles.points_to_barycentric(triangles,closest)
+        new_uv=np.einsum("ij,ijk->ik",bary,uv[source_faces])
+        material=copy.deepcopy(getattr(source.visual,"material",None))
+        reduced.visual=TextureVisuals(uv=new_uv,material=material)
+    elif kind=="vertex":
+        colors=source.visual.vertex_colors
+        closest,_,face_ids=trimesh.proximity.closest_point(source,reduced.vertices)
+        source_faces=source.faces[face_ids]
+        triangles=source.vertices[source_faces]
+        bary=trimesh.triangles.points_to_barycentric(triangles,closest)
+        new_colors=np.rint(np.einsum("ij,ijk->ik",bary,colors[source_faces])).clip(0,255).astype(np.uint8)
+        reduced.visual=ColorVisuals(mesh=reduced,vertex_colors=new_colors)
+    elif kind=="face":
+        closest,_,face_ids=trimesh.proximity.closest_point(source,reduced.triangles_center)
+        reduced.visual=ColorVisuals(mesh=reduced,face_colors=source.visual.face_colors[face_ids])
+    else:
+        material=getattr(source.visual,"material",None)
+        if material is not None:
+            reduced.visual=copy.deepcopy(source.visual)
+    return reduced
+
 def build_lod_scene(meshes,budget,decimator:Callable|None=None):
     """Decimate each material-bearing mesh independently and preserve scene separation."""
     if decimator is None:
@@ -68,6 +101,8 @@ def build_lod_scene(meshes,budget,decimator:Callable|None=None):
             raise TypeError(f"Decimator returned non-mesh for node {node}")
         if len(reduced.faces)>target:
             raise ValueError(f"Decimator exceeded per-mesh budget for {node}: {len(reduced.faces)} > {target}")
+        if len(reduced.faces)<len(mesh.faces):
+            reduced=transfer_visual(mesh,reduced)
         geom_name=f"mesh_{index}_{node}"
         output.add_geometry(reduced,geom_name=geom_name,node_name=geom_name)
         total+=len(reduced.faces)
