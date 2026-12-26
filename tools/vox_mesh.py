@@ -238,6 +238,62 @@ def vox_index_array_to_scene(index_grid,palette,materials,source_name="unnamed.v
                             "raw VOX voxel units; physical voxel size unverified")
 
 
+
+def vox_models_to_scenes(data, source_name="unnamed.vox"):
+    """Build raw-axis local meshes for every VOX model reference; never applies scene transforms."""
+    from collections import defaultdict
+    report = parse_vox_scene_graph(data)
+    if report["errors"]:
+        raise ValueError("Invalid VOX scene graph: " + "; ".join(report["errors"][:8]))
+    if not report["palette_rgba"]:
+        raise ValueError("VOX has no RGBA palette; refusing to invent material colors")
+    palette = np.asarray(report["palette_rgba"], dtype=np.uint8)
+    material_map = {int(row["id"]): dict(row["properties"]) for row in report["materials"]}
+    references = defaultdict(list)
+    for row in report["model_nodes"]:
+        references[int(row["model_id"])].append(row)
+    results = []
+    for model in report["models"]:
+        dims = tuple(int(v) for v in model["size"])
+        if len(dims) != 3 or any(v <= 0 for v in dims):
+            raise ValueError(f"Invalid VOX model dimensions: {dims}")
+        grid = np.zeros(dims, dtype=np.uint16)
+        voxels = np.asarray(model["voxels"], dtype=np.uint8)
+        if voxels.ndim != 2 or voxels.shape[1] != 4:
+            raise ValueError("Invalid VOX XYZI record shape")
+        if len(voxels):
+            coords = voxels[:, :3].astype(np.int64)
+            colors = voxels[:, 3].astype(np.int64)
+            if np.any(colors < 1) or np.any(colors > len(palette)):
+                raise ValueError(f"VOX model {model['model_id']} uses palette indices outside 1..{len(palette)}")
+            if np.any(coords < 0) or np.any(coords >= np.asarray(dims)):
+                raise ValueError(f"VOX model {model['model_id']} contains out-of-bounds coordinates")
+            grid[coords[:, 0], coords[:, 1], coords[:, 2]] = colors.astype(np.uint16)
+        scene, metadata = vox_index_array_to_scene(
+            grid, palette, material_map, f"{source_name}#model_{model['model_id']}")
+        rows = references.get(int(model["model_id"])) or [{
+            "object_name": f"model_{model['model_id']}", "shape_node_id": None,
+            "transform_chain": []}]
+        for reference in rows:
+            local_scene = scene.copy()
+            local_scene.metadata.update({
+                "shape_node_id": reference.get("shape_node_id"),
+                "object_name": reference.get("object_name") or f"model_{model['model_id']}",
+                "transform_chain_raw": reference.get("transform_chain", []),
+                "transform_policy": "local voxel geometry only; no translation, rotation, pivot, layer visibility, or axis conversion applied",
+                "world_transform_approved": False,
+            })
+            results.append({
+                "model_id": int(model["model_id"]),
+                "object_name": local_scene.metadata["object_name"],
+                "scene": local_scene,
+                "metadata": dict(local_scene.metadata),
+                "transform_chain_raw": reference.get("transform_chain", []),
+            })
+    if not results:
+        raise ValueError("VOX archive contains no meshable model references")
+    return results
+
 def parse_vox_scene_graph(data):
     """Read raw VOX model records and scene graph. Preserve transforms; do not apply them."""
     raw=bytes(data)
