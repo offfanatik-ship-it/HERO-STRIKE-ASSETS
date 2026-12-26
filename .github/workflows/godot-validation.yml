@@ -197,179 +197,98 @@ jobs:
           import zipfile, re, struct, collections, xml.etree.ElementTree as ET, posixpath
           z = zipfile.ZipFile('/tmp/warface.zip')
           names = z.namelist()
-          norm = {n.replace('\\','/').lower(): n for n in names}
-          root = next(n.rsplit('/',1)[0] for n in names if n.endswith('/ffa_widestreet.xml'))
-          xml_name = root + '/ffa_widestreet.xml'
-          raw = z.read(xml_name).decode('utf-8-sig', errors='replace')
+          norm = {n.replace('\\','/').casefold(): n for n in names}
+          root = next(n.rsplit('/', 1)[0] for n in names if n.endswith('/ffa_widestreet.xml'))
+          raw = z.read(root + '/ffa_widestreet.xml').decode('utf-8-sig', errors='replace')
           fixed = re.sub(r'(?<![A-Za-z0-9_:.-])([0-9][A-Za-z0-9_.:-]*)(\s*=)', r'attr_\1\2', raw)
           doc = ET.fromstring(fixed)
-          refs = set()
-          for el in doc.iter():
-              for key, raw_value in el.attrib.items():
-                  if key.lower() not in ('file', 'brush', 'texture', 'heightmap', 'diffuse', 'normal', 'material'):
-                      continue
-                  value = raw_value.strip().replace('\\','/')
-                  # Some source attributes contain a serialized "instance=" prefix.
-                  value = re.sub(r'^.*?(?=MOD/)', '', value, flags=re.I)
-                  if re.search(r'\.(?:vox|xml|png|tif|dds)
+          def clean_ref(value):
+              value = value.strip().replace('\\', '/')
+              value = re.sub(r'^.*?(?=MOD/)', '', value, flags=re.I)
+              while value.startswith('./'):
+                  value = value[2:]
+              return value
+          def resolve_ref(value):
+              ref = clean_ref(value)
               candidates = [ref, root + '/' + ref]
-              if ref.lower().startswith('mod/'):
+              if ref.casefold().startswith('mod/'):
                   candidates.append(root + '/' + ref[4:])
-              for c in candidates:
-                  key = posixpath.normpath(c).lower()
-                  if key in norm: return norm[key]
-              # Some source refs are rooted at MOD while archive paths include a wrapper folder.
-              suffix = '/' + ref[4:].lower() if ref.lower().startswith('mod/') else '/' + ref.lower()
-              matches = [n for n in names if n.lower().endswith(suffix)]
+              for candidate in candidates:
+                  key = posixpath.normpath(candidate).casefold()
+                  if key in norm:
+                      return norm[key]
+              suffix = '/' + (ref[4:] if ref.casefold().startswith('mod/') else ref).casefold()
+              matches = [name for name in names if name.casefold().endswith(suffix)]
               return matches[0] if len(matches) == 1 else None
-          resolved = {r: resolve_ref(r) for r in sorted(refs)}
-          unresolved = [(r, sum(1 for n in names if n.lower().endswith('/' + r.split('/',1)[-1].lower()))) for r, path in resolved.items() if path is None]
-          print('map_xml=', xml_name)
-          print('attribute_file_references=', len(refs))
-          print('resolved_references=', sum(1 for path in resolved.values() if path is not None))
-          print('unresolved_references=', len(unresolved))
-          for ref, basename_matches in unresolved: print('UNRESOLVED_REF', ref, 'same_basename_matches=', basename_matches)
+          instance_refs = collections.Counter()
+          for el in doc.iter():
+              if el.tag.casefold() == 'instance':
+                  value = next((v for k, v in el.attrib.items() if k.casefold() == 'file'), '')
+                  if value:
+                      instance_refs[clean_ref(value)] += 1
+          resolved = {ref: resolve_ref(ref) for ref in instance_refs}
+          unresolved = [(ref, count) for ref, count in instance_refs.items() if resolved[ref] is None]
+          print('MAP_ROOT=', root)
+          print('PREFAB_INSTANCE_TYPES=', len(instance_refs))
+          print('PREFAB_INSTANCE_TOTAL=', sum(instance_refs.values()))
+          print('RESOLVED_PREFABS=', sum(1 for value in resolved.values() if value))
+          print('UNRESOLVED_PREFABS=', len(unresolved))
+          for ref, count in unresolved:
+              basename = posixpath.basename(ref).casefold()
+              matches = [n for n in names if posixpath.basename(n).casefold() == basename]
+              print('UNRESOLVED_PREFAB', count, ref, 'basename_matches=', matches[:5])
           for ref, path in resolved.items():
-              if path is not None and ref.lower().endswith('.xml'):
-                  print('RESOLVED_PREFAB_XML', ref, '=>', path)
-          vox_names = [n for n in names if n.startswith(root + '/') and n.lower().endswith('.vox')]
-          print('map_root_vox_count=', len(vox_names))
-          chunk_counts = collections.Counter()
-          samples = []
+              if path and ref.casefold().endswith('.xml'):
+                  print('PREFAB_XML', ref, '=>', path, 'instances=', instance_refs[ref])
+          vox_names = [n for n in names if n.startswith(root + '/') and n.casefold().endswith('.vox')]
+          counts = collections.Counter()
           malformed = []
-          def walk_chunks(buf, begin, end, ids, depth=0):
-              pos = begin
+          samples = []
+          def walk_chunks(buf, start, end, depth=0):
+              pos = start
               while pos + 12 <= end:
-                  cid = buf[pos:pos+4].decode('ascii','replace')
+                  cid = buf[pos:pos+4].decode('ascii', 'replace')
                   content_len, children_len = struct.unpack_from('<II', buf, pos+4)
-                  content_start = pos + 12
-                  child_start = content_start + content_len
+                  child_start = pos + 12 + content_len
                   chunk_end = child_start + children_len
                   if chunk_end > end or chunk_end < child_start:
                       malformed.append((cid, pos, content_len, children_len, end))
                       return
-                  chunk_counts[cid] += 1
-                  ids.append(cid)
+                  counts[cid] += 1
                   if children_len:
-                      walk_chunks(buf, child_start, chunk_end, ids, depth+1)
+                      walk_chunks(buf, child_start, chunk_end, depth+1)
                   pos = chunk_end
-              if pos != end and end-pos >= 1:
-                  malformed.append(('TRAILING_BYTES', pos, end-pos))
-          for n in vox_names:
-              b = z.read(n)
-              if len(b) < 20 or b[:4] != b'VOX ':
-                  chunk_counts['INVALID_OR_NON_MAGICA_VOX'] += 1
-                  if len(samples) < 25: samples.append((n, 'invalid_header', len(b)))
+              if pos != end:
+                  malformed.append(('TRAILING', pos, end-pos))
+          for name in vox_names:
+              data = z.read(name)
+              if len(data) < 20 or data[:4] != b'VOX ':
+                  malformed.append(('BAD_HEADER', name, len(data)))
                   continue
-              version = struct.unpack_from('<I', b, 4)[0]
-              ids = []
-              walk_chunks(b, 8, len(b), ids)
-              if len(samples) < 25: samples.append((n, version, len(b), ids[:40]))
-          print('VOX_CHUNK_COUNTS_RECURSIVE=', sorted(chunk_counts.items()))
-          print('VOX_MALFORMED_CHUNK_FILES=', len(malformed))
-          for item in malformed[:30]: print('VOX_MALFORMED', item)
-          for item in samples: print('VOX_SAMPLE', item)
+              walk_chunks(data, 8, len(data))
+              if len(samples) < 12:
+                  samples.append((name, struct.unpack_from('<I', data, 4)[0], len(data)))
+          print('VOX_FILES=', len(vox_names))
+          print('VOX_CHUNK_COUNTS=', sorted(counts.items()))
+          print('VOX_MALFORMED_RECORDS=', len(malformed))
+          for item in malformed[:30]:
+              print('VOX_MALFORMED', item)
+          for item in samples:
+              print('VOX_SAMPLE', item)
           lod_hits = []
-          for n in names:
-              low = n.lower()
+          for name in names:
+              low = name.casefold()
               if re.search(r'(^|[/_.-])lod([/_.-]|$)|low.?poly|level.?of.?detail', low):
-                  lod_hits.append(('PATH', n))
-              if n.startswith(root + '/') and low.endswith(('.xml','.lua','.json','.txt','.ini')):
-                  data = z.read(n).decode('utf-8', errors='ignore')
-                  for m in re.finditer(r'(?i)\blod\b|low.?poly|level.?of.?detail', data):
-                      lod_hits.append(('TEXT', n, data[max(0,m.start()-100):m.end()+140].replace('\n',' ')))
-                      if len(lod_hits) >= 100: break
+                  lod_hits.append(('PATH', name))
+              if name.startswith(root + '/') and low.endswith(('.xml', '.lua', '.json', '.txt', '.ini')):
+                  data = z.read(name).decode('utf-8', errors='ignore')
+                  for match in re.finditer(r'\blod\b|low.?poly|level.?of.?detail', data, re.I):
+                      lod_hits.append(('TEXT', name, data[max(0, match.start()-80):match.end()+100].replace('\n', ' ')))
+                      if len(lod_hits) >= 100:
+                          break
           print('LOD_MARKER_HITS=', len(lod_hits))
-          for hit in lod_hits[:100]: print('LOD_HIT', hit)
-          print('PREFAB_INSTANCE_REFS:')
-          instance_refs = collections.Counter()
-          for el in doc.iter():
-              if el.tag.lower() == 'instance':
-                  attrs = dict(el.attrib)
-                  file_ref = next((v for k,v in attrs.items() if k.lower() == 'file'), '')
-                  if file_ref: instance_refs[file_ref] += 1
-          for ref, count in sorted(instance_refs.items()): print('INSTANCE_REF', count, ref, '=>', resolve_ref(ref))
-          PY
-, value, re.I):
-                      refs.add(value)
-          def resolve_ref(ref):
-              ref = ref.replace('\\','/')
-              ref = re.sub(r'^.*?(?=MOD/)', '', ref, flags=re.I)
-              while ref.startswith('./'):
-                  ref = ref[2:]
-              candidates = [ref, root + '/' + ref]
-              if ref.lower().startswith('mod/'):
-                  candidates.append(root + '/' + ref[4:])
-              for c in candidates:
-                  key = posixpath.normpath(c).lower()
-                  if key in norm: return norm[key]
-              # Some source refs are rooted at MOD while archive paths include a wrapper folder.
-              suffix = '/' + ref[4:].lower() if ref.lower().startswith('mod/') else '/' + ref.lower()
-              matches = [n for n in names if n.lower().endswith(suffix)]
-              return matches[0] if len(matches) == 1 else None
-          unresolved = [(r, sum(1 for n in names if n.lower().endswith('/' + r.split('/',1)[-1].lower()))) for r in sorted(refs) if resolve_ref(r) is None]
-          print('map_xml=', xml_name)
-          print('attribute_file_references=', len(refs))
-          print('resolved_references=', len(refs)-len(unresolved))
-          print('unresolved_references=', len(unresolved))
-          for ref, basename_matches in unresolved: print('UNRESOLVED_REF', ref, 'same_basename_matches=', basename_matches)
-          vox_names = [n for n in names if n.startswith(root + '/') and n.lower().endswith('.vox')]
-          print('map_root_vox_count=', len(vox_names))
-          chunk_counts = collections.Counter()
-          samples = []
-          malformed = []
-          def walk_chunks(buf, begin, end, ids, depth=0):
-              pos = begin
-              while pos + 12 <= end:
-                  cid = buf[pos:pos+4].decode('ascii','replace')
-                  content_len, children_len = struct.unpack_from('<II', buf, pos+4)
-                  content_start = pos + 12
-                  child_start = content_start + content_len
-                  chunk_end = child_start + children_len
-                  if chunk_end > end or chunk_end < child_start:
-                      malformed.append((cid, pos, content_len, children_len, end))
-                      return
-                  chunk_counts[cid] += 1
-                  ids.append(cid)
-                  if children_len:
-                      walk_chunks(buf, child_start, chunk_end, ids, depth+1)
-                  pos = chunk_end
-              if pos != end and end-pos >= 1:
-                  malformed.append(('TRAILING_BYTES', pos, end-pos))
-          for n in vox_names:
-              b = z.read(n)
-              if len(b) < 20 or b[:4] != b'VOX ':
-                  chunk_counts['INVALID_OR_NON_MAGICA_VOX'] += 1
-                  if len(samples) < 25: samples.append((n, 'invalid_header', len(b)))
-                  continue
-              version = struct.unpack_from('<I', b, 4)[0]
-              ids = []
-              walk_chunks(b, 8, len(b), ids)
-              if len(samples) < 25: samples.append((n, version, len(b), ids[:40]))
-          print('VOX_CHUNK_COUNTS_RECURSIVE=', sorted(chunk_counts.items()))
-          print('VOX_MALFORMED_CHUNK_FILES=', len(malformed))
-          for item in malformed[:30]: print('VOX_MALFORMED', item)
-          for item in samples: print('VOX_SAMPLE', item)
-          lod_hits = []
-          for n in names:
-              low = n.lower()
-              if re.search(r'(^|[/_.-])lod([/_.-]|$)|low.?poly|level.?of.?detail', low):
-                  lod_hits.append(('PATH', n))
-              if n.startswith(root + '/') and low.endswith(('.xml','.lua','.json','.txt','.ini')):
-                  data = z.read(n).decode('utf-8', errors='ignore')
-                  for m in re.finditer(r'(?i)\blod\b|low.?poly|level.?of.?detail', data):
-                      lod_hits.append(('TEXT', n, data[max(0,m.start()-100):m.end()+140].replace('\n',' ')))
-                      if len(lod_hits) >= 100: break
-          print('LOD_MARKER_HITS=', len(lod_hits))
-          for hit in lod_hits[:100]: print('LOD_HIT', hit)
-          print('PREFAB_INSTANCE_REFS:')
-          instance_refs = collections.Counter()
-          for el in doc.iter():
-              if el.tag.lower() == 'instance':
-                  attrs = dict(el.attrib)
-                  file_ref = next((v for k,v in attrs.items() if k.lower() == 'file'), '')
-                  if file_ref: instance_refs[file_ref] += 1
-          for ref, count in sorted(instance_refs.items()): print('INSTANCE_REF', count, ref, '=>', resolve_ref(ref))
+          for hit in lod_hits[:100]:
+              print('LOD_HIT', hit)
           PY
       - name: Upload VOX and reference diagnostics
         uses: actions/upload-artifact@v4
