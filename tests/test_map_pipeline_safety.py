@@ -2,9 +2,13 @@
 """Regression tests for the map pipeline's fail-closed conversion and Neon download policy."""
 import ast
 import unittest
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+from map_pipeline import vox_asset_to_glb
+from test_vox_scene_graph import build_vox
 SOURCE = (ROOT / "tools" / "map_pipeline.py").read_text(encoding="utf-8")
 TREE = ast.parse(SOURCE)
 
@@ -54,6 +58,21 @@ class MapPipelineSafetyTests(unittest.TestCase):
         self.assertIn("if attempt<2:", main_source)
         self.assertIn("if throttled:", main_source)
         self.assertIn("did not issue a public GET", main_source)
+
+
+    def test_pipeline_writes_probe_glb_and_probe_report_not_manifest(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            source = root / "synthetic.vox"
+            output = root / "probe.glb"
+            source.write_bytes(build_vox())
+            report = vox_asset_to_glb(source, output)
+            self.assertTrue(output.exists())
+            self.assertTrue(output.read_bytes().startswith(b"glTF"))
+            self.assertTrue((root / "probe.json").exists())
+            self.assertTrue(report["probe_only"])
+            self.assertFalse(report["world_transform_approved"])
+            self.assertFalse((root / "manifest.json").exists())
 
     def test_converter_does_not_claim_manifest_or_upload_on_failed_scene(self):
         node = function("convert")
