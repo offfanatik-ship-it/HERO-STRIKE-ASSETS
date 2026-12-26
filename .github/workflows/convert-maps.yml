@@ -16,8 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
-      AWS_ACCESS_KEY_ID: ${{ secrets.NEON_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.NEON_SECRET_ACCESS_KEY }}
+      NEON_READ_ACCESS_KEY_ID: ${{ secrets.NEON_READ_ACCESS_KEY_ID }}
+      NEON_READ_SECRET_ACCESS_KEY: ${{ secrets.NEON_READ_SECRET_ACCESS_KEY }}
+      NEON_WRITE_ACCESS_KEY_ID: ${{ secrets.NEON_WRITE_ACCESS_KEY_ID }}
+      NEON_WRITE_SECRET_ACCESS_KEY: ${{ secrets.NEON_WRITE_SECRET_ACCESS_KEY }}
       AWS_ENDPOINT_URL_S3: ${{ secrets.NEON_ENDPOINT }}
       AWS_REGION: ${{ secrets.NEON_REGION }}
       NEON_BUCKET: ${{ secrets.NEON_BUCKET }}
@@ -28,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for n in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL_S3 AWS_REGION NEON_BUCKET; do
+          for n in NEON_READ_ACCESS_KEY_ID NEON_READ_SECRET_ACCESS_KEY NEON_WRITE_ACCESS_KEY_ID NEON_WRITE_SECRET_ACCESS_KEY AWS_ENDPOINT_URL_S3 AWS_REGION NEON_BUCKET; do
             v="${!n:-}"
             if [[ -z "$v" ]]; then echo "::error::Missing required GitHub Secret for $n"; exit 1; fi
             echo "::add-mask::$v"
