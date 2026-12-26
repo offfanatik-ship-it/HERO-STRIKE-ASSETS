@@ -531,15 +531,30 @@ def parse_vox_scene_graph(data):
             if parent_id in seen: break
             seen.add(parent_id)
             parent=by_id[parent_id]
-            chain.append({"node_id":parent_id,"kind":parent["kind"],"name":parent.get("name"),
-                          "attributes":parent.get("attributes",{}),
-                          "frames":parent.get("frames",[])})
+            chain_row = {"node_id":parent_id,"kind":parent["kind"],"name":parent.get("name"),
+                         "attributes":parent.get("attributes",{}),
+                         "frames":parent.get("frames",[])}
+            if parent["kind"] == "nTRN":
+                frames = parent.get("frames") or []
+                if len(frames) <= 1:
+                    try:
+                        frame_attrs = frames[0] if frames else parent.get("attributes", {})
+                        chain_row["decoded_transform_candidate"] = decode_vox_transform(frame_attrs)
+                    except ValueError as exc:
+                        result["errors"].append(f"nTRN {parent_id}: {exc}")
+                else:
+                    chain_row["decoded_transform_candidate"] = {
+                        "status": "animated_frames_require_explicit_frame_selection",
+                        "frame_count": len(frames)
+                    }
+            chain.append(chain_row)
             current=parent_id
         nearest_name=next((x["name"] for x in chain if x["kind"]=="nTRN" and x.get("name")),None)
         for model in shape.get("models",[]):
             model_nodes.append({"shape_node_id":shape["id"],"model_id":model["model_id"],
                 "object_name":nearest_name or shape.get("name") or f"nSHP_{shape['id']}",
-                "transform_chain":chain})
+                "transform_chain":chain,
+                "transform_candidate": compose_vox_transform_chain(chain)})
     result["model_nodes"]=model_nodes
     result["scene_graph"]={"roots":roots,"edges":edges,"node_count":len(ids),"cycle_count":len(cycles),
         "hierarchy_valid":not any("references missing child" in x or "cycle" in x for x in result["errors"])}
