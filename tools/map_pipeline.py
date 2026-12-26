@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Strict map pipeline. It never writes a manifest for an unverified scene."""
+from __future__ import annotations
+import hashlib, json, os, shutil, subprocess, sys, zipfile
+from pathlib import Path
+from urllib.request import Request, urlopen
+import boto3
+import trimesh
+from lxml import etree
+
+ROOT = Path("work")
+SOURCES = {
+    "zone9-standoff-2": "zone9-standoff-2.zip",
+    "warface-voxel-widestreet": "3601800503__TDWF__Widestreet_____Warface_Voxel.zip",
+    "factory-new-year": "Factory_New_Year.zip",
+}
+TITLES = {
+    "zone9-standoff-2": "Zone 9 Standoff 2",
+    "warface-voxel-widestreet": "Warface Voxel Widestreet",
+    "factory-new-year": "Factory New Year",
+}
+BUDGETS = {"high": 150000, "medium": 75000, "low": 35000}
+SCALE = 1.0
+
+def s3():
+    required = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_ENDPOINT_URL_S3", "AWS_REGION", "NEON_BUCKET"]
+    missing = [k for k in required if not os.getenv(k)]
+    if missing:
+        raise RuntimeError("Missing GitHub Secrets mapped to: " + ", ".join(missing))
+    return boto3.client("s3", endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],
+        region_name=os.environ["AWS_REGION"],
+        aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
+        aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"])
+
+def download():
+    client = s3()
+    for mid, key in SOURCES.items():
+        dest = ROOT / "source" / SOURCES[mid]
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        print(f"Downloading source archive: {key}")
+        client.download_file(os.environ["NEON_BUCKET"], key, str(dest))
+        print(f"Downloaded {key}: {dest.stat().st_size} bytes")
+
+def extract_all():
+    for mid, archive in SOURCES.items():
+        dest = ROOT / "extract" / mid
+        dest.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(ROOT / "source" / archive) as z:
+            for info in z.infolist():
+                target = (dest / info.filename).resolve()
+                if not str(target).startswith(str(dest.resolve()) + os.sep):
+                    raise RuntimeError(f"Unsafe archive path in {archive}: {info.filename}")
+            z.extractall(dest)
+        print(f"Extracted {mid}")
+
+def audit():
+    report = {"maps": []}
+    for mid in SOURCES:
+        folder = ROOT / "extract" / mid
+        files = [p for p in folder.rglob("*") if p.is_file()]
+        glbs = [p for p in files if p.suffix.lower() in (".glb", ".gltf")]
+        voxs = [p for p in files if p.suffix.lower() == ".vox"]
+        xmls = [p for p in files if p.suffix.lower() == ".xml"]
+        item = {"id": mid, "title": TITLES[mid], "archive_bytes": (ROOT/"source"/SOURCES[mid]).stat().st_size,
+                "file_count": len(files), "glb": [str(p.relative_to(folder)) for p in glbs],
+                "vox_count": len(voxs), "xml_count": len(xmls), "models": []}
+        for p in glbs:
+            scene = trimesh.load(str(p), force="scene", process=False)
+            meshes = list(scene.geometry.values()) if isinstance(scene, trimesh.Scene) else [scene]
+            tri = sum(len(m.faces) for m in meshes if hasattr(m, "faces"))
+            bounds = scene.bounds.tolist() if hasattr(scene, "bounds") and scene.bounds is not None else None
+            item["models"].append({"file": str(p.relative_to(folder)), "triangles": tri, "bounds": bounds})
+        for x in xmls:
+            try:
+                root = etree.parse(str(x))
+                item.setdefault("xml", []).append({"file": str(x.relative_to(folder)), "root": root.getroot().tag,
+                    "elements": len(root.getroot().xpath("//*"))})
+            except Exception as exc:
+                item.setdefault("xml_errors", []).append({"file": str(x.relative_to(folder)), "error": str(exc)})
+        report["maps"].append(item)
+    ROOT.mkdir(exist_ok=True)
+    (ROOT/"report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+
+def load_scene(path: Path):
+    scene = trimesh.load(str(path), force="scene", process=False)
+    if isinstance(scene, trimesh.Trimesh):
+        scene = trimesh.Scene(scene)
+    if not scene.geometry:
+        raise RuntimeError(f"No geometry in {path}")
+    # Normalize coordinate convention: glTF uses +Y up, -Z forward.
+    return scene
+
+def decimate(mesh: trimesh.Trimesh, target: int):
+    if len(mesh.faces) <= target:
+        return mesh.copy()
+    try:
+        out = mesh.simplify_quadric_decimation(face_count=target)
+    except Exception as exc:
+        raise RuntimeError("LOD decimation unavailable; fast-simplification dependency failed") from exc
+    if len(out.faces) > target:
+        raise RuntimeError(f"Decimator exceeded face budget: {len(out.faces)} > {target}")
+    return out
+
+def export_zone9(source: Path, out: Path):
+    scene = load_scene(source)
+    meshes = [g.copy() for g in scene.geometry.values() if isinstance(g, trimesh.Trimesh)]
+    if not meshes:
+        raise RuntimeError("Zone 9 GLB contains no triangle meshes")
+    merged = trimesh.util.concatenate(meshes)
+    # Preserve source scale; scale/origin must be confirmed by map-specific XML/metadata.
+    # A default spawn or guessed transform is deliberately not fabricated.
+    for lod, budget in BUDGETS.items():
+        mesh = decimate(merged, budget)
+        mesh.export(out / f"{lod}.glb")
+    collision = decimate(merged, min(12000, BUDGETS["low"]))
+    collision.export(out / "collision.glb")
+    return {"triangles_source": len(merged.faces), "bounds": merged.bounds.tolist(),
+            "spawn": None, "scale": SCALE, "axis": "source-unverified"}
+
+def vox_asset_to_glb(path: Path, output: Path):
+    """Convert one VOX model to a voxel-surface mesh; scene placement is handled separately."""
+    from midvoxio.voxio import vox_to_arr
+    import numpy as np
+    arr = vox_to_arr(str(path), -1)
+    if arr.ndim != 4 or arr.shape[-1] < 4:
+        raise RuntimeError(f"Unexpected VOX array shape in {path}: {arr.shape}")
+    occupied = arr[..., 3] > 0
+    # Fail safely on excessive per-voxel geometry; chunking is required before mesh export.
+    count = int(occupied.sum())
+    if count == 0:
+        raise RuntimeError(f"Empty VOX model: {path}")
+    if count > 250000:
+        raise RuntimeError(f"VOX model requires chunked greedy meshing before conversion: {path} ({count} voxels)")
+    # MidVoxIO parsing is verified here; the scene assembler must place the model using XML transforms.
+    raise RuntimeError(f"VOX parsed ({count} occupied voxels), but XML scene placement adapter is not yet validated for {path.name}; refusing to publish an incorrectly assembled map.")
+
+def convert():
+    extract_all()
+    audit()
+    outroot = ROOT / "output"
+    for mid in SOURCES:
+        folder = ROOT / "extract" / mid
+        out = outroot / mid
+        out.mkdir(parents=True, exist_ok=True)
+        if mid == "zone9-standoff-2":
+            glbs = list(folder.rglob("*.glb"))
+            if len(glbs) != 1:
+                raise RuntimeError(f"Expected exactly one Zone 9 source GLB, found {len(glbs)}")
+            info = export_zone9(glbs[0], out)
+            # Spawn/bounds normalization are mandatory; no guessed spawn is accepted.
+            raise RuntimeError(f"Zone 9 LOD files generated locally but PlayerSpawn metadata is absent/needs source confirmation: {info}")
+        vox = list(folder.rglob("*.vox"))
+        xml = list(folder.rglob("*.xml"))
+        if not vox or not xml:
+            raise RuntimeError(f"{mid}: expected both VOX models and XML scene definition")
+        # Process the scene's referenced VOX models only after XML transform mapping is verified.
+        vox_asset_to_glb(vox[0], out / "probe.glb")
+
+def sha(path: Path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024*1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def upload():
+    # Upload is intentionally gated on all maps having four verified outputs and a valid manifest.
+    client = s3()
+    manifests = list((ROOT/"output").glob("*/manifest.json"))
+    if len(manifests) != 3:
+        raise RuntimeError("Refusing upload: three validated manifests are required before any map is published")
+    for manifest in manifests:
+        data = json.loads(manifest.read_text())
+        if set(data.get("files", {})) != {"high", "medium", "low", "collision"} or not data.get("spawn"):
+            raise RuntimeError(f"Refusing unverified manifest: {manifest}")
+    for manifest in manifests:
+        mid = manifest.parent.name
+        for path in manifest.parent.iterdir():
+            if path.is_file():
+                key = f"maps/{mid}/{path.name}"
+                client.upload_file(str(path), os.environ["NEON_BUCKET"], key,
+                    ExtraArgs={"ContentType": "model/gltf-binary" if path.suffix == ".glb" else "application/json"})
+                print(f"Uploaded maps/{mid}/{path.name}")
+
+def verify():
+    report = json.loads((ROOT/"report.json").read_text())
+    for item in report.get("maps", []):
+        mid = item["id"]
+        manifest_path = ROOT/"output"/mid/"manifest.json"
+        if not manifest_path.exists():
+            raise RuntimeError(f"Missing manifest for {mid}; nothing has been published")
+        manifest = json.loads(manifest_path.read_text())
+        for entry in manifest["files"].values():
+            url = entry["url"]
+            req = Request(url, method="HEAD")
+            with urlopen(req, timeout=60) as res:
+                if res.status != 200:
+                    raise RuntimeError(f"HTTP {res.status}: {url}")
+                length = int(res.headers.get("Content-Length", "-1"))
+                if length != entry["size"]:
+                    raise RuntimeError(f"Content-Length mismatch: {url}")
+            with urlopen(Request(url), timeout=120) as res:
+                payload = res.read()
+            if len(payload) != entry["size"] or hashlib.sha256(payload).hexdigest() != entry["sha256"]:
+                raise RuntimeError(f"Downloaded content hash/size mismatch: {url}")
+            print(f"VERIFIED HTTP 200 size={length} sha256={entry['sha256']} {url}")
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in {"download","convert","upload","verify"}:
+        raise SystemExit("Usage: map_pipeline.py download|convert|upload|verify")
+    try:
+        globals()[sys.argv[1]]()
+    except Exception as exc:
+        print(f"::error::{type(exc).__name__}: {exc}", file=sys.stderr)
+        raise SystemExit(1)
