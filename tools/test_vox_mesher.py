@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 import numpy as np
-from vox_mesh import vox_array_to_scene
+from vox_mesh import vox_array_to_scene, vox_index_array_to_scene
 
 def run():
     one=np.zeros((1,1,1,4),dtype=float); one[0,0,0]=[1,0,0,1]
@@ -22,5 +22,14 @@ def run():
     half=np.zeros((1,1,1,4),dtype=float); half[0,0,0]=[0,0,1,0.5]
     translucent,_=vox_array_to_scene(half,"translucent.vox")
     assert next(iter(translucent.geometry.values())).visual.material.alphaMode=="BLEND"
-    print("VOX greedy mesher self-test passed: single voxel, merged cuboid, adjacent palette colors")
+    palette=[[255,0,0,255],[255,0,0,255]]
+    materials={1:{"_type":"_metal","_metal":"0.8","_rough":"0.2"},2:{"_type":"_glass","_alpha":"0.5","_rough":"0.1"}}
+    indexed=np.array([[[1]],[[2]]],dtype=np.uint8)
+    indexed_scene,indexed_meta=vox_index_array_to_scene(indexed,palette,materials,"indexed.vox")
+    assert indexed_meta["palette_materials"]==2
+    indexed_types={x["id"]:x for x in indexed_meta["materials_used"]}
+    assert indexed_types[1]["type"]=="_metal" and indexed_types[1]["pbr"]["metallic"]==0.8
+    assert indexed_types[2]["type"]=="_glass" and indexed_types[2]["pbr"]["alpha_mode"]=="BLEND"
+    assert np.allclose(indexed_scene.bounds,[[0,0,0],[2,1,1]])
+    print("VOX greedy mesher self-test passed: surfaces, duplicate palette colors, MATL metal/glass PBR and alpha modes")
 if __name__=="__main__": run()
