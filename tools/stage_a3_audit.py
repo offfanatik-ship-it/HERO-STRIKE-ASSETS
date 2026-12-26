@@ -235,7 +235,7 @@ def audit(path,map_id,title,out):
             # GetString defaults can be overridden by scene/script parameters; record the
             # literal path as a candidate, not as a guaranteed dependency.
             if "GetString" in calls:
-                match=re.search(r"""GetString\\s*\\(\\s*(['"])[^'"]+\\1\\s*,\\s*(['"])(.*?)\\2""",line)
+                match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",line)
                 if match:
                     default_path=extract_path(match.group(3))
                     if default_path:
@@ -295,7 +295,7 @@ def self_test():
     parsed_vox=vox_audit(vox)
     assert parsed_vox["valid_header"] and parsed_vox["chunk_counts"]["PACK"]==1
     sample='file = GetString("file", "MOD/Ground/heightmap_22.png", "script png")'
-    match=re.search(r"""GetString\\s*\\(\\s*(['"])[^'"]+\\1\\s*,\\s*(['"])(.*?)\\2""",sample)
+                match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",line)
     assert match and extract_path(match.group(3))=="MOD/Ground/heightmap_22.png"
     print("Stage A.3 self-test passed: XML sanitizer, path filtering, VOX chunk bounds, configurable Lua paths")
 
