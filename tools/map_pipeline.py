@@ -105,25 +105,6 @@ def decimate(mesh: trimesh.Trimesh, target: int):
         raise RuntimeError(f"Decimator exceeded face budget: {len(out.faces)} > {target}")
     return out
 
-def export_zone9(source: Path, out: Path):
-    scene = load_scene(source)
-    meshes = transformed_meshes(scene)
-    bounds = assert_scene_bounds(scene, meshes, atol=2e-4)
-    triangles_source = sum(len(mesh.faces) for _, mesh in meshes)
-    outputs = {}
-    for lod, budget in BUDGETS.items():
-        lod_scene, triangles = build_lod_scene(meshes, budget, decimator=decimate)
-        if triangles > budget:
-            raise RuntimeError(f"{lod} LOD exceeds triangle budget: {triangles} > {budget}")
-        lod_scene.export(out / f"{lod}.glb")
-        outputs[lod] = triangles
-    collision_scene, collision_triangles = build_lod_scene(meshes, min(12000, BUDGETS["low"]), decimator=decimate)
-    collision_scene.export(out / "collision.glb")
-    return {"triangles_source": triangles_source, "triangles_output": outputs,
-            "collision_triangles": collision_triangles, "bounds": bounds.tolist(),
-            "spawn": None, "scale": SCALE, "axis": "source-unverified"}
-
-
 def vox_asset_to_glb(path: Path, output: Path):
     """Convert one VOX model to a voxel-surface mesh; scene placement is handled separately."""
     from midvoxio.voxio import vox_to_arr
@@ -150,21 +131,10 @@ def convert():
         out = outroot / mid
         out.mkdir(parents=True, exist_ok=True)
         vox = list(folder.rglob("*.vox"))
-            if len(glbs) == 1 and not xml and not vox:
-                raise RuntimeError(
-                    "Zone 9 source archive is not a playable map package: it contains one GLB asset "
-                    "and no XML scene or VOX map geometry. Refusing to generate map LODs or a manifest; "
-                    "a complete Zone 9 map source archive is required."
-                )
-            if len(glbs) != 1:
-                raise RuntimeError(f"Expected exactly one Zone 9 source GLB, found {len(glbs)}")
-            info = export_zone9(glbs[0], out)
-            raise RuntimeError(f"Zone 9 LODs are provisional: PlayerSpawn metadata is absent and needs source confirmation: {info}")
-        vox = list(folder.rglob("*.vox"))
         xml = list(folder.rglob("*.xml"))
         if not vox or not xml:
             raise RuntimeError(f"{mid}: expected both VOX models and XML scene definition")
-        # Process the scene's referenced VOX models only after XML transform mapping is verified.
+        # Process referenced VOX models only after XML transform mapping is verified.
         vox_asset_to_glb(vox[0], out / "probe.glb")
 
 def sha(path: Path):
