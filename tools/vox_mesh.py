@@ -232,3 +232,145 @@ def vox_index_array_to_scene(index_grid,palette,materials,source_name="unnamed.v
     if missing: raise ValueError(f"VOX palette indices missing RGBA entries: {missing[:16]}")
     return _scene_from_grid(color_grid,color_map,material_map,source_name,
                             "raw VOX voxel units; physical voxel size unverified")
+
+
+def parse_vox_scene_graph(data):
+    """Read raw VOX model records and scene graph. Preserve transforms; do not apply them."""
+    raw=bytes(data)
+    if len(raw)<20 or raw[:4]!=b"VOX " or raw[8:12]!=b"MAIN":
+        raise ValueError("invalid VOX header or MAIN chunk")
+    result={"version":struct.unpack_from("<I",raw,4)[0],"models":[],"nodes":[],
+            "layers":[],"materials":[],"palette_rgba":[],"errors":[],"warnings":[]}
+    def read_chunk(pos,end):
+        if end-pos<12: raise ValueError("truncated chunk header")
+        cid=raw[pos:pos+4].decode("ascii",errors="replace")
+        content_size,children_size=struct.unpack_from("<II",raw,pos+4)
+        c0=pos+12; c1=c0+content_size; c2=c1+children_size
+        if c2>end: raise ValueError("chunk exceeds parent bounds: "+cid)
+        return cid,c0,c1,c2
+    def parse_dict(pos,end):
+        if pos+4>end: raise ValueError("truncated dictionary")
+        count=struct.unpack_from("<i",raw,pos)[0]; pos+=4
+        if count<0 or count>100000: raise ValueError("invalid dictionary count")
+        out={}
+        for _ in range(count):
+            key,pos=_vox_string(raw,pos)
+            value,pos=_vox_string(raw,pos)
+            out[key]=value
+            if pos>end: raise ValueError("dictionary exceeds chunk")
+        return out,pos
+    def add_node(kind,content):
+        pos=0
+        if len(content)<4: raise ValueError("short "+kind+" node")
+        node_id=struct.unpack_from("<i",content,pos)[0]; pos+=4
+        attrs,pos=parse_dict(pos,len(content))
+        node={"kind":kind,"id":node_id,"name":attrs.get("_name"),"attributes":attrs}
+        if kind=="nTRN":
+            if pos+16>len(content): raise ValueError("short nTRN")
+            child,reserved,layer,frame_count=struct.unpack_from("<iiii",content,pos); pos+=16
+            frames=[]
+            if frame_count<0 or frame_count>10000: raise ValueError("invalid nTRN frame count")
+            for _ in range(frame_count):
+                frame,pos=parse_dict(pos,len(content)); frames.append(frame)
+            node.update({"child":child,"reserved":reserved,"layer":layer,"frames":frames})
+        elif kind=="nGRP":
+            if pos+4>len(content): raise ValueError("short nGRP")
+            count=struct.unpack_from("<i",content,pos)[0]; pos+=4
+            if count<0 or count>100000 or pos+4*count>len(content): raise ValueError("invalid nGRP children")
+            node["children"]=list(struct.unpack_from("<"+"i"*count,content,pos)) if count else []
+        elif kind=="nSHP":
+            if pos+4>len(content): raise ValueError("short nSHP")
+            count=struct.unpack_from("<i",content,pos)[0]; pos+=4
+            if count<0 or count>10000: raise ValueError("invalid nSHP model count")
+            models=[]
+            for _ in range(count):
+                if pos+4>len(content): raise ValueError("short nSHP model id")
+                model_id=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                model_attrs,pos=parse_dict(pos,len(content))
+                models.append({"model_id":model_id,"attributes":model_attrs})
+            node["models"]=models
+        result["nodes"].append(node)
+    def walk(start,end):
+        pos=start; pending_size=None
+        while pos<end:
+            cid,c0,c1,c2=read_chunk(pos,end); content=raw[c0:c1]
+            if cid=="SIZE":
+                if len(content)<12: raise ValueError("short SIZE")
+                pending_size=list(struct.unpack_from("<III",content,0))
+            elif cid=="XYZI":
+                if len(content)<4: raise ValueError("short XYZI")
+                count=struct.unpack_from("<I",content,0)[0]
+                if len(content)!=4+count*4: raise ValueError("XYZI count does not match chunk size")
+                voxels=np.frombuffer(content, dtype=np.uint8, offset=4).reshape((-1,4)).copy()
+                if pending_size is None:
+                    result["errors"].append("XYZI without preceding SIZE")
+                else:
+                    dims=pending_size
+                    if voxels.size and np.any(voxels[:,:3]>=np.asarray(dims,dtype=np.uint16)):
+                        result["errors"].append("XYZI coordinate outside SIZE dimensions")
+                    result["models"].append({"model_id":len(result["models"]),"size":dims,
+                        "voxel_count":int(count),"voxels":voxels})
+                pending_size=None
+            elif cid=="RGBA":
+                if len(content)>=1024:
+                    result["palette_rgba"]=[list(content[i:i+4]) for i in range(0,1024,4)]
+                else: result["errors"].append("short RGBA palette")
+            elif cid=="MATL":
+                if len(content)<4: raise ValueError("short MATL")
+                material_id=struct.unpack_from("<i",content,0)[0]
+                props,_=parse_dict(4,len(content))
+                result["materials"].append({"id":material_id,"properties":props})
+            elif cid in ("nTRN","nGRP","nSHP"):
+                add_node(cid,content)
+            elif cid=="LAYR":
+                if len(content)<4: raise ValueError("short LAYR")
+                layer_id=struct.unpack_from("<i",content,0)[0]
+                attrs,p=parse_dict(4,len(content))
+                result["layers"].append({"id":layer_id,"attributes":attrs})
+            elif cid not in ("MAIN","PACK","IMAP","MATT","META","NOTE","rOBJ","rCAM"):
+                result["warnings"].append("uninterpreted chunk: "+cid)
+            if c2>c1: walk(c1,c2)
+            pos=c2
+    try:
+        walk(8,len(raw))
+    except Exception as exc:
+        result["errors"].append(type(exc).__name__+": "+str(exc))
+    ids=[n["id"] for n in result["nodes"]]
+    if len(ids)!=len(set(ids)): result["errors"].append("duplicate scene node ids")
+    by_id={n["id"]:n for n in result["nodes"]}
+    edges={}
+    for node in result["nodes"]:
+        if node["kind"]=="nTRN": edges[node["id"]]=[node["child"]]
+        elif node["kind"]=="nGRP": edges[node["id"]]=node["children"]
+        else: edges[node["id"]]=[]
+    for node_id,children in edges.items():
+        for child in children:
+            if child not in by_id: result["errors"].append(f"node {node_id} references missing child {child}")
+    referenced={child for children in edges.values() for child in children}
+    roots=[node_id for node_id in ids if node_id not in referenced]
+    color={}; cycles=[]
+    def visit(node_id,path):
+        state=color.get(node_id,0)
+        if state==1:
+            cycles.append(path+[node_id]); return
+        if state==2:return
+        color[node_id]=1
+        for child in edges.get(node_id,[]):
+            if child in by_id: visit(child,path+[node_id])
+        color[node_id]=2
+    for node_id in ids: visit(node_id,[])
+    if cycles: result["errors"].append("scene graph cycle(s): "+repr(cycles[:3]))
+    model_ids={m["model_id"] for m in result["models"]}
+    for node in result["nodes"]:
+        if node["kind"]=="nSHP":
+            for model in node["models"]:
+                if model["model_id"] not in model_ids:
+                    result["errors"].append(f"nSHP {node['id']} references missing model {model['model_id']}")
+    layer_ids={x["id"] for x in result["layers"]}
+    for node in result["nodes"]:
+        if node["kind"]=="nTRN" and node["layer"] not in layer_ids and node["layer"]!=-1:
+            result["warnings"].append(f"nTRN {node['id']} references unknown layer {node['layer']}")
+    result["scene_graph"]={"roots":roots,"edges":edges,"node_count":len(ids),"cycle_count":len(cycles),
+        "hierarchy_valid":not any("references missing child" in x or "cycle" in x for x in result["errors"])}
+    result["transform_policy"]="parsed only; no translation, rotation, pivot, layer visibility, or axis conversion applied"
+    return result
