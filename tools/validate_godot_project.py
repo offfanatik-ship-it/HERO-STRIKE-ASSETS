@@ -3,6 +3,7 @@
 from pathlib import Path
 import re
 import sys
+import ast
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "GodotProject"
@@ -97,6 +98,15 @@ unity_files = [
     and "GodotProject/.godot/" not in p.as_posix()
 ]
 check("No Unity project files in repository", not unity_files, ", ".join(unity_files))
+
+converter_path = ROOT / "tools" / "convert_warface_vox.py"
+try:
+    ast.parse(converter_path.read_text(encoding="utf-8"))
+    converter_ok = True
+except Exception as exc:
+    converter_ok = False
+    print(f"Converter syntax error: {exc}")
+check("Warface VOX/XML intermediate converter parses", converter_ok and converter_path.is_file())
 
 for label, passed, detail in CHECKS:
     status = "PASS" if passed else "FAIL"
