@@ -115,6 +115,9 @@ class VoxSceneGraphTests(unittest.TestCase):
         self.assertEqual(result["rotation_3x3"], [[1, 0, 0], [0, 1, 0], [0, 0, 1]])
         self.assertEqual(result["translation_raw_vox_units"], [12.0, -3.0, 8.0])
         self.assertEqual(result["pivot_status"], "unresolved_requires_source_engine_calibration")
+        base_pose = decode_vox_transform({"_frm_r": "17", "_frm_t": "2 4 6"})
+        self.assertEqual(base_pose["rotation_3x3"], [[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+        self.assertEqual(base_pose["translation_raw_vox_units"], [2.0, 4.0, 6.0])
         with self.assertRaises(ValueError):
             decode_vox_transform({"_t": "1 2"})
 
