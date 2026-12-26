@@ -1,5 +1,6 @@
 extends Node
 ## Downloads the published HERO STRIKE CLOUD catalog and installs map ZIPs safely.
+## Installed maps are only launchable when a validated Godot scene is present in app storage.
 
 signal catalog_loaded(maps: Array)
 signal download_progress(map_id: String, downloaded: int, total: int)
