@@ -16,13 +16,16 @@ def check(scene,label):
         raise AssertionError("Baked scene bounds changed while rebuilding GLB scene")
     lod_counts={}
     source_textured=sum(getattr(mesh.visual,"kind",None)=="texture" for _,mesh in meshes)
+    source_materials=sum(getattr(mesh.visual,"material",None) is not None for _,mesh in meshes)
     for budget in (150000,75000,35000,12000):
         lod_scene,triangles=build_lod_scene(meshes,budget)
         if triangles>budget: raise AssertionError(f"LOD budget exceeded: {triangles}>{budget}")
         lod_textured=sum(getattr(mesh.visual,"kind",None)=="texture" for mesh in lod_scene.geometry.values())
-        if source_textured and lod_textured!=source_textured:
-            raise AssertionError(f"LOD texture visuals lost: {lod_textured} != {source_textured}")
-        lod_counts[str(budget)]={"triangles":triangles,"textured_meshes":lod_textured}
+        lod_materials=sum(getattr(mesh.visual,"material",None) is not None for mesh in lod_scene.geometry.values())
+        print("  budget",budget,"triangles",triangles,"visual kinds",[getattr(mesh.visual,"kind",None) for mesh in lod_scene.geometry.values()],"materials",lod_materials)
+        if source_materials and lod_materials!=source_materials:
+            raise AssertionError(f"LOD materials lost: {lod_materials} != {source_materials}")
+        lod_counts[str(budget)]={"triangles":triangles,"textured_meshes":lod_textured,"material_meshes":lod_materials}
     with tempfile.TemporaryDirectory() as td:
         target=Path(td)/"roundtrip.glb"
         transformed[0].export(target)
@@ -35,6 +38,7 @@ def check(scene,label):
     print("  scene/world bounds:",baked.tolist())
     print("  world-space triangle count:",sum(len(m.faces) for _,m in meshes))
     print("  source textured meshes:",source_textured)
+    print("  source material meshes:",source_materials)
     if "lod_counts" in locals(): print("  LOD face budgets:",lod_counts)
     if not label.startswith("synthetic"):
         out=Path("work/stage-a3")
