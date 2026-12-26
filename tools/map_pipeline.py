@@ -11,12 +11,10 @@ from glb_scene_utils import transformed_meshes, assert_scene_bounds, build_lod_s
 
 ROOT = Path("work")
 SOURCES = {
-    "zone9-standoff-2": "zone9-standoff-2.zip",
     "warface-voxel-widestreet": "3601800503__TDWF__Widestreet_____Warface_Voxel.zip",
     "factory-new-year": "Factory_New_Year.zip",
 }
 TITLES = {
-    "zone9-standoff-2": "Zone 9 Standoff 2",
     "warface-voxel-widestreet": "Warface Voxel Widestreet",
     "factory-new-year": "Factory New Year",
 }
@@ -151,10 +149,7 @@ def convert():
         folder = ROOT / "extract" / mid
         out = outroot / mid
         out.mkdir(parents=True, exist_ok=True)
-        if mid == "zone9-standoff-2":
-            glbs = list(folder.rglob("*.glb"))
-            xml = list(folder.rglob("*.xml"))
-            vox = list(folder.rglob("*.vox"))
+        vox = list(folder.rglob("*.vox"))
             if len(glbs) == 1 and not xml and not vox:
                 raise RuntimeError(
                     "Zone 9 source archive is not a playable map package: it contains one GLB asset "
