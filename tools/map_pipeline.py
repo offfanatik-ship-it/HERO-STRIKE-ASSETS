@@ -408,7 +408,7 @@ def sha(path: Path):
 
 def upload():
     # Upload is intentionally gated on all maps having four verified outputs and a valid manifest.
-    client = s3()
+    client = s3("write")
     manifests = list((ROOT/"output").glob("*/manifest.json"))
     if len(manifests) != len(SOURCES):
         raise RuntimeError(f"Refusing upload: expected {len(SOURCES)} validated manifests for configured maps, found {len(manifests)}")
