@@ -55,7 +55,7 @@ check("Settings autoload script exists", settings_script.is_file())
 check("Raw background is retained", raw_background.is_file())
 check("Required final menu background exists", final_background.is_file())
 check('MainMenu is configured as startup scene', 'run/main_scene="res://MainMenu.tscn"' in project_text)
-check("Settings autoload is registered", re.search(r'^Settings="\\*res://Settings\\.gd"$', project_text, re.MULTILINE) is not None)
+check("Settings autoload is registered", 'Settings="*res://Settings.gd"' in project_text)
 check("Main menu scene references its script", 'path="res://MainMenu.gd"' in scene_text)
 check("Main menu uses the final reference artwork", 'res://UI/Backgrounds/menu_bg_final.png' in menu_text)
 check("Menu uses a 16:9 AspectRatioContainer with FIT", "AspectRatioContainer.new()" in menu_text and "aspect.ratio = 16.0 / 9.0" in menu_text and "AspectRatioContainer.STRETCH_FIT" in menu_text)
@@ -95,7 +95,7 @@ for label, passed, detail in CHECKS:
     suffix = f" — {detail}" if detail and not passed else ""
     print(f"[{status}] {label}{suffix}")
 
-print(f"\\n{len(CHECKS) - len(ERRORS)}/{len(CHECKS)} checks passed.")
+print(f"\n{len(CHECKS) - len(ERRORS)}/{len(CHECKS)} checks passed.")
 if ERRORS:
     print("Static validation failed.")
     sys.exit(1)
