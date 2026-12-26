@@ -7,7 +7,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from vox_mesh import parse_vox_scene_graph
+from vox_mesh import parse_vox_scene_graph, vox_models_to_scenes
 
 def vox_string(value):
     data = value.encode("utf-8")
@@ -31,7 +31,9 @@ def build_vox(out_of_bounds=False):
     ngrp = struct.pack("<i", 1) + vox_dict({"_name": "group"}) + struct.pack("<ii", 1, 2)
     ntrn_child = struct.pack("<i", 2) + vox_dict({"_name": "building"}) + struct.pack("<iiii", 3, -1, -1, 1) + vox_dict({"_t": "0 20 0", "_r": "17"})
     nshp = struct.pack("<i", 3) + vox_dict({}) + struct.pack("<i", 1) + struct.pack("<i", 0) + vox_dict({})
-    children = size + xyzi + chunk("nTRN", ntrn_root) + chunk("nGRP", ngrp) + chunk("nTRN", ntrn_child) + chunk("nSHP", nshp)
+    palette = bytearray(1024)
+    palette[0:4] = bytes((255, 0, 0, 255))
+    children = size + xyzi + chunk("RGBA", bytes(palette)) + chunk("nTRN", ntrn_root) + chunk("nGRP", ngrp) + chunk("nTRN", ntrn_child) + chunk("nSHP", nshp)
     return b"VOX " + struct.pack("<I", 150) + b"MAIN" + struct.pack("<II", 0, len(children)) + children
 
 class VoxSceneGraphTests(unittest.TestCase):
@@ -49,6 +51,19 @@ class VoxSceneGraphTests(unittest.TestCase):
         self.assertEqual([x["node_id"] for x in model["transform_chain"]], [2, 1, 0])
         self.assertEqual(model["transform_chain"][0]["frames"][0]["_t"], "0 20 0")
         self.assertIn("no translation, rotation", report["transform_policy"])
+
+
+    def test_builds_raw_local_geometry_and_preserves_unapplied_transform_chain(self):
+        models = vox_models_to_scenes(build_vox(), "fixture.vox")
+        self.assertEqual(len(models), 1)
+        row = models[0]
+        self.assertEqual(row["object_name"], "building")
+        self.assertEqual(row["metadata"]["occupied_voxels"], 1)
+        self.assertEqual(row["metadata"]["triangles"], 12)
+        self.assertFalse(row["metadata"]["world_transform_approved"])
+        self.assertEqual(row["transform_chain_raw"][0]["frames"][0]["_t"], "0 20 0")
+        self.assertIn("no translation, rotation", row["metadata"]["transform_policy"])
+        self.assertEqual(len(row["scene"].geometry), 1)
 
     def test_out_of_bounds_voxel_is_reported(self):
         report = parse_vox_scene_graph(build_vox(out_of_bounds=True))
