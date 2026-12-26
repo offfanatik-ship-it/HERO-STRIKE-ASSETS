@@ -1,0 +1,41 @@
+name: Extract Warface Widestreet scene
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/warface-scene-extract.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download archive
+        run: |
+          set -euo pipefail
+          mkdir -p source extracted
+          curl -fL --retry 3 'https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech/hero-strike-assets/3601800503__TDWF__Widestreet_____Warface_Voxel.zip' -o source/warface.zip
+      - name: Extract main scene and metadata
+        run: |
+          python3 - <<'PY'
+          import zipfile,pathlib
+          with zipfile.ZipFile("source/warface.zip") as z:
+              for i in z.infolist():
+                  if i.is_dir(): continue
+                  p=pathlib.PurePosixPath(i.filename)
+                  if p.name.lower() in ("ffa_widestreet.xml","main.xml","info.txt") or p.suffix.lower()==".lua" and p.parent.name.lower() in ("","scripts"):
+                      d=pathlib.Path("extracted")/p
+                      d.parent.mkdir(parents=True,exist_ok=True)
+                      d.write_bytes(z.read(i))
+          PY
+      - name: Upload scene
+        uses: actions/upload-artifact@v4
+        with:
+          name: HERO-STRIKE-Warface-Widestreet-Scene
+          path: extracted/
+          if-no-files-found: error
+          retention-days: 14
