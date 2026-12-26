@@ -101,7 +101,7 @@ unity_files = [
 ]
 check("No Unity project files in repository", not unity_files, ", ".join(unity_files))
 
-# Regression target: converter v2 must retain per-instance voxel model placement records.
+# Regression target: converter v2 must retain per-instance voxel model placement records. Fixed unresolved-reference accumulator regression.
 converter_path = ROOT / "tools" / "convert_warface_vox.py"
 try:
     ast.parse(converter_path.read_text(encoding="utf-8"))
