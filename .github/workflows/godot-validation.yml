@@ -2,7 +2,7 @@ name: Godot project validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, hero-strike-cloud-site]
     paths:
       - "GodotProject/**"
       - "tools/validate_godot_project.py"
