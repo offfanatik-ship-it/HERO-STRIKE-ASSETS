@@ -9,6 +9,7 @@ import trimesh
 from lxml import etree
 from glb_scene_utils import transformed_meshes, assert_scene_bounds, build_lod_scene
 from vox_mesh import vox_models_to_scenes
+from vox_resource_inventory import inventory_vox_resources
 from scene_transform_inventory import inspect_xml
 from xml_scene_graph import resolve_xml_graph
 
@@ -387,6 +388,14 @@ def convert():
             raise RuntimeError(f"{mid}: expected both VOX models and XML scene definition")
         # Record all scene/prefab XML resources; raw transforms are preserved but never composed.
         build_scene_inventory(folder, out / "scene_inventory.json", SCENE_ENTRYPOINTS[mid])
+        dependency_graph_path = out / "xml_dependency_graph.json"
+        dependency_graph = json.loads(dependency_graph_path.read_text(encoding="utf-8"))
+        vox_inventory = inventory_vox_resources(folder, dependency_graph)
+        (out / "vox_resource_inventory.json").write_text(
+            json.dumps(vox_inventory, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+        print(f"Reachable VOX resources: {vox_inventory['unique_vox_resource_count']} unique, "
+              f"{vox_inventory['parsed_vox_resource_count']} parsed, "
+              f"{vox_inventory['unresolved_vox_reference_count']} unresolved references")
         # A single local-geometry probe is diagnostic only, not a complete map.
         vox_asset_to_glb(vox[0], out / "probe.glb")
 
