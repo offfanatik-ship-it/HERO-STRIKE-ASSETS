@@ -9,6 +9,7 @@ import trimesh
 from lxml import etree
 from glb_scene_utils import transformed_meshes, assert_scene_bounds, build_lod_scene
 from vox_mesh import vox_models_to_scenes
+from scene_transform_inventory import inspect_xml
 
 ROOT = Path("work")
 SOURCES = {
@@ -321,6 +322,45 @@ def vox_asset_to_glb(path: Path, output: Path):
     print(f"LOCAL VOX PROBE ONLY: {output} triangles={total_triangles}; world transforms not applied")
     return report
 
+def build_scene_inventory(folder: Path, output: Path):
+    """Inventory every XML scene/prefab, preserving raw transforms and explicit parse failures."""
+    xml_files = sorted(p for p in folder.rglob("*.xml") if p.is_file())
+    if not xml_files:
+        raise RuntimeError(f"No XML scene files found under {folder}")
+    rows = []
+    failures = []
+    node_count = 0
+    for path in xml_files:
+        try:
+            item = inspect_xml(path, folder)
+            rows.append(item)
+            node_count += len(item["geometry_and_spawn_nodes"])
+        except Exception as exc:
+            head = path.read_bytes()[:32]
+            kind = "rtf_mislabeled_as_xml" if head.lstrip().startswith(b"{\\rtf") else "xml_parse_error"
+            failures.append({
+                "source_file": path.relative_to(folder).as_posix(),
+                "classification": kind,
+                "error_type": type(exc).__name__,
+                "error": str(exc)[:500],
+                "first_32_bytes_hex": head.hex(),
+            })
+    report = {
+        "schema_version": 1,
+        "map_source": folder.name,
+        "xml_files_found": len(xml_files),
+        "xml_files_parsed": len(rows),
+        "xml_parse_failures": failures,
+        "geometry_and_spawn_node_count": node_count,
+        "world_transforms_approved": False,
+        "sources": rows,
+        "policy": "Raw source transforms only. No composed world transforms, axis conversion, unit conversion, pivot handling, or spawn approval.",
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"XML scene inventory: {report['xml_files_parsed']}/{len(xml_files)} parsed, {node_count} nodes, {len(failures)} parse failures")
+    return report
+
 def convert():
     extract_all()
     audit()
@@ -333,7 +373,9 @@ def convert():
         xml = list(folder.rglob("*.xml"))
         if not vox or not xml:
             raise RuntimeError(f"{mid}: expected both VOX models and XML scene definition")
-        # Process the scene's referenced VOX models only after XML transform mapping is verified.
+        # Record all scene/prefab XML resources; raw transforms are preserved but never composed.
+        build_scene_inventory(folder, out / "scene_inventory.json")
+        # A single local-geometry probe is diagnostic only, not a complete map.
         vox_asset_to_glb(vox[0], out / "probe.glb")
 
 def sha(path: Path):
