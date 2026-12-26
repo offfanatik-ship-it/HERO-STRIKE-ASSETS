@@ -10,6 +10,93 @@ import struct
 from trimesh.visual.texture import TextureVisuals
 from trimesh.visual.material import PBRMaterial
 
+def decode_vox_rotation(value):
+    """Decode MagicaVoxel's 7-bit signed axis-permutation rotation (_r)."""
+    try:
+        code = int(str(value).strip(), 10)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid VOX _r rotation value: {value!r}") from exc
+    if code < 0 or code > 127:
+        raise ValueError(f"VOX _r must be a 7-bit value, got {code}")
+    col0 = code & 0b11
+    col1 = (code >> 2) & 0b11
+    if col0 > 2 or col1 > 2 or col0 == col1:
+        raise ValueError(f"Invalid VOX _r axis indices: {code}")
+    col2 = ({0, 1, 2} - {col0, col1}).pop()
+    columns = (col0, col1, col2)
+    signs = ( -1 if code & 0b0010000 else 1,
+              -1 if code & 0b0100000 else 1,
+              -1 if code & 0b1000000 else 1 )
+    matrix = np.zeros((3, 3), dtype=np.int64)
+    for row, column in enumerate(columns):
+        matrix[row, column] = signs[row]
+    if round(float(np.linalg.det(matrix))) not in (-1, 1):
+        raise ValueError(f"Invalid VOX _r matrix: {code}")
+    return matrix
+
+
+def _parse_vox_translation(value):
+    if value is None or str(value).strip() == "":
+        return np.zeros(3, dtype=np.float64)
+    parts = str(value).split()
+    if len(parts) != 3:
+        raise ValueError(f"VOX _t must contain exactly three integers: {value!r}")
+    try:
+        values = [int(part, 10) for part in parts]
+    except ValueError as exc:
+        raise ValueError(f"Invalid VOX _t translation: {value!r}") from exc
+    return np.asarray(values, dtype=np.float64)
+
+
+def decode_vox_transform(attributes):
+    """Return a candidate affine transform in raw VOX axes; pivot is intentionally unresolved."""
+    attrs = attributes or {}
+    rotation = decode_vox_rotation(attrs.get("_r", "4"))
+    translation = _parse_vox_translation(attrs.get("_t"))
+    matrix = np.eye(4, dtype=np.float64)
+    matrix[:3, :3] = rotation
+    matrix[:3, 3] = translation
+    return {
+        "matrix_column_vector_raw_vox_axes": matrix.tolist(),
+        "rotation_3x3": rotation.tolist(),
+        "translation_raw_vox_units": translation.tolist(),
+        "pivot_status": "unresolved_requires_source_engine_calibration",
+        "axis_conversion_status": "not_applied",
+        "scale_status": "not_encoded_by_standard_vox_nTRN",
+    }
+
+
+def compose_vox_transform_chain(transform_chain):
+    """Compose static nTRN frame-0 transforms, returned chain must be child-to-root."""
+    world = np.eye(4, dtype=np.float64)
+    applied = []
+    for node in reversed(transform_chain or []):
+        if node.get("kind") != "nTRN":
+            continue
+        frames = node.get("frames") or []
+        if len(frames) > 1:
+            raise ValueError(
+                f"Animated VOX transform node {node.get('node_id')} has {len(frames)} frames; "
+                "static frame selection must be approved explicitly"
+            )
+        attrs = frames[0] if frames else node.get("attributes", {})
+        decoded = decode_vox_transform(attrs)
+        local = np.asarray(decoded["matrix_column_vector_raw_vox_axes"], dtype=np.float64)
+        world = world @ local
+        applied.append({
+            "node_id": node.get("node_id"),
+            "matrix_column_vector_raw_vox_axes": decoded["matrix_column_vector_raw_vox_axes"],
+            "pivot_status": decoded["pivot_status"],
+        })
+    return {
+        "matrix_column_vector_raw_vox_axes": world.tolist(),
+        "applied_nodes_root_to_child": applied,
+        "composition_status": "candidate_only_pivot_and_engine_semantics_unverified",
+        "pivot_status": "unresolved_requires_source_engine_calibration",
+        "axis_conversion_status": "not_applied",
+    }
+
+
 def _vox_string(data,pos):
     if pos<0 or pos+4>len(data):
         raise ValueError(f"truncated VOX string length field at offset {pos} of {len(data)} bytes")
