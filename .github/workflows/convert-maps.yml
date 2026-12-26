@@ -1,0 +1,82 @@
+name: Convert and publish maps to Neon
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/convert-maps.yml"
+      - "tools/map_pipeline.py"
+      - "tools/requirements-maps.txt"
+permissions:
+  contents: read
+concurrency:
+  group: map-conversion
+  cancel-in-progress: false
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.NEON_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.NEON_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL_S3: ${{ secrets.NEON_ENDPOINT }}
+      AWS_REGION: ${{ secrets.NEON_REGION }}
+      NEON_BUCKET: ${{ secrets.NEON_BUCKET }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Mask credentials and validate configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for n in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_ENDPOINT_URL_S3 AWS_REGION NEON_BUCKET; do
+            v="${!n:-}"
+            if [[ -z "$v" ]]; then echo "::error::Missing required GitHub Secret for $n"; exit 1; fi
+            echo "::add-mask::$v"
+          done
+          echo "Neon configuration present (values hidden)."
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pip python3-venv libgl1 libglib2.0-0
+      - name: Install conversion tools
+        run: |
+          python3 -m venv .venv
+          . .venv/bin/activate
+          python -m pip install --upgrade pip
+          pip install -r tools/requirements-maps.txt
+      - name: Download source archives from Neon (read)
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .venv/bin/activate
+          mkdir -p work/source work/output
+          python tools/map_pipeline.py download
+      - name: Audit, convert and validate
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .venv/bin/activate
+          python tools/map_pipeline.py convert
+      - name: Upload validated outputs to Neon
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .venv/bin/activate
+          python tools/map_pipeline.py upload
+      - name: Verify public URLs and download integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .venv/bin/activate
+          python tools/map_pipeline.py verify
+      - name: Publish audit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hero-strike-map-conversion-audit
+          path: |
+            work/report.json
+            work/report.md
+            work/output/**/manifest.json
+          if-no-files-found: warn
+          retention-days: 30
