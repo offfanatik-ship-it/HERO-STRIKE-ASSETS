@@ -7,6 +7,7 @@ on:
       - "tools/scene_transform_inventory.py"
       - "tools/stage_a3_audit.py"
       - "tests/test_scene_transform_inventory.py"
+      - "tests/test_stage_a3_scene_inventory.py"
       - ".github/workflows/scene-transform-inventory-test.yml"
   workflow_dispatch:
 
