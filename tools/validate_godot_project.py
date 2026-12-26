@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Converter regression validation is run by godot-validation.yml when this file changes.
 """Static integrity checks for the HERO STRIKE Godot menu and export setup."""
 from pathlib import Path
 import re
