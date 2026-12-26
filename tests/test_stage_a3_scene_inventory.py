@@ -32,7 +32,7 @@ class SceneInventoryAuditTest(unittest.TestCase):
             self.assertFalse(result["world_transforms_approved"])
             vox = next(n for n in result["scene_transform_nodes"] if n["element"] == "vox")
             self.assertEqual(vox["local_transform_raw"]["pos"], "4 5 6")
-            self.assertEqual(vox["ancestor_chain_raw"][0]["transform"]["pos"], "1 2 3")
+            self.assertEqual(vox["ancestor_chain_raw"][1]["transform"]["pos"], "1 2 3")
             self.assertIsNone(vox["composed_transform"])
             spawn = next(n for n in result["scene_transform_nodes"] if n["element"] == "spawnpoint")
             self.assertEqual(spawn["local_transform_raw"]["pos"], "7 8 9")
