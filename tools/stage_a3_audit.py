@@ -231,7 +231,26 @@ def audit(path,map_id,title,out):
                 if candidate:
                     deps.append({"source":src,"line":ln,"attribute":"lua_literal","value":candidate,**resolve(candidate,src,aliases)})
             if calls and (".." in line or "string.format" in line or "%s" in line):
-                dynamic.append({"source":src,"line":ln,"calls":calls,"text":line.strip()[:400]})
+                dynamic.append({"source":src,"line":ln,"calls":calls,"kind":"constructed_resource_candidate","text":line.strip()[:400]})
+            # GetString defaults can be overridden by scene/script parameters; record the
+            # literal path as a candidate, not as a guaranteed dependency.
+            if "GetString" in calls:
+                match=re.search(r"""GetString\\s*\\(\\s*(['"])[^'"]+\\1\\s*,\\s*(['"])(.*?)\\2""",line)
+                if match:
+                    default_path=extract_path(match.group(3))
+                    if default_path:
+                        dynamic.append({"source":src,"line":ln,"calls":calls,
+                            "kind":"configurable_default_path","default_path":default_path,
+                            "text":line.strip()[:400]})
+            # Calls whose first argument is a variable may resolve to runtime-generated
+            # resources even when no concatenation appears on this line.
+            for call in ("LoadSound","LoadLoop","LoadImage","LoadTexture","Spawn"):
+                if call in calls:
+                    match=re.search(r"\\b"+call+r"\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)",line)
+                    if match:
+                        dynamic.append({"source":src,"line":ln,"calls":[call],
+                            "kind":"variable_resource_argument","argument":match.group(1),
+                            "text":line.strip()[:400]})
     root_xml=[p for p in xmls if PurePosixPath(p).name.lower()=="main.xml"]
     entries=[p for p in xmls if PurePosixPath(p).name.lower() in ("main1.xml","ffa_widestreet.xml")]
     if not entries: entries=root_xml
@@ -275,7 +294,10 @@ def self_test():
     vox=b"VOX "+struct.pack("<I",150)+b"MAIN"+struct.pack("<II",0,len(child))+child
     parsed_vox=vox_audit(vox)
     assert parsed_vox["valid_header"] and parsed_vox["chunk_counts"]["PACK"]==1
-    print("Stage A.3 self-test passed: XML sanitizer, path filtering, VOX chunk bounds")
+    sample='file = GetString("file", "MOD/Ground/heightmap_22.png", "script png")'
+    match=re.search(r"""GetString\\s*\\(\\s*(['"])[^'"]+\\1\\s*,\\s*(['"])(.*?)\\2""",sample)
+    assert match and extract_path(match.group(3))=="MOD/Ground/heightmap_22.png"
+    print("Stage A.3 self-test passed: XML sanitizer, path filtering, VOX chunk bounds, configurable Lua paths")
 
 
 def main():
