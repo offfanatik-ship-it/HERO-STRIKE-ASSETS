@@ -13,7 +13,7 @@ MAPS = {
 }
 PATH_ATTRS = {"file","path","src","texture","material","script","model","brush","prefab","heightmap","sound","image"}
 EXTS = (".xml",".vox",".lua",".png",".jpg",".jpeg",".dds",".ogg",".tga",".wav",".glb",".gltf",".tde")
-CALLS = re.compile(r"\b(Load[A-Za-z0-9_]*|Create[A-Za-z0-9_]*|Spawn|Vox|Heightmap|GetString|Include|dofile|require)\s*\(")
+CALLS = re.compile(r"\b(Load[A-Za-z0-9_]*|Create[A-Za-z0-9_]*|SpawnLayer|Spawn|StartLevel|Vox|Heightmap|GetString|Include|dofile|require)\s*\(")
 STRINGS = re.compile(r"""(['"])([^'"\r\n]{1,400})\1""")
 
 def sha(data): return hashlib.sha256(data).hexdigest()
