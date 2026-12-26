@@ -28,11 +28,14 @@ project_file = PROJECT / "project.godot"
 scene_file = PROJECT / "MainMenu.tscn"
 menu_script = PROJECT / "MainMenu.gd"
 settings_script = PROJECT / "Settings.gd"
-background_file = PROJECT / "UI" / "Backgrounds" / "menu_bg_raw.png"
+raw_background = PROJECT / "UI" / "Backgrounds" / "menu_bg_raw.png"
+final_background = PROJECT / "UI" / "Backgrounds" / "menu_bg_final.png"
 presets_file = PROJECT / "export_presets.cfg"
 validation_workflow = ROOT / ".github" / "workflows" / "godot-validation.yml"
 build_workflow = ROOT / ".github" / "workflows" / "godot-build.yml"
+screenshot_workflow = ROOT / ".github" / "workflows" / "godot-screenshot.yml"
 termux_script = ROOT / "tools" / "termux_stage_menu_check.sh"
+sync_script = ROOT / "sync_menu_assets.sh"
 
 project_text = read(project_file)
 scene_text = read(scene_file)
@@ -41,34 +44,42 @@ settings_text = read(settings_script)
 presets_text = read(presets_file)
 validation_text = read(validation_workflow)
 build_text = read(build_workflow)
+screenshot_text = read(screenshot_workflow)
 termux_text = read(termux_script)
+sync_text = read(sync_script)
 
 check("Godot project file exists", project_file.is_file())
 check("Main menu scene exists", scene_file.is_file())
 check("Main menu script exists", menu_script.is_file())
 check("Settings autoload script exists", settings_script.is_file())
-check("Required raw menu background exists", background_file.is_file())
+check("Raw background is retained", raw_background.is_file())
+check("Required final menu background exists", final_background.is_file())
 check('MainMenu is configured as startup scene', 'run/main_scene="res://MainMenu.tscn"' in project_text)
-check("Settings autoload is registered", re.search(r'^Settings="\*res://Settings\.gd"$', project_text, re.MULTILINE) is not None)
+check("Settings autoload is registered", re.search(r'^Settings="\\*res://Settings\\.gd"$', project_text, re.MULTILINE) is not None)
 check("Main menu scene references its script", 'path="res://MainMenu.gd"' in scene_text)
-check("Main menu loads approved raw background", 'res://UI/Backgrounds/menu_bg_raw.png' in menu_text)
-check("No forbidden final background reference", "menu_bg_final.png" not in menu_text and "menu_bg_final.png" not in project_text)
-check("Logo is split into white HERO and purple STRIKE", 'hero.text = "HERO"' in menu_text and 'strike.text = " STRIKE"' in menu_text and "LogoSubtitle" in menu_text and "TACTICAL ANIME 5V5" in menu_text)
-check("Requested Russian slogan is present", "СРАЖАЙСЯ ВМЕСТЕ С ЛЕГЕНДАМИ!" in menu_text)
-check("Main buttons are built as a right-side vertical group", 'anchor_left = 0.68' in menu_text and 'anchor_right = 0.965' in menu_text and '"ИГРАТЬ"' in menu_text and '"НАСТРОЙКИ"' in menu_text and '"ВЫХОД"' in menu_text)
-check("Play button uses gold style and other main buttons use blue", '"ИГРАТЬ", _show_maps, "gold"' in menu_text and '"НАСТРОЙКИ", _show_settings, "blue"' in menu_text and '"ВЫХОД", _on_exit_pressed, "blue"' in menu_text)
-check("Settings gear shortcut remains", 'gear.name = "SettingsShortcut"' in menu_text and 'gear.pressed.connect(_show_settings)' in menu_text)
-check("Both map IDs are present", "golden_pavilion" in menu_text and "imperial_china_village" in menu_text)
-check("Gameplay is not launched before map selection", "ИГРА В РАЗРАБОТКЕ" in menu_text and "change_scene" not in menu_text)
-check("Supported FPS options are defined", all(str(fps) in settings_text for fps in (60, 90, 120)))
-check("Three graphics quality presets are defined", all(name in settings_text for name in ("QUALITY_LOW", "QUALITY_MEDIUM", "QUALITY_HIGH")))
-check("Settings persist to user://settings.cfg", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text)
+check("Main menu uses the final reference artwork", 'res://UI/Backgrounds/menu_bg_final.png' in menu_text)
+check("Menu uses a 16:9 AspectRatioContainer with FIT", "AspectRatioContainer.new()" in menu_text and "aspect.ratio = 16.0 / 9.0" in menu_text and "AspectRatioContainer.STRETCH_FIT" in menu_text)
+check("Background artwork fills the aspect canvas", "background.texture = _artwork" in menu_text and "TextureRect.STRETCH_SCALE" in menu_text)
+check("Four real TextureButtons are created", "TextureButton.new()" in menu_text and all(f'_add_artwork_button("{key}"' in menu_text for key in ("play", "settings", "exit", "gear")))
+check("Buttons use AtlasTexture regions from the final artwork", "AtlasTexture.new()" in menu_text and "atlas.atlas = _artwork" in menu_text and "atlas.region = Rect2" in menu_text)
+check("All four normalized reference regions are present", all(v in menu_text for v in ("0.682, 0.418, 0.964, 0.555", "0.682, 0.566, 0.964, 0.693", "0.682, 0.704, 0.964, 0.833", "0.935, 0.020, 0.972, 0.084")))
+check("Artwork buttons are interactive and stop mouse input", "Control.MOUSE_FILTER_STOP" in menu_text and "button.pressed.connect(callback)" in menu_text)
+check("Hover and pressed feedback uses requested Tween values", all(v in menu_text for v in ("Color(1.15, 1.15, 1.15, 1.0)", "Color(1.25, 1.25, 1.25, 1.0)", "Vector2(0.97, 0.97)", 'duration = 0.08', 'duration = 0.06', 'duration = 0.12')))
+check("No duplicate visible logo or slogan widgets", all(v not in menu_text for v in ("LogoHero", "LogoStrike", "LogoSubtitle", "Slogan")))
+check("Map selection panel and both maps remain", "MapSelectionPanel" in menu_text and "ЗОЛОТОЙ ПАВИЛЬОН" in menu_text and "ИМПЕРСКАЯ ДЕРЕВНЯ" in menu_text)
+check("Settings panel retains three quality levels and FPS options", all(v in menu_text for v in ('"LOW"', '"MEDIUM"', '"HIGH"', '"60 FPS"', '"90 FPS"', '"120 FPS"')))
+check("Settings and gear buttons open settings panel", '_add_artwork_button("settings", _show_settings)' in menu_text and '_add_artwork_button("gear", _show_settings)' in menu_text)
+check("Map choice shows development notice without launching gameplay", "ИГРА В РАЗРАБОТКЕ" in menu_text and "change_scene" not in menu_text)
+check("Notice has understood and back actions", '"ПОНЯТНО"' in menu_text and '"НАЗАД"' in menu_text)
+check("Settings manager persists to user://settings.cfg", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text)
 check("Android ETC2/ASTC texture import is enabled", "textures/vram_compression/import_etc2_astc=true" in project_text)
 check("Android and Web export presets exist", 'name="Android"' in presets_text and 'name="Web"' in presets_text and 'platform="Android"' in presets_text and 'platform="Web"' in presets_text)
 check("Android build workflow exports APK", build_workflow.is_file() and '--export-debug "Android" build/HeroStrike-debug.apk' in build_text and "upload-artifact@v4" in build_text)
 check("Web build workflow exports Web build", '--export-release "Web" build/web/index.html' in build_text and "HERO-STRIKE-Web" in build_text)
 check("Godot validation workflow runs static validator", validation_workflow.is_file() and "validate_godot_project.py" in validation_text)
-check("Termux sync/check script is present", termux_script.is_file() and "git pull --ff-only origin main" in termux_text and "validate_godot_project.py" in termux_text)
+check("Godot screenshot workflow renders non-headless", screenshot_workflow.is_file() and "xvfb-run" in screenshot_text and "capture_menu.gd" in screenshot_text and "--headless" in screenshot_text)
+check("Termux stage check script is present", termux_script.is_file() and "git pull --ff-only origin main" in termux_text and "validate_godot_project.py" in termux_text)
+check("Asset sync script copies and validates both PNG backgrounds", all(v in sync_text for v in ("menu_bg_raw.png", "menu_bg_final.png", "89504e470d0a1a0a")))
 
 unity_files = [
     p.relative_to(ROOT).as_posix()
@@ -84,7 +95,7 @@ for label, passed, detail in CHECKS:
     suffix = f" — {detail}" if detail and not passed else ""
     print(f"[{status}] {label}{suffix}")
 
-print(f"\n{len(CHECKS) - len(ERRORS)}/{len(CHECKS)} checks passed.")
+print(f"\\n{len(CHECKS) - len(ERRORS)}/{len(CHECKS)} checks passed.")
 if ERRORS:
     print("Static validation failed.")
     sys.exit(1)
