@@ -371,7 +371,7 @@ def build_scene_inventory(folder: Path, output: Path, entrypoint_name: str):
     graph_path.write_text(json.dumps(graph, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"XML scene inventory: {report['xml_files_parsed']}/{len(xml_files)} parsed, {node_count} nodes, {len(failures)} parse failures")
     print(f"XML dependency graph: entry={graph['entrypoint']}, reachable={graph['reachable_xml_count']}, refs={graph['dependency_reference_count']}, cycles={len(graph['cycles'])}")
-    return {"scene_inventory": report, "dependency_graph": graph}
+    return report
 
 def convert():
     extract_all()
