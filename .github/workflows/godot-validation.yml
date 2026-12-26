@@ -6,6 +6,7 @@ on:
     paths:
       - "GodotProject/**"
       - "tools/validate_godot_project.py"
+      - "tools/convert_warface_vox.py"
       - ".github/workflows/godot-validation.yml"
       - ".github/workflows/godot-build.yml"
   pull_request:
