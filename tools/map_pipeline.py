@@ -10,6 +10,7 @@ from lxml import etree
 from glb_scene_utils import transformed_meshes, assert_scene_bounds, build_lod_scene
 from vox_mesh import vox_models_to_scenes
 from scene_transform_inventory import inspect_xml
+from xml_scene_graph import resolve_xml_graph
 
 ROOT = Path("work")
 SOURCES = {
@@ -19,6 +20,10 @@ SOURCES = {
 TITLES = {
     "warface-voxel-widestreet": "Warface Voxel Widestreet",
     "factory-new-year": "Factory New Year",
+}
+SCENE_ENTRYPOINTS = {
+    "warface-voxel-widestreet": "ffa_widestreet.xml",
+    "factory-new-year": "main1.xml",
 }
 BUDGETS = {"high": 150000, "medium": 75000, "low": 35000}
 SCALE = 1.0
@@ -322,7 +327,7 @@ def vox_asset_to_glb(path: Path, output: Path):
     print(f"LOCAL VOX PROBE ONLY: {output} triangles={total_triangles}; world transforms not applied")
     return report
 
-def build_scene_inventory(folder: Path, output: Path):
+def build_scene_inventory(folder: Path, output: Path, entrypoint_name: str):
     """Inventory every XML scene/prefab, preserving raw transforms and explicit parse failures."""
     xml_files = sorted(p for p in folder.rglob("*.xml") if p.is_file())
     if not xml_files:
@@ -358,8 +363,15 @@ def build_scene_inventory(folder: Path, output: Path):
     }
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    entrypoints = [p for p in xml_files if p.name == entrypoint_name]
+    if len(entrypoints) != 1:
+        raise RuntimeError(f"{folder.name}: expected exactly one {entrypoint_name}, found {len(entrypoints)}")
+    graph = resolve_xml_graph(folder, entrypoints[0].relative_to(folder).as_posix())
+    graph_path = output.with_name("xml_dependency_graph.json")
+    graph_path.write_text(json.dumps(graph, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"XML scene inventory: {report['xml_files_parsed']}/{len(xml_files)} parsed, {node_count} nodes, {len(failures)} parse failures")
-    return report
+    print(f"XML dependency graph: entry={graph['entrypoint']}, reachable={graph['reachable_xml_count']}, refs={graph['dependency_reference_count']}, cycles={len(graph['cycles'])}")
+    return {"scene_inventory": report, "dependency_graph": graph}
 
 def convert():
     extract_all()
@@ -374,7 +386,7 @@ def convert():
         if not vox or not xml:
             raise RuntimeError(f"{mid}: expected both VOX models and XML scene definition")
         # Record all scene/prefab XML resources; raw transforms are preserved but never composed.
-        build_scene_inventory(folder, out / "scene_inventory.json")
+        build_scene_inventory(folder, out / "scene_inventory.json", SCENE_ENTRYPOINTS[mid])
         # A single local-geometry probe is diagnostic only, not a complete map.
         vox_asset_to_glb(vox[0], out / "probe.glb")
 
