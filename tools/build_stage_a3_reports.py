@@ -122,7 +122,9 @@ Teardown XML/VOX world-transform convention remains requires_source_engine. The 
     summary += ["## Special files",
       f"- RTF-with-XML-extension files: {len(rtf)}",
       f"- Teardown .tde audio files: {len(tde)}; official docs describe .tde as encrypted .ogg audio. This audit did not decrypt or play them.",
-      f"- Representative VOX decoder probes: {len(vox)}",f"- Greedy VOX-to-GLB previews: {len(vox_mesh)}; triangle counts: {[x.get('triangles') for x in vox_mesh]}",""]
+      f"- Greedy VOX-to-GLB previews: {len(vox_mesh)}; triangle counts: {[x.get('triangles') for x in vox_mesh]}",
+      f"- Raw VOX MATL definitions in previews: {sum(len(x.get('vox_metadata',{}).get('materials',[])) for x in vox_mesh)}",
+      f"- Named VOX scene nodes in previews: {sum(len(x.get('vox_metadata',{}).get('nodes',[])) for x in vox_mesh)}",""]
     summary += ["## Blocking decisions",
       "- BUILT-IN assets and VoxScripts used by the geometry scenes still require the matching Teardown source-engine data or an explicitly approved replacement.",
       "- XML/VOX axes, units, pivots, rotation order and hierarchy composition remain unverified without a calibration scene measured in the original engine.",
