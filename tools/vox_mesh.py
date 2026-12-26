@@ -224,7 +224,8 @@ def vox_index_array_to_scene(index_grid,palette,materials,source_name="unnamed.v
     """Build geometry from raw XYZI palette indices so duplicate RGB entries retain distinct MATL."""
     grid=np.asarray(index_grid)
     if grid.ndim!=3: raise ValueError(f"Expected 3D palette-index grid, got {grid.shape}")
-    color_grid=np.where(grid>0,grid,-1).astype(np.int32,copy=False)
+    grid_i=grid.astype(np.int32,copy=False)
+    color_grid=np.where(grid_i>0,grid_i,-1).astype(np.int32,copy=False)
     palette_values=np.asarray(palette,dtype=np.uint8)
     color_map={i+1:palette_values[i] for i in range(len(palette_values))}
     material_map={int(k):dict(v) for k,v in materials.items()}
