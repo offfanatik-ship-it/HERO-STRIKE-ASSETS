@@ -9,7 +9,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from vox_mesh import parse_vox_scene_graph, vox_models_to_scenes
+from vox_mesh import (parse_vox_scene_graph, vox_models_to_scenes,
+                      decode_vox_rotation, compose_vox_transform_chain)
 
 def vox_string(value):
     data = value.encode("utf-8")
@@ -52,6 +53,9 @@ class VoxSceneGraphTests(unittest.TestCase):
         self.assertEqual(model["object_name"], "building")
         self.assertEqual([x["node_id"] for x in model["transform_chain"]], [2, 1, 0])
         self.assertEqual(model["transform_chain"][0]["frames"][0]["_t"], "0 20 0")
+        self.assertEqual(model["transform_candidate"]["matrix_column_vector_raw_vox_axes"][0][3], 10.0)
+        self.assertEqual(model["transform_candidate"]["matrix_column_vector_raw_vox_axes"][1][3], 20.0)
+        self.assertEqual(model["transform_candidate"]["pivot_status"], "unresolved_requires_source_engine_calibration")
         self.assertIn("no translation, rotation", report["transform_policy"])
 
 
@@ -64,6 +68,7 @@ class VoxSceneGraphTests(unittest.TestCase):
         self.assertEqual(row["metadata"]["triangles"], 12)
         self.assertFalse(row["metadata"]["world_transform_approved"])
         self.assertEqual(row["transform_chain_raw"][0]["frames"][0]["_t"], "0 20 0")
+        self.assertIsNotNone(row["metadata"]["transform_candidate_raw_vox_axes"])
         self.assertIn("no translation, rotation", row["metadata"]["transform_policy"])
         self.assertEqual(len(row["scene"].geometry), 1)
         glb_bytes = row["scene"].export(file_type="glb")
@@ -71,6 +76,38 @@ class VoxSceneGraphTests(unittest.TestCase):
         loaded = trimesh.load(io.BytesIO(glb_bytes), file_type="glb", force="scene")
         self.assertEqual(len(loaded.geometry), 1)
         self.assertEqual(sum(len(mesh.faces) for mesh in loaded.geometry.values()), 12)
+
+
+    def test_decodes_magica_voxel_rotation_examples(self):
+        # Examples from ephtracy's MagicaVoxel VOX extension specification.
+        self.assertEqual(decode_vox_rotation("105").tolist(),
+                         [[0, 1, 0], [0, 0, -1], [-1, 0, 0]])
+        self.assertEqual(decode_vox_rotation("17").tolist(),
+                         [[0, -1, 0], [1, 0, 0], [0, 0, 1]])
+        with self.assertRaises(ValueError):
+            decode_vox_rotation("128")
+        with self.assertRaises(ValueError):
+            decode_vox_rotation("5")
+
+    def test_composes_child_to_root_chain_with_column_vectors(self):
+        chain = [
+            {"node_id": 2, "kind": "nTRN", "attributes": {},
+             "frames": [{"_t": "1 0 0"}]},
+            {"node_id": 0, "kind": "nTRN", "attributes": {},
+             "frames": [{"_r": "17"}]},
+        ]
+        result = compose_vox_transform_chain(chain)
+        matrix = result["matrix_column_vector_raw_vox_axes"]
+        self.assertEqual(matrix[0][3], 0.0)
+        self.assertEqual(matrix[1][3], 1.0)
+        self.assertEqual(matrix[2][3], 0.0)
+        self.assertEqual(result["pivot_status"], "unresolved_requires_source_engine_calibration")
+
+    def test_rejects_animated_transform_chain_without_frame_selection(self):
+        chain = [{"node_id": 8, "kind": "nTRN", "attributes": {},
+                  "frames": [{"_t": "0 0 0"}, {"_t": "1 0 0"}]}]
+        with self.assertRaises(ValueError):
+            compose_vox_transform_chain(chain)
 
     def test_out_of_bounds_voxel_is_reported(self):
         report = parse_vox_scene_graph(build_vox(out_of_bounds=True))
