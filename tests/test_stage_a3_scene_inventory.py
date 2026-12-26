@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression test for raw scene hierarchy emitted by the archive audit."""
+"""Regression test for raw scene hierarchy emitted by the archive audit; no world-space guesses."""
 import json
 import tempfile
 import unittest
