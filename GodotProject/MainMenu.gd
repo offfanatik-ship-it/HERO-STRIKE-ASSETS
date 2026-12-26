@@ -222,7 +222,7 @@ func _rebuild_map_buttons(content: VBoxContainer) -> void:
 		var local_id := str(map_info.get("id", ""))
 		var local_button := _make_panel_button("ЗАПУСТИТЬ: " + str(map_info.get("title", local_id)))
 		local_button.name = "LocalMap_" + local_id
-		local_button.pressed.connect(_on_map_selected.bind(local_id))
+		local_button.pressed.connect(CloudMapService.launch_installed_map.bind(local_id))
 		content.add_child(local_button)
 	for map_info in CloudMapService.catalog:
 		var map_id := str(map_info.get("id", ""))
