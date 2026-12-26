@@ -89,7 +89,6 @@ func _add_artwork_button(button_id: String, callback: Callable) -> void:
 	button.texture_disabled = atlas
 	button.expand_mode = TextureButton.EXPAND_IGNORE_SIZE
 	button.stretch_mode = TextureButton.STRETCH_SCALE
-	button.flat = false
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.focus_mode = Control.FOCUS_ALL
 	button.anchor_left = bounds.x
@@ -100,7 +99,8 @@ func _add_artwork_button(button_id: String, callback: Callable) -> void:
 	button.offset_top = 0
 	button.offset_right = 0
 	button.offset_bottom = 0
-	button.pivot_offset = Vector2((right - left) * 0.5, (bottom - top) * 0.5)
+	button.resized.connect(_set_button_pivot.bind(button))
+	button.call_deferred("set_pivot_offset", Vector2.ZERO)
 	button.mouse_entered.connect(_animate_button.bind(button, "hover"))
 	button.mouse_exited.connect(_animate_button.bind(button, "release"))
 	button.button_down.connect(_animate_button.bind(button, "press"))
@@ -108,6 +108,10 @@ func _add_artwork_button(button_id: String, callback: Callable) -> void:
 	button.pressed.connect(callback)
 	_artwork_area.add_child(button)
 	_main_buttons.append(button)
+
+
+func _set_button_pivot(button: TextureButton) -> void:
+	button.pivot_offset = button.size * 0.5
 
 
 func _animate_button(button: TextureButton, state: String) -> void:
