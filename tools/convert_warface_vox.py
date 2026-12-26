@@ -50,6 +50,8 @@ def parse_vox(data: bytes):
         raise ValueError("MAIN chunk missing")
     result = {"version": version, "models": [], "nodes": [], "materials": [], "layers": []}
     palette = None
+    result["palette_chunks"] = []
+    result["warnings"] = []
     def walk(start, end):
         nonlocal palette
         for cid, payload, child_range in chunks(data, start, end):
@@ -64,9 +66,20 @@ def parse_vox(data: bytes):
                 vox = result["models"][-1]["voxels"]
                 vox.extend([list(payload[i:i+4]) for i in range(4, len(payload), 4)])
             elif cid == "RGBA":
-                if len(payload) < 1024: raise ValueError("short RGBA palette")
-                palette = [list(payload[i:i+4]) for i in range(0, 1024, 4)]
-                result["palette"] = palette
+                # MagicaVoxel's standard RGBA chunk is 256 RGBA entries (1024 bytes).
+                # Some source packs contain non-standard/truncated palette chunks.
+                # Preserve those bytes for later inspection instead of aborting the
+                # entire map conversion or silently inventing palette colours.
+                result["palette_chunks"].append({"bytes": len(payload), "raw_hex": payload.hex()})
+                if len(payload) == 1024:
+                    palette = [list(payload[i:i+4]) for i in range(0, 1024, 4)]
+                    result["palette"] = palette
+                elif len(payload) == 768:
+                    palette = [list(payload[i:i+3]) + [255] for i in range(0, 768, 3)]
+                    result["palette"] = palette
+                    result["warnings"].append("Non-standard 768-byte RGB palette converted to opaque RGBA.")
+                else:
+                    result["warnings"].append(f"Non-standard RGBA chunk length {len(payload)} bytes preserved raw; palette decoding skipped.")
             elif cid in ("nTRN", "nGRP", "nSHP"):
                 result["nodes"].append({"type": cid, "raw_hex": payload.hex(), "children_bytes": child_range[1]-child_range[0] if child_range else 0})
             elif cid == "MATL":
