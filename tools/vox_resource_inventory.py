@@ -158,7 +158,7 @@ def main():
     graph = json.loads(args.dependency_graph.read_text(encoding="utf-8"))
     report = inventory_vox_resources(args.root, graph)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"VOX inventory: {report['unique_vox_resource_count']} unique resources, "
           f"{report['parsed_vox_resource_count']} parsed, "
           f"{report['unresolved_vox_reference_count']} unresolved references")
