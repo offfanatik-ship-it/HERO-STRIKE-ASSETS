@@ -306,8 +306,8 @@ jobs:
           print('PLACEMENTS=', len(d['placements']))
           print('UNRESOLVED=', len(d['unresolved']))
           print('UNSUPPORTED_TAGS=', d['unsupported_xml_tags'])
-          assert d['models'] > 0
-          assert d['placements'] > 0
+          assert len(d['models']) > 0
+          assert len(d['placements']) > 0
           PY
       - name: Upload Widestreet intermediate scene
         uses: actions/upload-artifact@v4
