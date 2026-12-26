@@ -423,9 +423,9 @@ def main():
             print("Downloading exact source object:",key,flush=True)
             last_error=None
             throttled=False
-            for attempt in range(4):
+            for attempt in range(3):
                 try:
-                    print(f"Authenticated S3 GET {attempt+1}/4: {key}",flush=True)
+                    print(f"Authenticated S3 GET {attempt+1}/3: {key}",flush=True)
                     response=s3.get_object(Bucket=bucket,Key=key)
                     remote=int(response.get("ContentLength",-1))
                     if remote!=size:
@@ -455,7 +455,7 @@ def main():
                     headers=meta_data.get("HTTPHeaders",{}) or {}
                     throttled=code.lower() in {"slowdown","throttling","throttlingexception","requestlimitexceeded"} or status in (429,503)
                     print(f"Neon GET failed: code={code or type(exc).__name__} http={status} throttled={throttled}",flush=True)
-                    if attempt<3:
+                    if attempt<2:
                         if throttled: wait(attempt,retry_after(headers))
                         else: time.sleep(min(10*(attempt+1),30))
             if last_error is not None:
