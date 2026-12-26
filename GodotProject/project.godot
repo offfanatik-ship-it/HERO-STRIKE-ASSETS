@@ -8,6 +8,7 @@ run/main_scene="res://MainMenu.tscn"
 [autoload]
 
 Settings="*res://Settings.gd"
+CloudMapService="*res://CloudMapService.gd"
 
 [config]
 
