@@ -206,7 +206,7 @@ func _valid_id(value: String) -> bool:
 	if value.is_empty() or value.length() > 64:
 		return false
 	for character in value:
-		if not (character.is_valid_identifier() or character == "-"):
+		if not "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-".contains(character):
 			return false
 	return true
 
