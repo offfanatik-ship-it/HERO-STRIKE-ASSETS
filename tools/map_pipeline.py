@@ -36,7 +36,7 @@ def s3(access="read"):
         aws_access_key_id=key_id,
         aws_secret_access_key=secret,
         config=Config(s3={"addressing_style":"path"},
-                      retries={"mode":"standard","max_attempts":2},
+                      retries={"mode":"standard","total_max_attempts":1},
                       connect_timeout=20, read_timeout=180,
                       max_pool_connections=2))
 
@@ -108,8 +108,8 @@ def download():
 
         last_error = None
         throttled = False
-        for attempt in range(5):
-            print(f"Authenticated Neon GET {attempt + 1}/5: {key}", flush=True)
+        for attempt in range(3):
+            print(f"Authenticated Neon GET {attempt + 1}/3: {key}", flush=True)
             dest.unlink(missing_ok=True)
             try:
                 response = client.get_object(Bucket=bucket, Key=key)
@@ -149,10 +149,10 @@ def download():
                 retry_after = retry_after_seconds(headers.get("retry-after") or headers.get("Retry-After"))
                 throttled = code.lower() in {"slowdown", "throttling", "throttlingexception", "requestlimitexceeded"} or status in (429, 503)
                 print(f"Neon GET failed for {key}: code={code or type(exc).__name__} http={status} throttled={throttled}", flush=True)
-                if attempt < 4 and throttled:
+                if attempt < 2 and throttled:
                     pause(attempt, retry_after)
                     continue
-                if attempt < 4 and not throttled:
+                if attempt < 2 and not throttled:
                     # Only retry non-throttle failures a small number of times.
                     time.sleep(min(10 * (attempt + 1), 30))
                     continue
