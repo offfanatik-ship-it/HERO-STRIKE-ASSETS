@@ -33,15 +33,6 @@ jobs:
       NEON_BUCKET: ${{ secrets.NEON_BUCKET }}
     steps:
       - uses: actions/checkout@v4
-      - name: Validate read-only Neon configuration
-        shell: bash
-        run: |
-          set -euo pipefail
-          for n in NEON_READ_ACCESS_KEY_ID NEON_READ_SECRET_ACCESS_KEY AWS_ENDPOINT_URL_S3 AWS_REGION NEON_BUCKET; do
-            v="${!n:-}"
-            if [[ -z "$v" ]]; then echo "::error::Missing required secret mapping: $n"; exit 1; fi
-            echo "::add-mask::$v"
-          done
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -55,8 +46,33 @@ jobs:
           python tools/test_vox_mesher.py
           python tools/test_vox_metadata.py
           python tools/test_vox_scene_graph.py
-      - name: Download and audit source archives
-        run: python tools/stage_a3_audit.py --download-s3
+      - name: Restore verified source ZIPs from GitHub cache (read-only)
+        uses: actions/cache/restore@v4
+        with:
+          path: work/source
+          key: hero-strike-source-zips-v1-4847fd5aa44e1359596ca8804f437b78da0347d8b5a8a91d1cee5690efa996ad-c2ed1c5d78d6ff62a6777aeeaf5931e3ca0f7ed683f499d7a31cdb310de8defb
+      - name: Verify cached source ZIPs before audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, pathlib
+          expected = {
+            "3601800503__TDWF__Widestreet_____Warface_Voxel.zip": (160876855, "4847fd5aa44e1359596ca8804f437b78da0347d8b5a8a91d1cee5690efa996ad"),
+            "Factory_New_Year.zip": (61345817, "c2ed1c5d78d6ff62a6777aeeaf5931e3ca0f7ed683f499d7a31cdb310de8defb"),
+          }
+          root = pathlib.Path("work/source")
+          for name, (size, sha) in expected.items():
+            path = root / name
+            if not path.is_file() or path.stat().st_size != size:
+              raise SystemExit(f"Missing or wrong-size cached source ZIP: {name}")
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            if digest != sha:
+              raise SystemExit(f"SHA-256 mismatch in cached source ZIP: {name}")
+            print(f"Verified cached source: {name} ({size} bytes, SHA-256 OK)")
+          PY
+      - name: Audit cached source archives (no Neon requests)
+        run: python tools/stage_a3_audit.py --source-dir work/source
       - name: Probe Teardown VOX decoder output
         run: python tools/vox_probe.py --source-dir work/source
       - name: Build representative VOX GLB previews
