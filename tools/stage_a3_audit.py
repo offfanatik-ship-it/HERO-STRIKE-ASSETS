@@ -367,18 +367,53 @@ def main():
                 print("Using existing source archive:",key,dest.stat().st_size,"bytes")
                 continue
             print("Downloading exact source object:",key)
-            response=s3.get_object(Bucket=bucket,Key=key)
-            expected=int(response.get("ContentLength",-1))
+            expected=-1
             written=0
-            with dest.open("wb") as stream:
-                body=response["Body"]
-                for chunk in iter(lambda:body.read(1024*1024),b""):
-                    stream.write(chunk); written+=len(chunk)
-                body.close()
+            try:
+                response=s3.get_object(Bucket=bucket,Key=key)
+                expected=int(response.get("ContentLength",-1))
+                with dest.open("wb") as stream:
+                    body=response["Body"]
+                    for chunk in iter(lambda:body.read(1024*1024),b""):
+                        stream.write(chunk); written+=len(chunk)
+                    body.close()
+                print("Authenticated S3 download succeeded:",key,written,"bytes")
+            except Exception as s3_error:
+                dest.unlink(missing_ok=True)
+                print("Authenticated S3 GET failed; trying anonymous public-read URL:",type(s3_error).__name__,str(s3_error)[:500])
+                from urllib.request import Request, urlopen
+                from urllib.parse import quote
+                from urllib.error import HTTPError, URLError
+                endpoint=os.environ["AWS_ENDPOINT_URL_S3"].rstrip("/")
+                public_url=endpoint+"/"+quote(bucket,safe="")+"/"+quote(key,safe="/")
+                last_error=None
+                for attempt in range(5):
+                    try:
+                        request=Request(public_url,headers={"User-Agent":"HERO-STRIKE-map-builder/1.0"})
+                        with urlopen(request,timeout=90) as response, dest.open("wb") as stream:
+                            expected=int(response.headers.get("Content-Length","-1"))
+                            while True:
+                                chunk=response.read(1024*1024)
+                                if not chunk: break
+                                stream.write(chunk); written+=len(chunk)
+                        print("Anonymous public-read download succeeded:",key,written,"bytes")
+                        last_error=None
+                        break
+                    except (HTTPError,URLError,TimeoutError,OSError) as exc:
+                        last_error=exc
+                        dest.unlink(missing_ok=True)
+                        written=0
+                        if attempt<4:
+                            import time
+                            time.sleep(min(2**(attempt+1),16))
+                if last_error is not None:
+                    raise RuntimeError(
+                        f"Both authenticated S3 GET and anonymous public-read GET failed for {key}; "
+                        f"S3={type(s3_error).__name__}: {s3_error}; public={type(last_error).__name__}: {last_error}"
+                    ) from last_error
             if expected>=0 and written!=expected:
                 dest.unlink(missing_ok=True)
                 raise RuntimeError(f"Neon object size mismatch for {key}: expected {expected}, downloaded {written}")
-            print("Downloaded exact source object:",key,written,"bytes")
     results=[]
     for mid,(key,title) in MAPS.items():
         p=src/key
