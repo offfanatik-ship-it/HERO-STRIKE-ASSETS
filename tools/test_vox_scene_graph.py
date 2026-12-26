@@ -35,7 +35,7 @@ def run():
     result=parse_vox_scene_graph(raw)
     assert not result["errors"],result["errors"]
     assert result["scene_graph"]["roots"]==[1]
-    assert result["scene_graph"]["edges"]=={"1":[2],"2":[3],"3":[4],"4":[]}
+    assert result["scene_graph"]["edges"]=={1:[2],2:[3],3:[4],4:[]}
     assert result["models"][0]["size"]==[2,1,1]
     assert result["models"][0]["voxel_count"]==1
     assert result["nodes"][0]["frames"][0]["_t"]=="1 2 3"
