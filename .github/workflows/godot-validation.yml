@@ -194,7 +194,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY' | tee /tmp/widestreet-vox-inspection.txt
-          import zipfile, re, struct, collections, xml.etree.ElementTree as ET
+          import zipfile, re, struct, collections, xml.etree.ElementTree as ET, posixpath
           z = zipfile.ZipFile('/tmp/warface.zip')
           names = z.namelist()
           norm = {n.replace('\\\\','/').lower(): n for n in names}
@@ -203,48 +203,78 @@ jobs:
           raw = z.read(xml_name).decode('utf-8-sig', errors='replace')
           fixed = re.sub(r'(?<![A-Za-z0-9_:.-])([0-9][A-Za-z0-9_.:-]*)(\s*=)', r'attr_\1\2', raw)
           doc = ET.fromstring(fixed)
-          refs = sorted(set(re.findall(r"""[^\s"'<>]+\.(?:vox|xml|png|tif|dds)""", raw, re.I)))
-          missing = []
-          for ref in refs:
-              candidates = [ref, root + '/' + ref, root + '/' + ref.removeprefix('MOD/')]
-              if not any(c.replace('\\\\','/').lower() in norm for c in candidates):
-                  missing.append(ref)
-          print('map_xml=', xml_name)
-          print('unique_references=', len(refs))
-          print('unresolved_references=', len(missing))
-          for x in missing: print('MISSING_REF', x)
+
+          # Collect only path-like attribute values, not arbitrary XML words.
+          ext = re.compile(r'\.(?:vox|xml|png|tif|dds)$', re.I)
+          refs = set()
+          for el in doc.iter():
+              for value in el.attrib.values():
+                  value = value.strip().replace('\\','/')
+                  if ext.search(value):
+                      refs.add(value)
+          resolved, missing = [], []
+          for ref in sorted(refs):
+              clean = ref.removeprefix('MOD/').lstrip('/')
+              candidates = [ref, root + '/' + ref, root + '/' + clean,
+                            root + '/' + posixpath.normpath(clean)]
+              found = next((norm[x.lower()] for x in candidates if x.lower() in norm), None)
+              if found: resolved.append((ref, found))
+              else: missing.append(ref)
+          print('MAP_XML=', xml_name)
+          print('UNIQUE_ATTRIBUTE_PATH_REFERENCES=', len(refs))
+          print('RESOLVED_REFERENCES=', len(resolved))
+          print('UNRESOLVED_REFERENCES=', len(missing))
+          for x in missing: print('UNRESOLVED_REF', x)
+
+          # Parse the MagicaVoxel chunk tree recursively; MAIN children are not siblings.
+          def walk_chunks(buf, begin, end, counts, sample, depth=0):
+              pos = begin
+              while pos + 12 <= end:
+                  cid = buf[pos:pos+4].decode('ascii','replace')
+                  content_size, children_size = struct.unpack_from('<II', buf, pos+4)
+                  content_start = pos + 12
+                  content_end = content_start + content_size
+                  chunk_end = content_end + children_size
+                  if content_end > end or chunk_end > end or chunk_end <= pos:
+                      sample.append(('MALFORMED_CHUNK', cid, pos, content_size, children_size, end))
+                      return
+                  counts[cid] += 1
+                  if len(sample) < 20: sample.append(('CHUNK', depth, cid, content_size, children_size))
+                  if children_size:
+                      walk_chunks(buf, content_end, chunk_end, counts, sample, depth+1)
+                  pos = chunk_end
+              if pos != end and pos + 12 > end and end-pos > 0:
+                  sample.append(('TRAILING_BYTES', depth, end-pos))
           vox_names = [n for n in names if n.startswith(root + '/') and n.lower().endswith('.vox')]
-          print('map_root_vox_count=', len(vox_names))
+          print('MAP_ROOT_VOX_FILES=', len(vox_names))
           chunk_counts = collections.Counter()
           samples = []
+          bad = 0
           for n in vox_names:
               b = z.read(n)
               if len(b) < 20 or b[:4] != b'VOX ':
-                  chunk_counts['INVALID_OR_NON_MAGICA_VOX'] += 1
-                  if len(samples) < 20: samples.append((n, 'invalid_header', len(b)))
+                  bad += 1
+                  if len(samples) < 25: samples.append(('INVALID_HEADER', n, len(b)))
                   continue
               version = struct.unpack_from('<I', b, 4)[0]
-              pos = 8
-              ids = []
-              while pos + 12 <= len(b):
-                  cid = b[pos:pos+4].decode('ascii','replace')
-                  content, children = struct.unpack_from('<II', b, pos+4)
-                  chunk_counts[cid] += 1
-                  ids.append(cid)
-                  end = pos + 12 + content + children
-                  if end <= pos or end > len(b): break
-                  pos = end
-              if len(samples) < 25: samples.append((n, version, len(b), ids[:18]))
-          print('VOX_CHUNK_COUNTS=', sorted(chunk_counts.items()))
+              local = []
+              before = sum(chunk_counts.values())
+              walk_chunks(b, 8, len(b), chunk_counts, local)
+              if len(samples) < 25:
+                  samples.append(('VOX_FILE', n, 'version', version, 'bytes', len(b), 'chunks', local[:18]))
+          print('INVALID_VOX_HEADERS=', bad)
+          print('RECURSIVE_CHUNK_COUNTS=', sorted(chunk_counts.items()))
           for item in samples: print('VOX_SAMPLE', item)
+
+          # LOD detection excludes unrelated words such as "tank_explode".
           lod_hits = []
+          lod_path = re.compile(r'(^|[/_.-])(?:lod[0-9]*|low[_-]?poly|level[_-]?of[_-]?detail)(?=$|[/_.-])', re.I)
           for n in names:
-              low = n.lower()
-              if 'lod' in low or 'lowpoly' in low or 'low_poly' in low:
+              if n.startswith(root + '/') and lod_path.search(n):
                   lod_hits.append(('PATH', n))
-              if n.startswith(root + '/') and low.endswith(('.xml','.lua','.json','.txt','.ini')):
+              if n.startswith(root + '/') and n.lower().endswith(('.xml','.lua','.json','.txt','.ini')):
                   data = z.read(n).decode('utf-8', errors='ignore')
-                  for m in re.finditer(r'(?i)\blod\b|low.?poly|level.?of.?detail', data):
+                  for m in re.finditer(r'(?i)\b(?:lod[0-9]*|low[_-]?poly|level[_-]?of[_-]?detail)\b', data):
                       lod_hits.append(('TEXT', n, data[max(0,m.start()-100):m.end()+140].replace('\n',' ')))
                       if len(lod_hits) >= 100: break
           print('LOD_MARKER_HITS=', len(lod_hits))
