@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Create local-coordinate GLB previews from named VOX models with palette-index/MATL preservation."""
 import json,re,tempfile,zipfile
+from collections import Counter
 from pathlib import Path
 import numpy as np
 import trimesh
@@ -60,9 +61,11 @@ def main():
                 model_count=len(vox.voxels)
                 full_model_count=len(vox.full_vox)
                 vm=parse_vox_metadata(raw)
+                custom_palette=vm.get("palette_rgba",[])[:len(palette)]
+                palette_matches_custom=(custom_palette==[list(x) for x in palette])
                 common={"archive":archive,"source":name,"vox_metadata":vm,"named_models":named,
                         "model_count":model_count,"full_vox_model_count":full_model_count,
-                        "material_table_size":len(materials),"material_type_counts":{}}
+                        "material_table_size":len(materials),"palette_matches_custom_parser":palette_matches_custom}
                 # Build one specifically named object to verify object selection and local geometry.
                 preferred=PREFERRED.get(Path(name).name)
                 selected=next((x for x in named if x["name"]==preferred),None)
@@ -71,6 +74,11 @@ def main():
                     model_id=selected["model_id"]
                     grid=vox.full_vox[model_id]
                     scene,meta=vox_index_array_to_scene(grid,palette,materials,name+"::"+selected["name"])
+                    used=[int(x) for x in np.unique(grid[grid>0])]
+                    type_counts=Counter(materials.get(i,{}).get("_type","_diffuse") for i in used)
+                    meta["palette_indices_used"]=used
+                    meta["material_type_counts"]=dict(type_counts)
+                    meta["material_id_range"]=[min(materials),max(materials)] if materials else None
                     meta.update(common)
                     target=out/(Path(name).stem+"_"+safe(selected["name"])+".glb")
                     results.append(export_preview(scene,target,meta,archive,name,raw,selected["name"],model_id,model_count,
@@ -82,6 +90,11 @@ def main():
                 if full_model_count>model_count:
                     grid=vox.full_vox[-1]
                     scene,meta=vox_index_array_to_scene(grid,palette,materials,name+"::midvoxio_combined")
+                    used=[int(x) for x in np.unique(grid[grid>0])]
+                    type_counts=Counter(materials.get(i,{}).get("_type","_diffuse") for i in used)
+                    meta["palette_indices_used"]=used
+                    meta["material_type_counts"]=dict(type_counts)
+                    meta["material_id_range"]=[min(materials),max(materials)] if materials else None
                     meta.update(common)
                     target=out/(Path(name).stem+"_combined.glb")
                     results.append(export_preview(scene,target,meta,archive,name,raw,"midvoxio_combined",len(vox.full_vox)-1,model_count,
