@@ -275,6 +275,8 @@ def audit(path,map_id,title,out):
             if calls and (".." in line or "string.format" in line or "%s" in line):
                 dynamic.append({"source":src,"line":ln,"calls":calls,"kind":"constructed_resource_candidate","text":raw_line.strip()[:400]})
             if "GetString" in calls:
+                match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",line)
+                if match:
                     default_path=extract_path(match.group(3))
                     if default_path:
                         dynamic.append({"source":src,"line":ln,"calls":calls,
