@@ -20,6 +20,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: godot-main-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   validate:
     name: Static validation, import and headless launch
