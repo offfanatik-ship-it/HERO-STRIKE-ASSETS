@@ -7,6 +7,7 @@ from urllib.request import Request, urlopen
 import boto3
 import trimesh
 from lxml import etree
+from glb_scene_utils import transformed_meshes, assert_scene_bounds, build_lod_scene
 
 ROOT = Path("work")
 SOURCES = {
@@ -92,7 +93,7 @@ def load_scene(path: Path):
         scene = trimesh.Scene(scene)
     if not scene.geometry:
         raise RuntimeError(f"No geometry in {path}")
-    # Normalize coordinate convention: glTF uses +Y up, -Z forward.
+    # Preserve the GLB node graph. Map-specific axis and unit conversion is a separate verified step.
     return scene
 
 def decimate(mesh: trimesh.Trimesh, target: int):
@@ -108,19 +109,22 @@ def decimate(mesh: trimesh.Trimesh, target: int):
 
 def export_zone9(source: Path, out: Path):
     scene = load_scene(source)
-    meshes = [g.copy() for g in scene.geometry.values() if isinstance(g, trimesh.Trimesh)]
-    if not meshes:
-        raise RuntimeError("Zone 9 GLB contains no triangle meshes")
-    merged = trimesh.util.concatenate(meshes)
-    # Preserve source scale; scale/origin must be confirmed by map-specific XML/metadata.
-    # A default spawn or guessed transform is deliberately not fabricated.
+    meshes = transformed_meshes(scene)
+    bounds = assert_scene_bounds(scene, meshes, atol=2e-4)
+    triangles_source = sum(len(mesh.faces) for _, mesh in meshes)
+    outputs = {}
     for lod, budget in BUDGETS.items():
-        mesh = decimate(merged, budget)
-        mesh.export(out / f"{lod}.glb")
-    collision = decimate(merged, min(12000, BUDGETS["low"]))
-    collision.export(out / "collision.glb")
-    return {"triangles_source": len(merged.faces), "bounds": merged.bounds.tolist(),
+        lod_scene, triangles = build_lod_scene(meshes, budget, decimator=decimate)
+        if triangles > budget:
+            raise RuntimeError(f"{lod} LOD exceeds triangle budget: {triangles} > {budget}")
+        lod_scene.export(out / f"{lod}.glb")
+        outputs[lod] = triangles
+    collision_scene, collision_triangles = build_lod_scene(meshes, min(12000, BUDGETS["low"]), decimator=decimate)
+    collision_scene.export(out / "collision.glb")
+    return {"triangles_source": triangles_source, "triangles_output": outputs,
+            "collision_triangles": collision_triangles, "bounds": bounds.tolist(),
             "spawn": None, "scale": SCALE, "axis": "source-unverified"}
+
 
 def vox_asset_to_glb(path: Path, output: Path):
     """Convert one VOX model to a voxel-surface mesh; scene placement is handled separately."""
@@ -149,11 +153,18 @@ def convert():
         out.mkdir(parents=True, exist_ok=True)
         if mid == "zone9-standoff-2":
             glbs = list(folder.rglob("*.glb"))
+            xml = list(folder.rglob("*.xml"))
+            vox = list(folder.rglob("*.vox"))
+            if len(glbs) == 1 and not xml and not vox:
+                raise RuntimeError(
+                    "Zone 9 source archive is not a playable map package: it contains one GLB asset "
+                    "and no XML scene or VOX map geometry. Refusing to generate map LODs or a manifest; "
+                    "a complete Zone 9 map source archive is required."
+                )
             if len(glbs) != 1:
                 raise RuntimeError(f"Expected exactly one Zone 9 source GLB, found {len(glbs)}")
             info = export_zone9(glbs[0], out)
-            # Spawn/bounds normalization are mandatory; no guessed spawn is accepted.
-            raise RuntimeError(f"Zone 9 LOD files generated locally but PlayerSpawn metadata is absent/needs source confirmation: {info}")
+            raise RuntimeError(f"Zone 9 LODs are provisional: PlayerSpawn metadata is absent and needs source confirmation: {info}")
         vox = list(folder.rglob("*.vox"))
         xml = list(folder.rglob("*.xml"))
         if not vox or not xml:
