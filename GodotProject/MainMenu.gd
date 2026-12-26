@@ -87,7 +87,7 @@ func _add_artwork_button(button_id: String, callback: Callable) -> void:
 	button.texture_pressed = atlas
 	button.texture_focused = atlas
 	button.texture_disabled = atlas
-	button.expand_mode = TextureButton.EXPAND_IGNORE_SIZE
+	button.ignore_texture_size = true
 	button.stretch_mode = TextureButton.STRETCH_SCALE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.focus_mode = Control.FOCUS_ALL
