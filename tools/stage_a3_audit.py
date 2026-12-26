@@ -108,22 +108,56 @@ def vox_audit(data):
     r["chunk_counts"]=dict(Counter(x["id"] for x in r["chunks"]))
     return r
 
+def extract_path(value):
+    """Return a path token only; avoid treating scalar material/texture parameters as paths."""
+    v=value.strip().replace("\\\\","/")
+    m=re.search(r"(?:MOD|BUILT-IN|LEVEL)/[^\\s\"']+",v)
+    if m: return m.group(0).rstrip(",;)")
+    if v.startswith(("../","./","/")) and PurePosixPath(v).suffix.lower() in EXTS: return v
+    if "/" in v and PurePosixPath(v).suffix.lower() in EXTS: return v
+    return None
+
 def resolve(value,source,files):
-    v=value.strip().replace("\\","/")
+    v=value.strip().replace("\\\\","/")
     if not v or v.startswith(("http://","https://","data:")): return {"status":"not_local"}
     if v.upper().startswith("BUILT-IN/"): return {"status":"builtin_unavailable"}
     candidates=[v,str(PurePosixPath(source).parent/v)]
     if v.startswith("MOD/"): candidates.append(v[4:])
-    for c in candidates:
-        c=norm(c)
-        if c in files: return {"status":"present","resolved":files[c].get("path",c)}
+    for candidate in candidates:
+        candidate=norm(candidate)
+        if candidate in files: return {"status":"present","resolved":files[candidate].get("path",candidate)}
     lower={k.casefold():k for k in files}
-    for c in candidates:
-        c=norm(c)
-        if c.casefold() in lower: return {"status":"case_mismatch","resolved":files[lower[c.casefold()]].get("path",lower[c.casefold()])}
+    for candidate in candidates:
+        candidate=norm(candidate)
+        if candidate.casefold() in lower: return {"status":"case_mismatch","resolved":files[lower[candidate.casefold()]].get("path",lower[candidate.casefold()])}
     if v.startswith("/"): return {"status":"absolute_external_unresolved"}
     if not PurePosixPath(v).suffix: return {"status":"extensionless_unresolved"}
     return {"status":"relative_unresolved" if not v.startswith("MOD/") else "missing"}
+
+def glb_audit(data):
+    result={"valid_header":False,"version":None,"declared_length":None,"json":None,"errors":[]}
+    if len(data)<20 or data[:4]!=b"glTF":
+        result["errors"].append("invalid GLB header"); return result
+    magic,version,total=struct.unpack_from("<4sII",data,0)
+    result.update(valid_header=True,version=version,declared_length=total)
+    if total!=len(data): result["errors"].append("declared GLB length differs from byte length")
+    pos=12; doc=None; bin_bytes=0
+    while pos+8<=min(total,len(data)):
+        size,kind=struct.unpack_from("<II",data,pos); pos+=8
+        if pos+size>len(data): result["errors"].append("GLB chunk exceeds file bounds"); break
+        chunk=data[pos:pos+size]; pos+=size
+        if kind==0x4E4F534A:
+            try: doc=json.loads(chunk.rstrip(b"\\x00 ").decode("utf-8"))
+            except Exception as exc: result["errors"].append("JSON chunk parse failed: "+str(exc))
+        elif kind==0x004E4942: bin_bytes=size
+    if doc is None: return result
+    result["json"]={"asset":doc.get("asset"),"scene":doc.get("scene"),"scenes":doc.get("scenes",[]),
+        "nodes":[{"index":i,"name":n.get("name"),"mesh":n.get("mesh"),"children":n.get("children",[]),"translation":n.get("translation"),"rotation":n.get("rotation"),"scale":n.get("scale"),"matrix":n.get("matrix")} for i,n in enumerate(doc.get("nodes",[]))],
+        "meshes":[{"index":i,"name":m.get("name"),"primitives":len(m.get("primitives",[])),"materials":[p.get("material") for p in m.get("primitives",[])]} for i,m in enumerate(doc.get("meshes",[]))],
+        "accessors":[{"index":i,"type":a.get("type"),"count":a.get("count"),"min":a.get("min"),"max":a.get("max")} for i,a in enumerate(doc.get("accessors",[])) if a.get("type")=="VEC3"],
+        "materials":[{"index":i,"name":m.get("name"),"alphaMode":m.get("alphaMode","OPAQUE"),"doubleSided":m.get("doubleSided",False),"pbrMetallicRoughness":m.get("pbrMetallicRoughness"),"emissiveFactor":m.get("emissiveFactor")} for i,m in enumerate(doc.get("materials",[]))],
+        "textures":len(doc.get("textures",[])),"images":len(doc.get("images",[])),"node_count":len(doc.get("nodes",[])),"mesh_count":len(doc.get("meshes",[])),"primitive_count":sum(len(m.get("primitives",[])) for m in doc.get("meshes",[])),"bin_chunk_bytes":bin_bytes}
+    return result
 
 def audit(path,map_id,title,out):
     inventory=[]; files={}; xmls={}; luas={}
@@ -162,8 +196,10 @@ def audit(path,map_id,title,out):
             for k,v in attrs.items():
                 original=mapping.get(k,k)
                 if original=="object": symbolic.append({"source":src,"element":node.tag,"value":v})
-                elif original.lower() in PATH_ATTRS or ("/" in v and PurePosixPath(v).suffix.lower() in EXTS):
-                    status=resolve(v,src,aliases); edge={"source":src,"element":node.tag,"attribute":original,"value":v,**status}; deps.append(edge)
+                else:
+                    candidate=extract_path(v)
+                    if candidate:
+                        status=resolve(candidate,src,aliases); edge={"source":src,"element":node.tag,"attribute":original,"value":candidate,**status}; deps.append(edge)
                     if status["status"]=="present" and status.get("resolved","").lower().endswith(".xml"): edges[src].append(status["resolved"])
             if node.tag.lower()=="spawnpoint":
                 spawns.append({"source":src,"parents":[{"element":a.tag,"pos":a.attrib.get("pos"),"rot":a.attrib.get("rot"),"scale":a.attrib.get("scale")} for a in anc],"pos":attrs.get("pos"),"rot":attrs.get("rot"),"world_computed":False,"safe":None})
@@ -174,9 +210,9 @@ def audit(path,map_id,title,out):
             calls=[m.group(1) for m in CALLS.finditer(line)]
             if calls: lua_sites.append({"source":src,"line":ln,"calls":calls,"text":line.strip()[:400]})
             for m in STRINGS.finditer(line):
-                val=m.group(2)
-                if "/" in val and (PurePosixPath(val).suffix.lower() in EXTS or val.startswith(("MOD/","BUILT-IN/"))):
-                    deps.append({"source":src,"line":ln,"attribute":"lua_literal","value":val,**resolve(val,src,aliases)})
+                val=m.group(2); candidate=extract_path(val)
+                if candidate:
+                    deps.append({"source":src,"line":ln,"attribute":"lua_literal","value":candidate,**resolve(candidate,src,aliases)})
             if calls and (".." in line or "string.format" in line or "%s" in line):
                 dynamic.append({"source":src,"line":ln,"calls":calls,"text":line.strip()[:400]})
     entries=[p for p in xmls if PurePosixPath(p).name.lower() in ("main1.xml","ffa_widestreet.xml","main.xml")]
@@ -193,8 +229,11 @@ def audit(path,map_id,title,out):
         for x in edges[p]: dfs(x,stack+[p])
         visiting.remove(p); done.add(p)
     for p in entries: dfs(p,[])
-    counts=dict(Counter(x["status"] for x in deps))
-    result={"id":map_id,"title":title,"archive":{"name":path.name,"bytes":path.stat().st_size,"sha256":sha(path.read_bytes()),"files":len(inventory)},"inventory":inventory,"dependency_counts":counts,"dependencies":deps,"symbolic_object_names":symbolic,"xml_entries":entries,"static_xml_reachable":sorted(reachable),"static_instance_cycles":cycles,"lua_call_sites":lua_sites,"lua_dynamic_candidates":dynamic,"spawnpoints":spawns,"limitations":["static references only; Lua was not executed","BUILT-IN resources require matching source engine","world transforms and spawn safety were not computed","archive presence does not prove scene runtime correctness","official Teardown documentation identifies .tde as encrypted .ogg audio; extension classification does not verify decryption or playback"]}
+    occurrence_counts=dict(Counter(x["status"] for x in deps))
+    unique_map={}
+    for item in deps: unique_map[(item["value"],item["status"],item.get("resolved"))]=item
+    counts=dict(Counter(x["status"] for x in unique_map.values()))
+    result={"id":map_id,"title":title,"archive":{"name":path.name,"bytes":path.stat().st_size,"sha256":sha(path.read_bytes()),"files":len(inventory)},"inventory":inventory,"dependency_counts":counts,"dependency_occurrence_counts":occurrence_counts,"unique_dependency_count":len(unique_map),"dependencies":deps,"symbolic_object_names":symbolic,"xml_entries":entries,"static_xml_reachable":sorted(reachable),"static_instance_cycles":cycles,"lua_call_sites":lua_sites,"lua_dynamic_candidates":dynamic,"spawnpoints":spawns,"limitations":["static references only; Lua was not executed","BUILT-IN resources require matching source engine","world transforms and spawn safety were not computed","archive presence does not prove scene runtime correctness","official Teardown documentation identifies .tde as encrypted .ogg audio; extension classification does not verify decryption or playback"]}
     out.mkdir(parents=True,exist_ok=True)
     (out/(map_id+".json")).write_text(json.dumps(result,ensure_ascii=False,indent=2))
     md=["# Stage A.3 — "+title,"", "Archive bytes: "+str(result["archive"]["bytes"]), "Archive SHA-256: "+result["archive"]["sha256"],"Files: "+str(len(inventory)),"Parsed XML: "+str(sum(x.get("xml_parse")=="ok" for x in inventory)),"Lua files: "+str(len(luas)),"VOX files: "+str(sum(x["format"]=="vox" for x in inventory)),"Reachable XML: "+str(len(reachable)),"Spawnpoints: "+str(len(spawns)),"","## Dependency statuses",""]
@@ -230,7 +269,9 @@ def main():
                 inv=[]
                 for info in z.infolist():
                     if info.is_dir(): continue
-                    data=z.read(info); inv.append({"path":norm(info.filename),"size":info.file_size,"crc32":f"{info.CRC:08x}","sha256":sha(data),"format":detect(data),"first16":data[:16].hex()})
+                    data=z.read(info); fmt=detect(data); row={"path":norm(info.filename),"size":info.file_size,"crc32":f"{info.CRC:08x}","sha256":sha(data),"format":fmt,"first16":data[:16].hex()}
+                    if fmt=="glb": row["glb_audit"]=glb_audit(data)
+                    inv.append(row)
             results.append({"id":mid,"archive_bytes":p.stat().st_size,"archive_sha256":sha(p.read_bytes()),"files":inv,"transform":"unverified","spawn":"unverified"})
         else: results.append(audit(p,mid,title,out))
     out.mkdir(parents=True,exist_ok=True)
