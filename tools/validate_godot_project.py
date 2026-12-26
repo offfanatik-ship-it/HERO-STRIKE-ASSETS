@@ -67,7 +67,7 @@ check("Artwork buttons are interactive and stop mouse input", "Control.MOUSE_FIL
 check("Hover and pressed feedback uses requested Tween values", all(v in menu_text for v in ("Color(1.15, 1.15, 1.15, 1.0)", "Color(1.25, 1.25, 1.25, 1.0)", "Vector2(0.97, 0.97)", 'duration = 0.08', 'duration = 0.06', 'duration = 0.12')))
 check("No duplicate visible logo or slogan widgets", all(v not in menu_text for v in ("LogoHero", "LogoStrike", "LogoSubtitle", "Slogan")))
 check("Map selection panel and both maps remain", "MapSelectionPanel" in menu_text and "ЗОЛОТОЙ ПАВИЛЬОН" in menu_text and "ИМПЕРСКАЯ ДЕРЕВНЯ" in menu_text)
-check("Settings panel retains three quality levels and FPS options", all(v in menu_text for v in ('"LOW"', '"MEDIUM"', '"HIGH"', '"60 FPS"', '"90 FPS"', '"120 FPS"')))
+check("Settings panel retains three quality levels and FPS options", all(v in menu_text for v in ('"LOW"', '"MEDIUM"', '"HIGH"', "for value in [60, 90, 120]")))
 check("Settings and gear buttons open settings panel", '_add_artwork_button("settings", _show_settings)' in menu_text and '_add_artwork_button("gear", _show_settings)' in menu_text)
 check("Map choice shows development notice without launching gameplay", "ИГРА В РАЗРАБОТКЕ" in menu_text and "change_scene" not in menu_text)
 check("Notice has understood and back actions", '"ПОНЯТНО"' in menu_text and '"НАЗАД"' in menu_text)
