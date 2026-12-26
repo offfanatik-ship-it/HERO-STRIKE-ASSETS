@@ -13,22 +13,38 @@ git lfs install
 git pull --ff-only origin main
 git lfs pull origin main
 
-SOURCE="UI/Backgrounds/menu_bg_raw.png"
-DEST="GodotProject/UI/Backgrounds/menu_bg_raw.png"
+sync_png() {
+    local source="$1"
+    local destination="$2"
 
-if [ ! -f "$SOURCE" ]; then
-    echo "ERROR: Source background is missing."
-    exit 1
-fi
+    if [ ! -f "$source" ]; then
+        echo "ERROR: Source background is missing: $source"
+        exit 1
+    fi
 
-MAGIC="$(od -An -tx1 -N8 "$SOURCE" | tr -d ' \n')"
-if [ "$MAGIC" != "89504e470d0a1a0a" ]; then
-    echo "ERROR: Source is not a valid PNG."
-    exit 1
-fi
+    local magic
+    magic="$(od -An -tx1 -N8 "$source" | tr -d ' \n')"
+    if [ "$magic" != "89504e470d0a1a0a" ]; then
+        echo "ERROR: $source is not a real PNG (possibly an unresolved Git LFS pointer)."
+        exit 1
+    fi
 
-mkdir -p "$(dirname "$DEST")"
-cp "$SOURCE" "$DEST"
+    mkdir -p "$(dirname "$destination")"
+    cp "$source" "$destination"
 
-echo "Menu background synchronized:"
-ls -lh "$DEST"
+    local copied_magic
+    copied_magic="$(od -An -tx1 -N8 "$destination" | tr -d ' \n')"
+    if [ "$copied_magic" != "$magic" ]; then
+        echo "ERROR: Copy verification failed: $destination"
+        exit 1
+    fi
+
+    echo "OK: $source -> $destination"
+    ls -lh "$destination"
+}
+
+sync_png "UI/Backgrounds/menu_bg_raw.png" "GodotProject/UI/Backgrounds/menu_bg_raw.png"
+sync_png "UI/Backgrounds/menu_bg_final.png" "GodotProject/UI/Backgrounds/menu_bg_final.png"
+
+echo
+echo "Both menu backgrounds are synchronized and verified."
