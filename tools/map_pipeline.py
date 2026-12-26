@@ -36,77 +36,175 @@ def s3(access="read"):
         aws_access_key_id=key_id,
         aws_secret_access_key=secret,
         config=Config(s3={"addressing_style":"path"},
-                      retries={"mode":"adaptive","max_attempts":10},
+                      retries={"mode":"standard","max_attempts":2},
                       connect_timeout=20, read_timeout=180,
                       max_pool_connections=2))
 
 def download():
-    """Download archives sequentially; retry Neon throttling and verify known object length."""
-    import time
+    """Fetch only the two pinned source objects; back off on account-level throttling."""
+    import random, time
+    from datetime import datetime, timezone
+    from email.utils import parsedate_to_datetime
     from urllib.parse import quote
     from urllib.error import HTTPError, URLError
+
+    expected_sources = {
+        "3601800503__TDWF__Widestreet_____Warface_Voxel.zip": {
+            "size": 160876855,
+            "sha256": "4847fd5aa44e1359596ca8804f437b78da0347d8b5a8a91d1cee5690efa996ad",
+        },
+        "Factory_New_Year.zip": {
+            "size": 61345817,
+            "sha256": "c2ed1c5d78d6ff62a6777aeeaf5931e3ca0f7ed683f499d7a31cdb310de8defb",
+        },
+    }
+
+    def retry_after_seconds(value):
+        if not value:
+            return None
+        try:
+            return max(0, int(value))
+        except (TypeError, ValueError):
+            try:
+                dt = parsedate_to_datetime(value)
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                return max(0, int((dt - datetime.now(timezone.utc)).total_seconds()))
+            except Exception:
+                return None
+
+    def pause(attempt, retry_after=None):
+        base = min(60 * (2 ** attempt), 300)
+        delay = max(base, retry_after or 0)
+        delay = min(delay, 600)
+        delay = int(delay * random.uniform(0.9, 1.1))
+        print(f"Neon throttling backoff: {delay}s", flush=True)
+        time.sleep(delay)
+
+    def verify_file(path, meta):
+        if not path.exists() or path.stat().st_size != meta["size"]:
+            return False
+        digest = hashlib.sha256()
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+        return digest.hexdigest() == meta["sha256"]
+
     client = s3("read")
     endpoint = os.environ["AWS_ENDPOINT_URL_S3"].rstrip("/")
     bucket = os.environ["NEON_BUCKET"]
+
     for mid, key in SOURCES.items():
         dest = ROOT / "source" / key
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if dest.exists() and dest.stat().st_size > 0:
-            print(f"Reusing cached source archive: {key} ({dest.stat().st_size} bytes)")
+        meta = expected_sources[key]
+
+        if verify_file(dest, meta):
+            print(f"Reusing verified cached source: {key} ({meta['size']} bytes, SHA-256 OK)", flush=True)
             continue
-        print(f"Downloading Neon source archive sequentially: {key}")
+        if dest.exists():
+            print(f"Discarding invalid/incomplete cache for {key}", flush=True)
+            dest.unlink()
+
         last_error = None
-        for attempt in range(10):
+        throttled = False
+        for attempt in range(5):
+            print(f"Authenticated Neon GET {attempt + 1}/5: {key}", flush=True)
             dest.unlink(missing_ok=True)
             try:
                 response = client.get_object(Bucket=bucket, Key=key)
-                expected = int(response.get("ContentLength", -1))
+                remote_size = int(response.get("ContentLength", -1))
+                if remote_size != meta["size"]:
+                    response["Body"].close()
+                    raise RuntimeError(f"Neon metadata size mismatch for {key}: {remote_size} != {meta['size']}")
+                digest = hashlib.sha256()
                 written = 0
-                with dest.open("wb") as stream:
-                    body = response["Body"]
-                    for chunk in iter(lambda: body.read(1024 * 1024), b""):
-                        stream.write(chunk)
-                        written += len(chunk)
+                body = response["Body"]
+                try:
+                    with dest.open("wb") as stream:
+                        while True:
+                            chunk = body.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            stream.write(chunk)
+                            digest.update(chunk)
+                            written += len(chunk)
+                finally:
                     body.close()
-                if expected >= 0 and written != expected:
-                    raise RuntimeError(f"Neon S3 size mismatch for {key}: {written} != {expected}")
-                print(f"Authenticated Neon download verified: {key} ({written} bytes)")
+                actual_sha = digest.hexdigest()
+                if written != meta["size"] or actual_sha != meta["sha256"]:
+                    raise RuntimeError(f"Source integrity mismatch for {key}: bytes={written}, sha256={actual_sha}")
+                print(f"Verified Neon source: {key} bytes={written} sha256={actual_sha}", flush=True)
                 last_error = None
                 break
             except Exception as exc:
                 last_error = exc
                 dest.unlink(missing_ok=True)
-                print(f"Neon S3 GET attempt {attempt + 1}/10 failed: {type(exc).__name__}: {str(exc)[:300]}")
-                if attempt < 9:
-                    time.sleep(min(5 * (2 ** attempt), 120))
-        if last_error is not None:
-            public_url = endpoint + "/" + quote(bucket, safe="") + "/" + quote(key, safe="/")
-            for attempt in range(8):
+                response_data = getattr(exc, "response", {}) or {}
+                error_data = response_data.get("Error", {}) if isinstance(response_data, dict) else {}
+                meta_data = response_data.get("ResponseMetadata", {}) if isinstance(response_data, dict) else {}
+                code = str(error_data.get("Code", ""))
+                status = meta_data.get("HTTPStatusCode")
+                headers = meta_data.get("HTTPHeaders", {}) or {}
+                retry_after = retry_after_seconds(headers.get("retry-after") or headers.get("Retry-After"))
+                throttled = code.lower() in {"slowdown", "throttling", "throttlingexception", "requestlimitexceeded"} or status in (429, 503)
+                print(f"Neon GET failed for {key}: code={code or type(exc).__name__} http={status} throttled={throttled}", flush=True)
+                if attempt < 4 and throttled:
+                    pause(attempt, retry_after)
+                    continue
+                if attempt < 4 and not throttled:
+                    # Only retry non-throttle failures a small number of times.
+                    time.sleep(min(10 * (attempt + 1), 30))
+                    continue
+                break
+
+        if last_error is None:
+            continue
+
+        # Do not issue a second public GET stream after an account-level SlowDown.
+        if throttled:
+            raise RuntimeError(
+                f"Neon is rate-limiting this account for {key}; stopped after bounded exponential backoff. "
+                "No public-read retry was issued because it hits the same throttled storage endpoint."
+            ) from last_error
+
+        # Public-read is only a credential fallback, not a throttle bypass.
+        public_url = endpoint + "/" + quote(bucket, safe="") + "/" + quote(key, safe="/")
+        for attempt in range(2):
+            print(f"Public-read fallback {attempt + 1}/2: {key}", flush=True)
+            dest.unlink(missing_ok=True)
+            try:
+                request = Request(public_url, headers={"User-Agent": "HERO-STRIKE-map-builder/1.2"})
+                digest = hashlib.sha256()
+                written = 0
+                with urlopen(request, timeout=180) as response, dest.open("wb") as stream:
+                    remote_size = int(response.headers.get("Content-Length", "-1"))
+                    if remote_size != meta["size"]:
+                        raise RuntimeError(f"Public object size metadata mismatch for {key}: {remote_size}")
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        stream.write(chunk)
+                        digest.update(chunk)
+                        written += len(chunk)
+                actual_sha = digest.hexdigest()
+                if written != meta["size"] or actual_sha != meta["sha256"]:
+                    raise RuntimeError(f"Public source integrity mismatch for {key}: bytes={written}, sha256={actual_sha}")
+                print(f"Verified public-read source: {key} bytes={written} sha256={actual_sha}", flush=True)
+                last_error = None
+                break
+            except (HTTPError, URLError, TimeoutError, OSError, RuntimeError) as exc:
+                last_error = exc
                 dest.unlink(missing_ok=True)
-                try:
-                    request = Request(public_url, headers={"User-Agent":"HERO-STRIKE-map-builder/1.1"})
-                    written = 0
-                    with urlopen(request, timeout=180) as response, dest.open("wb") as stream:
-                        expected = int(response.headers.get("Content-Length", "-1"))
-                        while True:
-                            chunk = response.read(1024 * 1024)
-                            if not chunk:
-                                break
-                            stream.write(chunk)
-                            written += len(chunk)
-                    if expected >= 0 and written != expected:
-                        raise RuntimeError(f"Public Neon size mismatch for {key}: {written} != {expected}")
-                    print(f"Public Neon download verified: {key} ({written} bytes)")
-                    last_error = None
-                    break
-                except (HTTPError, URLError, TimeoutError, OSError, RuntimeError) as exc:
-                    last_error = exc
-                    dest.unlink(missing_ok=True)
-                    print(f"Neon public GET attempt {attempt + 1}/8 failed: {type(exc).__name__}: {str(exc)[:300]}")
-                    if attempt < 7:
-                        time.sleep(min(10 * (2 ** attempt), 180))
+                status = getattr(exc, "code", None)
+                retry_after = retry_after_seconds(getattr(exc, "headers", {}).get("Retry-After") if getattr(exc, "headers", None) else None)
+                if status in (429, 503):
+                    raise RuntimeError(f"Public Neon endpoint is also throttling {key} (HTTP {status}); stopping without further GETs") from exc
+                if attempt == 0:
+                    pause(attempt, retry_after)
         if last_error is not None:
-            raise RuntimeError(f"Neon could not serve {key} after authenticated and public-read retries: {type(last_error).__name__}: {last_error}") from last_error
+            raise RuntimeError(f"Could not download and verify {key}: {type(last_error).__name__}: {last_error}") from last_error
 
 def extract_all():
     for mid, archive in SOURCES.items():
