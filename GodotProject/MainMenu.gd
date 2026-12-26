@@ -241,7 +241,7 @@ func _rebuild_map_buttons(content: VBoxContainer) -> void:
 
 
 func _on_cloud_catalog_loaded(maps: Array) -> void:
-	_cloud_status_label.text = "HERO STRIKE CLOUD: карт в каталоге — %d" % maps.size()
+	_cloud_status_label.text = "HERO STRIKE CLOUD: карт — %d\nХранилище приложения: %s" % [maps.size(), CloudMapService.get_map_storage_path()]
 	_rebuild_map_buttons(_maps_panel.get_child(0))
 
 
@@ -253,7 +253,7 @@ func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 
 
 func _on_cloud_download_finished(map_id: String, _install_path: String) -> void:
-	_cloud_status_label.text = "Карта %s загружена и проверена." % map_id
+	_cloud_status_label.text = "Карта %s скачана, SHA-256 проверен и распакована.\n%s" % [map_id, CloudMapService.get_map_storage_path()]
 	_rebuild_map_buttons(_maps_panel.get_child(0))
 
 
