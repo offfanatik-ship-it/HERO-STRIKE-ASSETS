@@ -30,19 +30,83 @@ def s3(access="read"):
     if not secret: missing.append(f"NEON_{access.upper()}_SECRET_ACCESS_KEY")
     if missing:
         raise RuntimeError("Missing GitHub Secrets mapped to: " + ", ".join(missing))
+    from botocore.config import Config
     return boto3.client("s3", endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],
         region_name=os.environ["AWS_REGION"],
         aws_access_key_id=key_id,
-        aws_secret_access_key=secret)
+        aws_secret_access_key=secret,
+        config=Config(s3={"addressing_style":"path"},
+                      retries={"mode":"adaptive","max_attempts":10},
+                      connect_timeout=20, read_timeout=180,
+                      max_pool_connections=2))
 
 def download():
+    """Download archives sequentially; retry Neon throttling and verify known object length."""
+    import time
+    from urllib.parse import quote
+    from urllib.error import HTTPError, URLError
     client = s3("read")
+    endpoint = os.environ["AWS_ENDPOINT_URL_S3"].rstrip("/")
+    bucket = os.environ["NEON_BUCKET"]
     for mid, key in SOURCES.items():
-        dest = ROOT / "source" / SOURCES[mid]
+        dest = ROOT / "source" / key
         dest.parent.mkdir(parents=True, exist_ok=True)
-        print(f"Downloading source archive: {key}")
-        client.download_file(os.environ["NEON_BUCKET"], key, str(dest))
-        print(f"Downloaded {key}: {dest.stat().st_size} bytes")
+        if dest.exists() and dest.stat().st_size > 0:
+            print(f"Reusing cached source archive: {key} ({dest.stat().st_size} bytes)")
+            continue
+        print(f"Downloading Neon source archive sequentially: {key}")
+        last_error = None
+        for attempt in range(10):
+            dest.unlink(missing_ok=True)
+            try:
+                response = client.get_object(Bucket=bucket, Key=key)
+                expected = int(response.get("ContentLength", -1))
+                written = 0
+                with dest.open("wb") as stream:
+                    body = response["Body"]
+                    for chunk in iter(lambda: body.read(1024 * 1024), b""):
+                        stream.write(chunk)
+                        written += len(chunk)
+                    body.close()
+                if expected >= 0 and written != expected:
+                    raise RuntimeError(f"Neon S3 size mismatch for {key}: {written} != {expected}")
+                print(f"Authenticated Neon download verified: {key} ({written} bytes)")
+                last_error = None
+                break
+            except Exception as exc:
+                last_error = exc
+                dest.unlink(missing_ok=True)
+                print(f"Neon S3 GET attempt {attempt + 1}/10 failed: {type(exc).__name__}: {str(exc)[:300]}")
+                if attempt < 9:
+                    time.sleep(min(5 * (2 ** attempt), 120))
+        if last_error is not None:
+            public_url = endpoint + "/" + quote(bucket, safe="") + "/" + quote(key, safe="/")
+            for attempt in range(8):
+                dest.unlink(missing_ok=True)
+                try:
+                    request = Request(public_url, headers={"User-Agent":"HERO-STRIKE-map-builder/1.1"})
+                    written = 0
+                    with urlopen(request, timeout=180) as response, dest.open("wb") as stream:
+                        expected = int(response.headers.get("Content-Length", "-1"))
+                        while True:
+                            chunk = response.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            stream.write(chunk)
+                            written += len(chunk)
+                    if expected >= 0 and written != expected:
+                        raise RuntimeError(f"Public Neon size mismatch for {key}: {written} != {expected}")
+                    print(f"Public Neon download verified: {key} ({written} bytes)")
+                    last_error = None
+                    break
+                except (HTTPError, URLError, TimeoutError, OSError, RuntimeError) as exc:
+                    last_error = exc
+                    dest.unlink(missing_ok=True)
+                    print(f"Neon public GET attempt {attempt + 1}/8 failed: {type(exc).__name__}: {str(exc)[:300]}")
+                    if attempt < 7:
+                        time.sleep(min(10 * (2 ** attempt), 180))
+        if last_error is not None:
+            raise RuntimeError(f"Neon could not serve {key} after authenticated and public-read retries: {type(last_error).__name__}: {last_error}") from last_error
 
 def extract_all():
     for mid, archive in SOURCES.items():
@@ -148,8 +212,8 @@ def upload():
     # Upload is intentionally gated on all maps having four verified outputs and a valid manifest.
     client = s3()
     manifests = list((ROOT/"output").glob("*/manifest.json"))
-    if len(manifests) != 3:
-        raise RuntimeError("Refusing upload: three validated manifests are required before any map is published")
+    if len(manifests) != len(SOURCES):
+        raise RuntimeError(f"Refusing upload: expected {len(SOURCES)} validated manifests for configured maps, found {len(manifests)}")
     for manifest in manifests:
         data = json.loads(manifest.read_text())
         if set(data.get("files", {})) != {"high", "medium", "low", "collision"} or not data.get("spawn"):
