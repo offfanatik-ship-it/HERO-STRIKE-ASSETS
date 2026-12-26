@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Regression tests for the map pipeline's fail-closed conversion and Neon download policy."""
 import ast
+import struct
 import unittest
 import tempfile
 import sys
@@ -9,7 +10,32 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from map_pipeline import vox_asset_to_glb
-from test_vox_scene_graph import build_vox
+
+def _vox_string(value):
+    data = value.encode("utf-8")
+    return struct.pack("<i", len(data)) + data
+
+def _vox_dict(values):
+    out = struct.pack("<i", len(values))
+    for key, value in values.items():
+        out += _vox_string(key) + _vox_string(value)
+    return out
+
+def _vox_chunk(name, content=b"", children=b""):
+    return name.encode("ascii") + struct.pack("<II", len(content), len(children)) + content + children
+
+def build_vox():
+    size = _vox_chunk("SIZE", struct.pack("<III", 4, 5, 6))
+    xyzi = _vox_chunk("XYZI", struct.pack("<I", 1) + bytes((1, 2, 3, 1)))
+    palette = bytearray(1024)
+    palette[:4] = bytes((255, 0, 0, 255))
+    root = struct.pack("<i", 0) + _vox_dict({"_name": "root"}) + struct.pack("<iiii", 1, -1, -1, 1) + _vox_dict({"_t": "10 0 0", "_r": "4"})
+    group = struct.pack("<i", 1) + _vox_dict({"_name": "group"}) + struct.pack("<ii", 1, 2)
+    child = struct.pack("<i", 2) + _vox_dict({"_name": "building"}) + struct.pack("<iiii", 3, -1, -1, 1) + _vox_dict({"_t": "0 20 0", "_r": "17"})
+    shape = struct.pack("<i", 3) + _vox_dict({}) + struct.pack("<i", 1) + struct.pack("<i", 0) + _vox_dict({})
+    children = size + xyzi + _vox_chunk("RGBA", bytes(palette)) + _vox_chunk("nTRN", root) + _vox_chunk("nGRP", group) + _vox_chunk("nTRN", child) + _vox_chunk("nSHP", shape)
+    return b"VOX " + struct.pack("<I", 150) + b"MAIN" + struct.pack("<II", 0, len(children)) + children
+
 SOURCE = (ROOT / "tools" / "map_pipeline.py").read_text(encoding="utf-8")
 TREE = ast.parse(SOURCE)
 
