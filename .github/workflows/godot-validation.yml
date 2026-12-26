@@ -329,3 +329,5 @@ jobs:
           name: widestreet-xml-analysis
           path: /tmp/widestreet-xml-analysis.txt
           retention-days: 7
+
+# Re-trigger converter regression validation after RGBA palette fix.
