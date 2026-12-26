@@ -134,7 +134,7 @@ def _number(properties,key,default):
 def _pbr_material(color,properties,identifier):
     props=properties or {}
     kind=props.get("_type","_diffuse")
-    roughness=float(np.clip(_number(props,"_rough",0.8),0.0,1.0))
+    roughness=float(np.clip(_number(props,"_rough",1.0),0.0,1.0))
     metallic_default=1.0 if kind=="_metal" else 0.0
     metallic=float(np.clip(_number(props,"_metal",metallic_default),0.0,1.0))
     alpha=float(np.clip(_number(props,"_alpha",props.get("_trans",float(color[3])/255.0)),0.0,1.0))
