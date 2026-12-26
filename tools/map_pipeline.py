@@ -82,7 +82,7 @@ def download():
                 return None
 
     def pause(attempt, retry_after=None):
-        base = min(30 * (2 ** attempt), 60)
+        base = min(60 * (2 ** attempt), 600)
         delay = max(base, retry_after or 0)
         delay = min(delay, 600)
         delay = int(delay * random.uniform(0.9, 1.1))
@@ -116,8 +116,8 @@ def download():
 
         last_error = None
         throttled = False
-        for attempt in range(2):
-            print(f"Authenticated Neon GET {attempt + 1}/2: {key}", flush=True)
+        for attempt in range(6):
+            print(f"Authenticated Neon GET {attempt + 1}/6: {key}", flush=True)
             dest.unlink(missing_ok=True)
             try:
                 response = client.get_object(Bucket=bucket, Key=key)
@@ -157,10 +157,10 @@ def download():
                 retry_after = retry_after_seconds(headers.get("retry-after") or headers.get("Retry-After"))
                 throttled = code.lower() in {"slowdown", "throttling", "throttlingexception", "requestlimitexceeded"} or status in (429, 503)
                 print(f"Neon GET failed for {key}: code={code or type(exc).__name__} http={status} throttled={throttled}", flush=True)
-                if attempt < 1 and throttled:
+                if attempt < 5 and throttled:
                     pause(attempt, retry_after)
                     continue
-                if attempt < 1 and not throttled:
+                if attempt < 5 and not throttled:
                     # Only retry non-throttle failures a small number of times.
                     time.sleep(min(10 * (attempt + 1), 30))
                     continue
@@ -172,7 +172,7 @@ def download():
         # Do not issue a second public GET stream after an account-level SlowDown.
         if throttled:
             raise RuntimeError(
-                f"Neon is rate-limiting this account for {key}; stopped after bounded exponential backoff. "
+                f"Neon is rate-limiting this account for {key}; stopped after six bounded exponential-backoff attempts. "
                 "No public-read retry was issued because it hits the same throttled storage endpoint."
             ) from last_error
 
