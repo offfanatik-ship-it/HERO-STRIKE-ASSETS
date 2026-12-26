@@ -64,7 +64,7 @@ class VoxResourceInventoryTests(unittest.TestCase):
             self.assertEqual(asset["models"][0]["dimensions_voxels"], [4, 5, 6])
             self.assertEqual(asset["models"][0]["occupied_voxels"], 2)
             self.assertFalse(asset["world_transform_approved"])
-            self.assertEqual(asset["model_references"][0]["transform_chain"][0]["attributes"]["_t"], "2 0 0")
+            self.assertEqual(asset["model_references"][0]["transform_chain"][0]["frames"][0]["_t"], "2 0 0")
             self.assertFalse(report["policy"]["playable_map"])
 
     def test_rejects_resolved_path_escape(self):
