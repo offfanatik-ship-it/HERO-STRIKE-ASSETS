@@ -85,7 +85,7 @@ def vox_array_to_scene(array,source_name="unnamed.vox"):
                              faces=np.asarray(data["faces"],dtype=np.int64),process=False)
         alpha=int(color[3])
         material=PBRMaterial(name=f"vox_palette_{color_id:03d}",
-            baseColorFactor=[int(color[0]),int(color[1]),int(color[2]),alpha],
+            baseColorFactor=[float(color[0])/255.0,float(color[1])/255.0,float(color[2])/255.0,float(alpha)/255.0],
             metallicFactor=0.0,roughnessFactor=1.0,
             alphaMode="OPAQUE" if alpha==255 else "BLEND")
         mesh.visual=TextureVisuals(uv=np.zeros((len(mesh.vertices),2),dtype=float),material=material)
