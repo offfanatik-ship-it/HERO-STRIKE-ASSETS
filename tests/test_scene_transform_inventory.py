@@ -25,9 +25,9 @@ class SceneTransformInventoryTests(unittest.TestCase):
             self.assertEqual(len(nodes), 2)
             vox = nodes[0]
             self.assertEqual(vox["resource_attributes"]["file"], "MOD/terrain.vox")
-            self.assertEqual(vox["ancestor_chain_raw"][0]["transform"]["pos"], "1 2 3")
-            self.assertEqual(vox["ancestor_chain_raw"][0]["transform"]["rot"], "0 90 0")
-            self.assertEqual(vox["ancestor_chain_raw"][0]["transform"]["scale"], "1 1 1")
+            self.assertEqual(vox["ancestor_chain_raw"][1]["transform"]["pos"], "1 2 3")
+            self.assertEqual(vox["ancestor_chain_raw"][1]["transform"]["rot"], "0 90 0")
+            self.assertEqual(vox["ancestor_chain_raw"][1]["transform"]["scale"], "1 1 1")
             self.assertEqual(vox["ancestor_chain_raw"][-1]["tag"], "vox")
             spawn = nodes[1]
             self.assertEqual(spawn["local_transform_raw"]["pos"], "7 8 9")
