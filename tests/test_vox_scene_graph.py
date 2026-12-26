@@ -2,6 +2,8 @@
 """Synthetic binary VOX tests: validate model records and hierarchy without guessing transforms."""
 import struct
 import unittest
+import io
+import trimesh
 from pathlib import Path
 import sys
 
@@ -64,6 +66,11 @@ class VoxSceneGraphTests(unittest.TestCase):
         self.assertEqual(row["transform_chain_raw"][0]["frames"][0]["_t"], "0 20 0")
         self.assertIn("no translation, rotation", row["metadata"]["transform_policy"])
         self.assertEqual(len(row["scene"].geometry), 1)
+        glb_bytes = row["scene"].export(file_type="glb")
+        self.assertTrue(glb_bytes.startswith(b"glTF"))
+        loaded = trimesh.load(io.BytesIO(glb_bytes), file_type="glb", force="scene")
+        self.assertEqual(len(loaded.geometry), 1)
+        self.assertEqual(sum(len(mesh.faces) for mesh in loaded.geometry.values()), 12)
 
     def test_out_of_bounds_voxel_is_reported(self):
         report = parse_vox_scene_graph(build_vox(out_of_bounds=True))
