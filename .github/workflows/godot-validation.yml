@@ -5,12 +5,16 @@ on:
     branches: [main]
     paths:
       - "GodotProject/**"
+      - "tools/validate_godot_project.py"
       - ".github/workflows/godot-validation.yml"
+      - ".github/workflows/godot-build.yml"
   pull_request:
     branches: [main]
     paths:
       - "GodotProject/**"
+      - "tools/validate_godot_project.py"
       - ".github/workflows/godot-validation.yml"
+      - ".github/workflows/godot-build.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,13 +22,16 @@ permissions:
 
 jobs:
   validate:
-    name: Import and launch main scene (headless)
+    name: Static validation, import and headless launch
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository and LFS assets
         uses: actions/checkout@v4
         with:
           lfs: true
+
+      - name: Run project static validator
+        run: python3 tools/validate_godot_project.py
 
       - name: Download Godot 4.8
         shell: bash
