@@ -1,0 +1,77 @@
+name: Audit HERO STRIKE map archives
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/map-archive-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archives from Neon
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p source reports
+          curl -fL --retry 3 'https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech/hero-strike-assets/3601800503__TDWF__Widestreet_____Warface_Voxel.zip' -o source/warface_voxel.zip
+          curl -fL --retry 3 'https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech/hero-strike-assets/Factory_New_Year.zip' -o source/factory_new_year.zip
+          curl -fL --retry 3 'https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech/hero-strike-assets/zone9-standoff-2.zip' -o source/zone9_standoff_2.zip
+          sha256sum source/*.zip | tee reports/source-sha256.txt
+          du -h source/*.zip | tee reports/source-sizes.txt
+      - name: Inspect archive contents
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import zipfile, pathlib, hashlib, json, collections
+          root = pathlib.Path("source")
+          out = pathlib.Path("reports")
+          all_reports = []
+          for archive in sorted(root.glob("*.zip")):
+              rec = {"archive": archive.name, "archive_bytes": archive.stat().st_size,
+                     "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+                     "entries": [], "extensions": {}, "total_uncompressed_bytes": 0,
+                     "bad_member": None}
+              with zipfile.ZipFile(archive) as z:
+                  rec["entry_count"] = len(z.infolist())
+                  ext = collections.Counter()
+                  for info in z.infolist():
+                      if info.is_dir(): continue
+                      name = info.filename
+                      suffix = pathlib.PurePosixPath(name).suffix.lower() or "[no extension]"
+                      ext[suffix] += 1
+                      rec["total_uncompressed_bytes"] += info.file_size
+                      rec["entries"].append({"path":name,"bytes":info.file_size,
+                          "compressed_bytes":info.compress_size,"crc32":f"{info.CRC:08x}"})
+                  rec["extensions"] = dict(ext.most_common())
+                  rec["bad_member"] = z.testzip()
+              rec["largest_entries"] = sorted(rec["entries"], key=lambda x:x["bytes"], reverse=True)[:150]
+              all_reports.append(rec)
+              lines = [f"ARCHIVE: {archive.name}", f"SIZE: {rec['archive_bytes']} bytes",
+                       f"SHA256: {rec['archive_sha256']}", f"ENTRIES: {rec['entry_count']}",
+                       f"UNCOMPRESSED FILE BYTES: {rec['total_uncompressed_bytes']}",
+                       f"ZIP TEST BAD MEMBER: {rec['bad_member']}", "EXTENSIONS:"]
+              lines += [f"  {k}: {v}" for k,v in rec["extensions"].items()]
+              lines += ["", "LARGEST FILES:"]
+              lines += [f"  {x['bytes']:>12} bytes | {x['path']}" for x in rec["largest_entries"]]
+              (out / f"{archive.stem}-listing.txt").write_text("\n".join(lines), encoding="utf-8")
+          (out / "archive-audit.json").write_text(json.dumps(all_reports, indent=2), encoding="utf-8")
+          summary = ["# Source archive audit", ""]
+          for r in all_reports:
+              summary += [f"## {r['archive']}", f"- Archive size: {r['archive_bytes']} bytes",
+                          f"- Entries: {r['entry_count']}", f"- Uncompressed file bytes: {r['total_uncompressed_bytes']}",
+                          f"- SHA256: `{r['archive_sha256']}`", f"- ZIP integrity test: {'PASS' if r['bad_member'] is None else 'FAIL: '+str(r['bad_member'])}", "- Extensions: " + ", ".join(f"`{k}` × {v}" for k,v in r['extensions'].items()), ""]
+          (out / "SUMMARY.md").write_text("\n".join(summary), encoding="utf-8")
+          PY
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: HERO-STRIKE-Map-Archive-Audit
+          path: reports/
+          if-no-files-found: error
+          retention-days: 14
