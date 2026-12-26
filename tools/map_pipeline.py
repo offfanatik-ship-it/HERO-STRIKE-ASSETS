@@ -8,6 +8,7 @@ import boto3
 import trimesh
 from lxml import etree
 from glb_scene_utils import transformed_meshes, assert_scene_bounds, build_lod_scene
+from vox_mesh import vox_models_to_scenes
 
 ROOT = Path("work")
 SOURCES = {
@@ -268,21 +269,57 @@ def decimate(mesh: trimesh.Trimesh, target: int):
     return out
 
 def vox_asset_to_glb(path: Path, output: Path):
-    """Convert one VOX model to a voxel-surface mesh; scene placement is handled separately."""
-    from midvoxio.voxio import vox_to_arr
-    import numpy as np
-    arr = vox_to_arr(str(path), -1)
-    if arr.ndim != 4 or arr.shape[-1] < 4:
-        raise RuntimeError(f"Unexpected VOX array shape in {path}: {arr.shape}")
-    occupied = arr[..., 3] > 0
-    # Fail safely on excessive per-voxel geometry; chunking is required before mesh export.
-    count = int(occupied.sum())
-    if count == 0:
-        raise RuntimeError(f"Empty VOX model: {path}")
-    if count > 250000:
-        raise RuntimeError(f"VOX model requires chunked greedy meshing before conversion: {path} ({count} voxels)")
-    # MidVoxIO parsing is verified here; the scene assembler must place the model using XML transforms.
-    raise RuntimeError(f"VOX parsed ({count} occupied voxels), but XML scene placement adapter is not yet validated for {path.name}; refusing to publish an incorrectly assembled map.")
+    """Export a local-geometry probe only; never represent it as an assembled playable map."""
+    models = vox_models_to_scenes(path.read_bytes(), path.name)
+    probe = trimesh.Scene()
+    model_rows = []
+    total_triangles = 0
+    for model_index, row in enumerate(models):
+        model_scene = row["scene"]
+        for geometry_index, (geometry_name, geometry) in enumerate(model_scene.geometry.items()):
+            if not isinstance(geometry, trimesh.Trimesh):
+                continue
+            mesh = geometry.copy()
+            node = f"model_{model_index}_{geometry_index}_{geometry_name}"
+            probe.add_geometry(mesh, geom_name=node, node_name=node)
+            total_triangles += len(mesh.faces)
+        model_rows.append({
+            "model_id": row["model_id"],
+            "object_name": row["object_name"],
+            "metadata": row["metadata"],
+            "transform_chain_raw": row["transform_chain_raw"],
+            "world_transform_approved": False,
+        })
+    if not probe.geometry:
+        raise RuntimeError(f"No triangle geometry produced from VOX: {path}")
+    probe.metadata.update({
+        "probe_only": True,
+        "source_vox": path.name,
+        "coordinate_policy": "raw voxel axes and units; Teardown world transform not applied",
+        "world_transform_approved": False,
+        "triangles": total_triangles,
+    })
+    output.parent.mkdir(parents=True, exist_ok=True)
+    glb = probe.export(file_type="glb")
+    if not isinstance(glb, (bytes, bytearray)) or not glb.startswith(b"glTF"):
+        raise RuntimeError(f"VOX probe did not export a valid GLB: {path}")
+    output.write_bytes(glb)
+    report = {
+        "probe_only": True,
+        "source_vox": path.name,
+        "glb": output.name,
+        "triangles": total_triangles,
+        "models": model_rows,
+        "world_transform_approved": False,
+        "limitations": [
+            "This is local VOX geometry, not a complete map scene.",
+            "Teardown XML placement, VOX axes, physical scale, pivots, rotation order and hierarchy composition are not applied.",
+            "Do not publish this probe as a playable map or use its bounds/spawn as world coordinates."
+        ],
+    }
+    output.with_name("probe.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
+    print(f"LOCAL VOX PROBE ONLY: {output} triangles={total_triangles}; world transforms not applied")
+    return report
 
 def convert():
     extract_all()
@@ -292,7 +329,7 @@ def convert():
         folder = ROOT / "extract" / mid
         out = outroot / mid
         out.mkdir(parents=True, exist_ok=True)
-        vox = list(folder.rglob("*.vox"))
+        vox = sorted(folder.rglob("*.vox"))
         xml = list(folder.rglob("*.xml"))
         if not vox or not xml:
             raise RuntimeError(f"{mid}: expected both VOX models and XML scene definition")
