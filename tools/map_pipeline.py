@@ -134,7 +134,7 @@ def convert():
         xml = list(folder.rglob("*.xml"))
         if not vox or not xml:
             raise RuntimeError(f"{mid}: expected both VOX models and XML scene definition")
-        # Process referenced VOX models only after XML transform mapping is verified.
+        # Process the scene's referenced VOX models only after XML transform mapping is verified.
         vox_asset_to_glb(vox[0], out / "probe.glb")
 
 def sha(path: Path):
