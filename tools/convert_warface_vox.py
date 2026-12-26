@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Build a deterministic intermediate scene description from a Warface VOX/XML map.
+
+This is deliberately an importer stage, not a claim that the source game XML is
+fully reproduced. Unknown source components are retained in diagnostics.
+"""
+from __future__ import annotations
+import argparse, json, math, posixpath, re, struct, zipfile
+from collections import Counter
+from pathlib import PurePosixPath
+from xml.etree import ElementTree as ET
+
+MAX_VOX_BYTES = 128 * 1024 * 1024
+MAX_XML_DEPTH = 32
+MAX_INSTANCES = 100_000
+
+def normpath(p: str) -> str:
+    p = p.strip().replace("\\", "/")
+    p = re.sub(r"^.*?(?=MOD/)", "", p, flags=re.I)
+    while p.startswith("./"): p = p[2:]
+    return posixpath.normpath(p).lstrip("/")
+
+def normalize_xml(raw: bytes) -> ET.Element:
+    text = raw.decode("utf-8-sig", errors="strict")
+    text = re.sub(r'(?<![A-Za-z0-9_:.-])([0-9][A-Za-z0-9_.:-]*)(\s*=)', r'attr_\1\2', text)
+    return ET.fromstring(text)
+
+def chunks(buf: bytes, start: int, end: int):
+    pos = start
+    while pos + 12 <= end:
+        cid = buf[pos:pos+4].decode("ascii", "replace")
+        clen, children = struct.unpack_from("<II", buf, pos+4)
+        c0 = pos + 12
+        c1 = c0 + clen
+        e1 = c1 + children
+        if e1 > end or e1 < c1:
+            raise ValueError(f"invalid {cid} chunk bounds at {pos}")
+        yield cid, buf[c0:c1], (c1, e1) if children else None
+        pos = e1
+    if pos != end:
+        raise ValueError(f"{end-pos} trailing bytes in chunk stream")
+
+def parse_vox(data: bytes):
+    if len(data) > MAX_VOX_BYTES or len(data) < 20 or data[:4] != b"VOX ":
+        raise ValueError("invalid or oversized MagicaVoxel file")
+    version = struct.unpack_from("<I", data, 4)[0]
+    root = list(chunks(data, 8, len(data)))
+    main = next((x for x in root if x[0] == "MAIN"), None)
+    if main is None or main[2] is None:
+        raise ValueError("MAIN chunk missing")
+    result = {"version": version, "models": [], "nodes": [], "materials": [], "layers": []}
+    palette = None
+    def walk(start, end):
+        nonlocal palette
+        for cid, payload, child_range in chunks(data, start, end):
+            if cid == "SIZE" and len(payload) >= 12:
+                result["models"].append({"size": list(struct.unpack_from("<iii", payload, 0)), "voxels": []})
+            elif cid == "XYZI" and len(payload) >= 4:
+                count = struct.unpack_from("<I", payload, 0)[0]
+                if count > 20_000_000 or len(payload) != 4 + count*4:
+                    raise ValueError("invalid XYZI voxel count")
+                if not result["models"]:
+                    raise ValueError("XYZI without SIZE")
+                vox = result["models"][-1]["voxels"]
+                vox.extend([list(payload[i:i+4]) for i in range(4, len(payload), 4)])
+            elif cid == "RGBA":
+                if len(payload) < 1024: raise ValueError("short RGBA palette")
+                palette = [list(payload[i:i+4]) for i in range(0, 1024, 4)]
+                result["palette"] = palette
+            elif cid in ("nTRN", "nGRP", "nSHP"):
+                result["nodes"].append({"type": cid, "raw_hex": payload.hex(), "children_bytes": child_range[1]-child_range[0] if child_range else 0})
+            elif cid == "MATL":
+                result["materials"].append(payload.hex())
+            elif cid == "LAYR":
+                result["layers"].append(payload.hex())
+            if child_range:
+                walk(*child_range)
+    walk(*main[2])
+    return result
+
+def archive_index(z):
+    return {n.replace("\\", "/").casefold(): n for n in z.namelist()}
+
+def resolve(zindex, map_root, ref):
+    p = normpath(ref)
+    options = [p, posixpath.join(map_root, p)]
+    if p.casefold().startswith("mod/"):
+        options.append(posixpath.join(map_root, p[4:]))
+    for o in options:
+        hit = zindex.get(posixpath.normpath(o).casefold())
+        if hit: return hit
+    suffix = "/" + (p[4:] if p.casefold().startswith("mod/") else p).casefold()
+    matches = [v for k, v in zindex.items() if k.endswith(suffix)]
+    return matches[0] if len(matches) == 1 else None
+
+def attrs(el):
+    return {k: v for k, v in el.attrib.items()}
+
+def convert(zip_path, map_xml, output):
+    with zipfile.ZipFile(zip_path) as z:
+        idx = archive_index(z)
+        map_entry = next((v for k,v in idx.items() if k.endswith("/"+map_xml.casefold()) or k == map_xml.casefold()), None)
+        if not map_entry: raise FileNotFoundError(f"map XML not found: {map_xml}")
+        root_dir = map_entry.rsplit("/", 1)[0]
+        seen, models, placements, unresolved, unsupported = set(), {}, [], [], Counter()
+        def visit_xml(entry, parent_transform=None, depth=0):
+            if depth > MAX_XML_DEPTH: raise ValueError("prefab recursion depth limit")
+            if entry in seen: return
+            seen.add(entry)
+            doc = normalize_xml(z.read(entry))
+            for el in doc.iter():
+                tag = el.tag.casefold()
+                a = attrs(el)
+                if tag in ("vox", "voxbox"):
+                    ref = next((v for k,v in a.items() if k.casefold() in ("file","path","vox")), "")
+                    if ref:
+                        resolved = resolve(idx, root_dir, ref)
+                        if not resolved: unresolved.append({"source":entry,"ref":ref})
+                        elif resolved not in models:
+                            models[resolved] = parse_vox(z.read(resolved))
+                elif tag == "instance":
+                    ref = next((v for k,v in a.items() if k.casefold()=="file"), "")
+                    if ref:
+                        resolved = resolve(idx, root_dir, ref)
+                        placements.append({"prefab_ref":ref,"prefab_path":resolved,"attributes":a,"source":entry})
+                        if len(placements) > MAX_INSTANCES: raise ValueError("instance limit exceeded")
+                        if not resolved: unresolved.append({"source":entry,"ref":ref})
+                        elif resolved.casefold().endswith(".xml"):
+                            visit_xml(resolved, depth=depth+1)
+                elif tag in ("spawnpoint","location","environment","water","rope","joint","script"):
+                    placements.append({"kind":tag,"attributes":a,"source":entry})
+                elif tag not in ("scene","group","parameters","compound","voxscript"):
+                    unsupported[tag] += 1
+        visit_xml(map_entry)
+        out = {
+            "format":"hero-strike-intermediate-scene-v1",
+            "source_map":map_entry,
+            "source_archive":PurePosixPath(zip_path).name,
+            "prefab_xml_count":sum(1 for p in placements if p.get("prefab_path","").casefold().endswith(".xml")),
+            "placements":placements,
+            "models":{PurePosixPath(k).as_posix():v for k,v in models.items()},
+            "unresolved":unresolved,
+            "unsupported_xml_tags":dict(unsupported),
+            "notes":[
+                "VOX scene graph node payloads are preserved as raw hex in this intermediate stage.",
+                "XML transforms and game-specific material/terrain semantics require a later Godot scene adapter.",
+                "This file is not a playable Godot scene."
+            ]
+        }
+        with open(output,"w",encoding="utf-8") as f:
+            json.dump(out,f,ensure_ascii=False,separators=(",",":"))
+        print(json.dumps({"output":output,"models":len(models),"placements":len(placements),"unresolved":len(unresolved),"unsupported_tags":dict(unsupported)},ensure_ascii=False))
+
+if __name__ == "__main__":
+    ap=argparse.ArgumentParser()
+    ap.add_argument("archive")
+    ap.add_argument("map_xml",help="path or filename of map XML inside ZIP")
+    ap.add_argument("-o","--output",default="widestreet-intermediate.json")
+    args=ap.parse_args()
+    convert(args.archive,args.map_xml,args.output)
