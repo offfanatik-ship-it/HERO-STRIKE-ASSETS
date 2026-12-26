@@ -6,11 +6,16 @@ on:
     paths:
       - "GodotProject/**"
       - "tools/validate_godot_project.py"
+      - "tools/termux_stage_menu_check.sh"
       - ".github/workflows/godot-build.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: godot-main-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   export:
@@ -60,8 +65,16 @@ jobs:
           unzip -o /tmp/godot-templates.tpz -d /tmp/godot-templates
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.8.stable/"
           "$GODOT_BIN" --version
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+[gd_resource type="EditorSettings" format=3]
+
+[resource]
+export/android/android_sdk_path = "$ANDROID_HOME"
+export/android/java_sdk_path = "$JAVA_HOME"
+EOF
           test -f "$HOME/.local/share/godot/export_templates/4.8.stable/android_debug.apk"
-          test -f "$HOME/.local/share/godot/export_templates/4.8.stable/web.zip"
+          test -f "$HOME/.local/share/godot/export_templates/4.8.stable/web_nothreads_release.zip"
 
       - name: Import project
         shell: bash
@@ -77,7 +90,7 @@ jobs:
           "$GODOT_BIN" --headless --path GodotProject --export-debug "Android" build/HeroStrike-debug.apk
           test -s GodotProject/build/HeroStrike-debug.apk
           file GodotProject/build/HeroStrike-debug.apk
-          unzip -l GodotProject/build/HeroStrike-debug.apk | grep -E 'lib/arm64-v8a/|assets/'
+          unzip -l GodotProject/build/HeroStrike-debug.apk | grep 'lib/arm64-v8a/'
       
       - name: Export Web build
         shell: bash
