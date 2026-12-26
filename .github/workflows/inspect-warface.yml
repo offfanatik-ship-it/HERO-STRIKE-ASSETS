@@ -1,0 +1,64 @@
+name: Inspect Warface map archive
+
+on:
+  push:
+    branches: [hero-strike-cloud-site]
+    paths:
+      - '.github/workflows/inspect-warface.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download public Dropbox archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            'https://www.dropbox.com/scl/fi/xwftwyg5vb4i80jm52efh/fanatik-Off-Warface.zip?rlkey=3wkz876eg175tbn7165583n48&dl=1' \
+            --output /tmp/warface.zip
+          test "$(stat -c%s /tmp/warface.zip)" -gt 1000000
+          file /tmp/warface.zip
+          sha256sum /tmp/warface.zip | tee /tmp/sha256.txt
+          stat -c 'size_bytes=%s' /tmp/warface.zip | tee /tmp/size.txt
+      - name: Inspect ZIP structure safely
+        run: |
+          python3 - <<'PY' | tee /tmp/archive-report.txt
+          import zipfile, pathlib, hashlib, os
+          p='/tmp/warface.zip'
+          with zipfile.ZipFile(p) as z:
+              infos=z.infolist()
+              bad=z.testzip()
+              total=sum(i.file_size for i in infos)
+              print(f'zip_entries={len(infos)}')
+              print(f'uncompressed_bytes={total}')
+              print(f'crc_test={"PASS" if bad is None else "FAIL: "+bad}')
+              unsafe=[]
+              for i in infos:
+                  n=i.filename.replace('\\\\','/')
+                  parts=pathlib.PurePosixPath(n).parts
+                  if n.startswith('/') or '..' in parts or ':' in n:
+                      unsafe.append(i.filename)
+              print(f'unsafe_paths={len(unsafe)}')
+              for n in unsafe[:20]: print('UNSAFE:',n)
+              print('--- first 100 archive entries ---')
+              for i in infos[:100]:
+                  print(f'{i.file_size}\t{i.filename}')
+              print('--- likely map/source files ---')
+              for i in infos:
+                  if i.filename.lower().endswith(('.xml','.vox','.json','.png','.gltf','.glb','.tscn','.tres')):
+                      print(i.filename)
+          PY
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: warface-archive-inspection
+          path: |
+            /tmp/sha256.txt
+            /tmp/size.txt
+            /tmp/archive-report.txt
+          retention-days: 7
