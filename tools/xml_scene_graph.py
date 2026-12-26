@@ -27,8 +27,6 @@ def _safe_relative(value: str):
     while value.startswith("./"):
         value = value[2:]
     parts = [p for p in value.split("/") if p not in ("", ".")]
-    if any(p == ".." for p in parts):
-        return None
     return "/".join(parts)
 
 
@@ -60,11 +58,12 @@ def resolve_xml_graph(root_dir: Path, entrypoint: str):
             return {"status": "unsafe_or_unresolved_path", "requested": value, "resolved": None}
         candidates = [rel]
         try:
-            local = (source.parent / rel).resolve().relative_to(root_dir).as_posix()
+            local_path = (source.parent / rel).resolve()
+            local = local_path.relative_to(root_dir).as_posix()
             if local not in candidates:
                 candidates.append(local)
         except ValueError:
-            pass
+            return {"status": "unsafe_or_unresolved_path", "requested": value, "resolved": None}
         for candidate in candidates:
             if candidate in exact:
                 return {"status": "present", "requested": value,
@@ -80,7 +79,7 @@ def resolve_xml_graph(root_dir: Path, entrypoint: str):
         return {"status": "missing", "requested": value, "resolved": None}
 
     entry = _safe_relative(entrypoint)
-    if entry is None:
+    if entry is None or ".." in entry.split("/"):
         raise ValueError(f"Unsafe XML entrypoint: {entrypoint}")
     entry_result = resolve(entry, root_dir / "__entry__.xml")
     if entry_result["status"] != "present":
