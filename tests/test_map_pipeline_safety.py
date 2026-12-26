@@ -108,13 +108,14 @@ class MapPipelineSafetyTests(unittest.TestCase):
             root.mkdir()
             (root / "main1.xml").write_text('<scene><group pos="1 2 3"><vox file="asset.vox" 2_Dirt="grass"/></group></scene>', encoding="utf-8")
             (root / "broken.xml").write_bytes(b'{\\rtf1}')
-            report = build_scene_inventory(root, root / "out" / "scene_inventory.json")
+            report = build_scene_inventory(root, root / "out" / "scene_inventory.json", "main1.xml")
             self.assertEqual(report["xml_files_found"], 2)
             self.assertEqual(report["xml_files_parsed"], 1)
             self.assertEqual(report["geometry_and_spawn_node_count"], 1)
             self.assertFalse(report["world_transforms_approved"])
             self.assertEqual(report["xml_parse_failures"][0]["classification"], "rtf_mislabeled_as_xml")
             self.assertTrue((root / "out" / "scene_inventory.json").exists())
+            self.assertTrue((root / "out" / "xml_dependency_graph.json").exists())
 
     def test_converter_does_not_claim_manifest_or_upload_on_failed_scene(self):
         node = function("convert")
