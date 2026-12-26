@@ -9,6 +9,8 @@ on:
       - "tests/test_scene_transform_inventory.py"
       - "tests/test_stage_a3_scene_inventory.py"
       - "tests/test_map_pipeline_safety.py"
+      - "tests/test_vox_scene_graph.py"
+      - "tools/vox_mesh.py"
       - ".github/workflows/scene-transform-inventory-test.yml"
   workflow_dispatch:
 
@@ -31,3 +33,4 @@ jobs:
           python -m unittest discover -s tests -p "test_scene_transform_inventory.py" -v
           PYTHONPATH=tools python -m unittest discover -s tests -p "test_stage_a3_scene_inventory.py" -v
           python -m unittest discover -s tests -p "test_map_pipeline_safety.py" -v
+          python -m unittest discover -s tests -p "test_vox_scene_graph.py" -v
