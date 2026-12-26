@@ -153,9 +153,22 @@ jobs:
                   counts = {}
                   for el in doc.iter(): counts[el.tag] = counts.get(el.tag, 0) + 1
                   print('tag_counts=', sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:80])
+                  parent_of = {child: parent for parent in doc.iter() for child in parent}
                   for el in doc.iter():
                       tag = str(el.tag).lower()
                       attrs = {str(k).lower(): v for k, v in el.attrib.items()}
+                      if tag in ('spawnpoint', 'location', 'group', 'vox', 'voxbox', 'instance', 'voxscript', 'parameters'):
+                          if tag in ('spawnpoint', 'location'):
+                              chain = []
+                              p = el
+                              while p is not None:
+                                  chain.append((p.tag, dict(p.attrib)))
+                                  p = parent_of.get(p)
+                              print('STRUCTURE', tag, 'ANCESTORS', chain[:6])
+                          elif tag in ('vox', 'voxbox', 'instance'):
+                              print('PLACED_OBJECT', tag, dict(el.attrib))
+                          elif tag in ('voxscript', 'parameters'):
+                              print('SCRIPT_OR_TERRAIN', tag, dict(el.attrib))
                       if any(word in tag for word in ('spawn', 'player', 'team', 'start', 'respawn')) or any(any(word in k for word in ('spawn', 'player', 'team', 'start', 'respawn')) for k in attrs):
                           print('SPAWN_CANDIDATE', el.tag, dict(el.attrib))
                   refs = sorted(set(re.findall(r"""[^\s"'<>]+\.(?:vox|xml|png|tif|dds)""", raw, re.I)))
