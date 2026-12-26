@@ -202,7 +202,9 @@ def audit(path,map_id,title,out):
                 original=mapping.get(k,k)
                 if original=="object": symbolic.append({"source":src,"element":node.tag,"value":v})
                 else:
-                    candidate=extract_path(v) if original.lower() in PATH_ATTRS else None
+                    candidate=extract_path(v) if original.lower()!="name" else None
+                    if original.lower()=="name" and extract_path(v):
+                        symbolic.append({"source":src,"element":node.tag,"attribute":"name","path_like_label":v})
                     if candidate:
                         selector=None
                         if ":" in candidate:
