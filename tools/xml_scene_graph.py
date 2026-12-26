@@ -33,7 +33,7 @@ def _safe_relative(value: str):
 
 
 def _classify_special(value: str):
-    upper = value.strip().replace("\\\\", "/").upper()
+    upper = value.strip().replace("\\", "/").upper()
     if upper.startswith(("BUILT-IN:", "BUILTIN:", "BUILT-IN/", "BUILTIN/")):
         return "builtin_unavailable"
     if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", value.strip()) or value.strip().startswith("/"):
