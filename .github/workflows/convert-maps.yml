@@ -80,5 +80,7 @@ jobs:
             work/report.json
             work/report.md
             work/output/**/manifest.json
+            work/output/**/*.glb
+            work/output/**/probe.json
           if-no-files-found: warn
           retention-days: 30
