@@ -127,19 +127,36 @@ def _rectangles(mask):
             yield row,col,height,width,color
             index=int(np.searchsorted(columns,col+width,side="left"))
 
-def vox_array_to_scene(array,source_name="unnamed.vox"):
-    arr=np.asarray(array)
-    if arr.ndim!=4 or arr.shape[-1]<4:
-        raise ValueError(f"Expected RGBA voxel array [X,Y,Z,4+], got {arr.shape}")
-    rgba=np.rint(np.clip(arr[...,:4],0.0,1.0)*255.0).astype(np.uint8)
-    occupied=rgba[...,3]>0
-    if not occupied.any(): raise ValueError("VOX array contains no occupied voxels")
-    palette,inverse=np.unique(rgba[occupied],axis=0,return_inverse=True)
-    color_grid=np.full(arr.shape[:3],-1,dtype=np.int32)
-    color_grid[occupied]=inverse
-    per_color={i:{"vertices":[],"faces":[]} for i in range(len(palette))}
+def _number(properties,key,default):
+    try: return float(properties.get(key,default))
+    except (TypeError,ValueError): return float(default)
+
+def _pbr_material(color,properties,identifier):
+    props=properties or {}
+    kind=props.get("_type","_diffuse")
+    roughness=float(np.clip(_number(props,"_rough",0.8),0.0,1.0))
+    metallic_default=1.0 if kind=="_metal" else 0.0
+    metallic=float(np.clip(_number(props,"_metal",metallic_default),0.0,1.0))
+    alpha=float(np.clip(_number(props,"_alpha",props.get("_trans",float(color[3])/255.0)),0.0,1.0))
+    if kind=="_glass" and "_alpha" not in props and "_trans" not in props:
+        alpha=0.5
+    alpha_mode="BLEND" if alpha<0.999 or kind in ("_glass","_blend") else "OPAQUE"
+    emissive=[0.0,0.0,0.0]
+    if kind=="_emit":
+        emissive=[float(color[0])/255.0,float(color[1])/255.0,float(color[2])/255.0]
+    material=PBRMaterial(name=f"vox_{identifier:03d}_{kind}",
+        baseColorFactor=[float(color[0])/255.0,float(color[1])/255.0,float(color[2])/255.0,alpha],
+        metallicFactor=metallic,roughnessFactor=roughness,emissiveFactor=emissive,alphaMode=alpha_mode)
+    return material,{"id":int(identifier),"type":kind,"properties":dict(props),
+        "pbr":{"metallic":metallic,"roughness":roughness,"alpha":alpha,"alpha_mode":alpha_mode,"emissive_factor":emissive}}
+
+def _scene_from_grid(color_grid,color_map,material_map,source_name,unit_note):
+    occupied=color_grid>=0
+    if not occupied.any(): raise ValueError("VOX grid contains no occupied voxels")
+    used_ids=[int(x) for x in np.unique(color_grid[occupied])]
+    per_color={i:{"vertices":[],"faces":[]} for i in used_ids}
     quads=0
-    shape=arr.shape[:3]
+    shape=color_grid.shape
     for axis in range(3):
         u=(axis+1)%3
         v=(axis+2)%3
@@ -159,34 +176,59 @@ def vox_array_to_scene(array,source_name="unnamed.vox"):
                     p1=p0.copy(); p1[u]+=height
                     p2=p1.copy(); p2[v]+=width
                     p3=p0.copy(); p3[v]+=width
-                    verts=[p0,p1,p2,p3]
                     data=per_color[color_id]
                     base=len(data["vertices"])
-                    data["vertices"].extend(verts)
+                    data["vertices"].extend([p0,p1,p2,p3])
                     if direction>0:
                         data["faces"].extend([[base,base+1,base+2],[base,base+2,base+3]])
                     else:
                         data["faces"].extend([[base,base+2,base+1],[base,base+3,base+2]])
                     quads+=1
     scene=trimesh.Scene()
-    for color_id,color in enumerate(palette):
+    material_rows=[]
+    for color_id in used_ids:
         data=per_color[color_id]
         if not data["faces"]: continue
+        color=np.asarray(color_map[color_id],dtype=np.uint8)
+        props=material_map.get(color_id,{})
         mesh=trimesh.Trimesh(vertices=np.asarray(data["vertices"],dtype=float),
                              faces=np.asarray(data["faces"],dtype=np.int64),process=False)
-        alpha=int(color[3])
-        material=PBRMaterial(name=f"vox_palette_{color_id:03d}",
-            baseColorFactor=[float(color[0])/255.0,float(color[1])/255.0,float(color[2])/255.0,float(alpha)/255.0],
-            metallicFactor=0.0,roughnessFactor=1.0,
-            alphaMode="OPAQUE" if alpha==255 else "BLEND")
+        material,material_row=_pbr_material(color,props,color_id)
         mesh.visual=TextureVisuals(uv=np.zeros((len(mesh.vertices),2),dtype=float),material=material)
         node=f"palette_{color_id:03d}"
         scene.add_geometry(mesh,geom_name=node,node_name=node)
+        material_rows.append(material_row)
     metadata={"source":source_name,"array_shape":list(shape),"occupied_voxels":int(occupied.sum()),
-              "palette_rgba":[x.tolist() for x in palette],"palette_materials":len(palette),
-              "surface_quads":quads,"triangles":quads*2,"bounds_voxel_units":scene.bounds.tolist(),
+              "palette_materials":len(used_ids),"surface_quads":quads,"triangles":quads*2,
+              "bounds_voxel_units":scene.bounds.tolist(),"materials_used":material_rows,
               "coordinate_axes":"raw MidVoxIO array axes; unverified against Teardown",
-              "unit":"voxel units; physical voxel size unverified",
-              "material_limitations":"Base color, alpha mode, metallic=0 and roughness=1 only; Teardown MATL emissive/metal/glass semantics not yet mapped."}
+              "unit":unit_note,
+              "material_limitations":"PBR mapping uses explicit MATL _type, _rough, _metal, _alpha and _trans values. _spec, _ior, _ri, _g, _d, _att and _flux remain raw metadata and require source-engine validation; _emit uses palette RGB as emissiveFactor without flux scaling."}
     scene.metadata.update(metadata)
     return scene,metadata
+
+def vox_array_to_scene(array,source_name="unnamed.vox"):
+    arr=np.asarray(array)
+    if arr.ndim!=4 or arr.shape[-1]<4:
+        raise ValueError(f"Expected RGBA voxel array [X,Y,Z,4+], got {arr.shape}")
+    rgba=np.rint(np.clip(arr[...,:4],0.0,1.0)*255.0).astype(np.uint8)
+    occupied=rgba[...,3]>0
+    if not occupied.any(): raise ValueError("VOX array contains no occupied voxels")
+    palette,inverse=np.unique(rgba[occupied],axis=0,return_inverse=True)
+    color_grid=np.full(arr.shape[:3],-1,dtype=np.int32)
+    color_grid[occupied]=inverse
+    color_map={i:palette[i] for i in range(len(palette))}
+    return _scene_from_grid(color_grid,color_map,{},source_name,"voxel units; physical voxel size unverified")
+
+def vox_index_array_to_scene(index_grid,palette,materials,source_name="unnamed.vox"):
+    """Build geometry from raw XYZI palette indices so duplicate RGB entries retain distinct MATL."""
+    grid=np.asarray(index_grid)
+    if grid.ndim!=3: raise ValueError(f"Expected 3D palette-index grid, got {grid.shape}")
+    color_grid=np.where(grid>0,grid,-1).astype(np.int32,copy=False)
+    palette_values=np.asarray(palette,dtype=np.uint8)
+    color_map={i+1:palette_values[i] for i in range(len(palette_values))}
+    material_map={int(k):dict(v) for k,v in materials.items()}
+    missing=sorted(int(i) for i in np.unique(color_grid[color_grid>=0]) if int(i) not in color_map)
+    if missing: raise ValueError(f"VOX palette indices missing RGBA entries: {missing[:16]}")
+    return _scene_from_grid(color_grid,color_map,material_map,source_name,
+                            "raw VOX voxel units; physical voxel size unverified")
