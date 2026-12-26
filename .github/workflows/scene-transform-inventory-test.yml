@@ -5,8 +5,10 @@ on:
     branches: [stage-a3-converter-work]
     paths:
       - "tools/scene_transform_inventory.py"
+      - "tools/xml_scene_graph.py"
       - "tools/stage_a3_audit.py"
       - "tests/test_scene_transform_inventory.py"
+      - "tests/test_xml_scene_graph.py"
       - "tests/test_stage_a3_scene_inventory.py"
       - "tests/test_map_pipeline_safety.py"
       - "tests/test_vox_scene_graph.py"
@@ -32,6 +34,7 @@ jobs:
       - name: Run scene transform inventory tests
         run: |
           python -m unittest discover -s tests -p "test_scene_transform_inventory.py" -v
+          PYTHONPATH=tools python -m unittest discover -s tests -p "test_xml_scene_graph.py" -v
           PYTHONPATH=tools python -m unittest discover -s tests -p "test_stage_a3_scene_inventory.py" -v
           python -m unittest discover -s tests -p "test_map_pipeline_safety.py" -v
           python -m unittest discover -s tests -p "test_vox_scene_graph.py" -v
