@@ -9,7 +9,6 @@ from xml.etree import ElementTree as ET
 MAPS = {
  "factory-new-year": ("Factory_New_Year.zip", "Factory New Year"),
  "warface-voxel-widestreet": ("3601800503__TDWF__Widestreet_____Warface_Voxel.zip", "Warface Voxel Widestreet"),
- "zone9-standoff-2": ("zone9-standoff-2.zip", "Zone 9 Standoff 2"),
 }
 PATH_ATTRS = {"file","path","src","texture","material","script","model","brush","prefab","heightmap","sound","image","type"}
 EXTS = (".xml",".vox",".lua",".png",".jpg",".jpeg",".dds",".ogg",".tga",".wav",".glb",".gltf",".tde")
