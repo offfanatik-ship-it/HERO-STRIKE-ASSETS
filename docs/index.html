@@ -2,15 +2,94 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090d18"><title>HERO STRIKE CLOUD</title>
 <style>
 :root{color-scheme:dark;--bg:#090d18;--line:#24334c;--muted:#91a2bd;--cyan:#69d9ff;--violet:#9b8cff;--green:#73e0ad}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -15%,#24345e 0,transparent 45%),var(--bg);color:#f3f6ff;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}.wrap{max-width:1080px;margin:auto;padding:28px 20px 60px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:20px}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:13px;background:linear-gradient(135deg,var(--cyan),var(--violet));display:grid;place-items:center;color:#07101e;font-weight:900;font-size:19px}.brand strong{display:block;letter-spacing:.12em}.brand small,.muted{color:var(--muted)}.pill{border:1px solid #285744;color:var(--green);border-radius:99px;padding:6px 11px;font-size:12px}.hero{padding:42px 0 30px}.eyebrow{color:var(--cyan);letter-spacing:.18em;font-size:11px;font-weight:700}.hero h1{font-size:clamp(32px,6vw,54px);line-height:1.04;margin:12px 0}.hero p{max-width:650px;color:var(--muted);font-size:16px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0 34px}.stat,.map,.notice{background:linear-gradient(145deg,#141f33,#0e1626);border:1px solid var(--line);border-radius:16px;padding:17px}.stat b{display:block;font-size:20px}.stat span{color:var(--muted);font-size:12px}.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin:30px 0 14px}.section-head h2{margin:0;font-size:22px}.maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.map h3{margin:0 0 5px;font-size:19px}.map p{margin:0;color:var(--muted);font-size:13px}.map-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.state{font-size:12px;color:#ffd18b}.download{border:0;border-radius:10px;padding:10px 14px;background:linear-gradient(100deg,var(--cyan),#a6a0ff);color:#07101e;font-weight:800;text-decoration:none;cursor:pointer}.download[aria-disabled=true]{opacity:.45;pointer-events:none}.notice{margin-top:22px;color:var(--muted);font-size:13px}.notice b{color:#eaf1ff}.foot{margin-top:35px;border-top:1px solid var(--line);padding-top:18px;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}@media(max-width:650px){.stats{grid-template-columns:1fr}.maps{grid-template-columns:1fr}.top{align-items:flex-start;flex-direction:column}.hero{padding-top:30px}}
-.upload-panel{margin:18px 0 30px;background:linear-gradient(145deg,#17263e,#101a2b);border:1px solid #355071;border-radius:18px;padding:20px}.upload-panel h2{margin:0 0 6px;font-size:22px}.upload-panel>p{margin:0 0 16px;color:var(--muted);font-size:13px}.upload-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.upload-form label{display:grid;gap:6px;color:#cbd7ea;font-size:13px}.upload-form input[type=text],.upload-form input[type=file]{width:100%;min-width:0;border:1px solid #344965;background:#0a1322;color:#f3f6ff;border-radius:10px;padding:12px}.upload-form .wide{grid-column:1/-1}.upload-submit{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(100deg,var(--cyan),#a6a0ff);color:#07101e;font-weight:800;font-size:14px}.upload-status{grid-column:1/-1;color:var(--muted);font-size:12px;min-height:20px}.upload-status strong{color:#ffd18b}@media(max-width:650px){.upload-form{grid-template-columns:1fr}.upload-form .wide{grid-column:auto}}</style></head><body><main class="wrap">
+.upload-panel{margin:18px 0 30px;background:linear-gradient(145deg,#17263e,#101a2b);border:1px solid #355071;border-radius:18px;padding:20px}.upload-panel h2{margin:0 0 6px;font-size:22px}.upload-panel>p{margin:0 0 16px;color:var(--muted);font-size:13px}.upload-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.upload-form label{display:grid;gap:6px;color:#cbd7ea;font-size:13px}.upload-form input[type=text],.upload-form input[type=file]{width:100%;min-width:0;border:1px solid #344965;background:#0a1322;color:#f3f6ff;border-radius:10px;padding:12px}.upload-form .wide{grid-column:1/-1}.upload-submit{border:0;border-radius:10px;padding:12px 16px;background:linear-gradient(100deg,var(--cyan),#a6a0ff);color:#07101e;font-weight:800;font-size:14px}.upload-status{grid-column:1/-1;color:var(--muted);font-size:12px;min-height:20px}.upload-status strong{color:#ffd18b}@media(max-width:650px){.upload-form{grid-template-columns:1fr}.upload-form .wide{grid-column:auto}}
+/* ZIP workspace */
+.zip-workspace{margin:28px 0;background:linear-gradient(145deg,#17263e,#101827);border:1px solid #355071;border-radius:18px;padding:20px}
+.zip-workspace h2{margin:0 0 6px;font-size:22px}.zip-workspace p{color:var(--muted);font-size:13px}
+.zip-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.zip-btn{border:1px solid #3b5272;background:#17243a;color:#eaf1ff;border-radius:10px;padding:10px 13px;font-weight:700;cursor:pointer}
+.zip-btn.primary{background:linear-gradient(100deg,var(--cyan),#a6a0ff);color:#07101e;border:0}
+.zip-layout{display:grid;grid-template-columns:minmax(0, .9fr) minmax(0,1.3fr);gap:12px}
+.zip-pane{min-width:0;border:1px solid var(--line);border-radius:12px;background:#0a1322;padding:12px}
+.zip-pane h3{margin:0 0 10px;font-size:14px}.zip-list{max-height:360px;overflow:auto;display:grid;gap:5px}
+.zip-entry{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;background:#111e31;border:1px solid transparent;color:#dce7fa;border-radius:8px;padding:8px;font-size:12px;overflow-wrap:anywhere;cursor:pointer}
+.zip-entry.active{border-color:var(--cyan);background:#193047}.zip-entry small{color:var(--muted);white-space:nowrap}
+.zip-editor{width:100%;min-height:280px;resize:vertical;background:#07101d;color:#eaf1ff;border:1px solid #344965;border-radius:9px;padding:12px;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace}
+.zip-status{margin-top:10px;min-height:22px;color:var(--muted);font-size:12px}.zip-status strong{color:var(--green)}
+.zip-search{width:100%;padding:9px;border-radius:8px;border:1px solid #344965;background:#07101d;color:#fff;margin-bottom:9px}
+.zip-hidden{display:none!important}
+@media(max-width:700px){.zip-layout{grid-template-columns:1fr}.zip-workspace{padding:14px}}
+</style></head><body><main class="wrap">
 <header class="top"><div class="brand"><div class="logo">HS</div><div><strong>HERO STRIKE CLOUD</strong><small>GAME RESOURCE DISTRIBUTION</small></div></div><span class="pill">● HTTPS RESOURCE CATALOG</span></header>
 <section class="hero"><div class="eyebrow">HERO STRIKE 5V5 / RESOURCE HUB</div><h1>Твои карты.<br>Прямая загрузка.</h1><p>Каталог игровых ресурсов HERO STRIKE. Игра сможет получать файлы напрямую по HTTPS, проверять контрольные суммы и сохранять карты в локальный кеш телефона.</p></section>
 <section class="stats"><div class="stat"><b id="map-count">0</b><span>Карт опубликовано</span></div><div class="stat"><b id="file-count">0</b><span>Файлов в каталоге</span></div><div class="stat"><b>SHA-256</b><span>Контроль целостности</span></div></section>
 <section class="upload-panel" id="upload"><div class="eyebrow">CLOUD STORAGE / DROPBOX</div><h2>Загрузить карту в облако</h2><p>Откройте защищённую страницу приёма Dropbox и отправьте ZIP-архив карты. После загрузки файл появится в хранилище HERO STRIKE CLOUD. Публикация в игровом каталоге выполняется отдельно после проверки архива.</p><a class="download" href="https://www.dropbox.com/request/65d0f92hj2w4j2tpcegq" target="_blank" rel="noopener">Открыть загрузчик ZIP-карт ↗</a><p class="muted" style="margin:12px 0 0">Файлы сохраняются в папку HERO STRIKE CLOUD. Не загружайте личные документы — только игровые ресурсы.</p></section>
-<div class="section-head"><div><div class="eyebrow">RESOURCE LIBRARY</div><h2>Игровые карты</h2></div><span class="muted" id="catalog-state">Загрузка каталога…</span></div>
+
+<section class="zip-workspace" id="zip-editor">
+ <div class="eyebrow">LOCAL BROWSER TOOL / ZIP WORKBENCH</div>
+ <h2>ZIP-архивы: просмотр и редактирование</h2>
+ <p>Откройте ZIP с телефона или компьютера. Обработка выполняется в браузере: архив не отправляется на сервер сайта. Можно извлекать файлы, редактировать текст, заменять файлы любого формата, удалять и добавлять файлы, затем скачать собранный ZIP.</p>
+ <div class="zip-toolbar">
+  <label class="zip-btn primary" for="zip-open">Открыть ZIP</label><input id="zip-open" class="zip-hidden" type="file" accept=".zip,application/zip">
+  <button class="zip-btn" id="zip-extract" disabled>Извлечь всё</button>
+  <button class="zip-btn" id="zip-add" disabled>Добавить файлы</button><input id="zip-add-input" class="zip-hidden" type="file" multiple>
+  <button class="zip-btn primary" id="zip-download" disabled>Собрать и скачать ZIP</button>
+ </div>
+ <div class="zip-layout">
+  <div class="zip-pane"><h3>Содержимое архива</h3><input id="zip-search" class="zip-search" placeholder="Поиск по имени файла…" disabled><div id="zip-list" class="zip-list"><span class="muted">Сначала откройте ZIP-архив.</span></div></div>
+  <div class="zip-pane"><h3 id="zip-selected">Редактор файла</h3><textarea id="zip-text" class="zip-editor" spellcheck="false" placeholder="Выберите текстовый файл слева…" disabled></textarea>
+   <div class="zip-toolbar"><button class="zip-btn primary" id="zip-save" disabled>Сохранить текст</button><label class="zip-btn" for="zip-replace">Заменить файл</label><input id="zip-replace" class="zip-hidden" type="file"><button class="zip-btn" id="zip-delete" disabled>Удалить файл</button></div>
+   <p class="muted" id="zip-file-info">Текстовые файлы редактируются здесь. Бинарные файлы можно заменить целиком.</p>
+  </div>
+ </div>
+ <div class="zip-status" id="zip-status" role="status">Ожидание ZIP-архива.</div>
+</section>
+\n<div class="section-head"><div><div class="eyebrow">RESOURCE LIBRARY</div><h2>Игровые карты</h2></div><span class="muted" id="catalog-state">Загрузка каталога…</span></div>
 <section class="maps" id="maps"><article class="map"><h3>Загрузка…</h3><p>Получаем список ресурсов.</p></article></section>
 <section class="notice"><b>Статус публикации.</b> Сайт-каталог создан. Ссылки на скачивание появятся после публикации проверенных игровых пакетов. Сейчас ни одна карта не отмечена как готовая, чтобы не выдавать диагностические файлы за полноценные карты.</section>
 <footer class="foot"><span>© HERO STRIKE 5V5 · CLOUD</span><span>Static catalog · No VPS · No Cloudflare</span></footer></main>
 <script>
 (async function(){const root=document.getElementById('maps'),state=document.getElementById('catalog-state');try{const response=await fetch('./manifest.json',{cache:'no-store'});if(!response.ok)throw new Error('manifest unavailable');const data=await response.json(),maps=Array.isArray(data.maps)?data.maps:[];document.getElementById('map-count').textContent=maps.length;document.getElementById('file-count').textContent=maps.reduce((n,m)=>n+(Array.isArray(m.files)?m.files.length:0),0);root.innerHTML='';if(!maps.length){root.innerHTML='<article class="map"><h3>Ресурсы готовятся</h3><p>Проверенные игровые пакеты ещё не опубликованы.</p><div class="map-foot"><span class="state">Ожидает публикации</span><span class="muted">—</span></div></article>';state.textContent='Каталог доступен';return;}for(const map of maps){const card=document.createElement('article');card.className='map';const title=document.createElement('h3');title.textContent=map.title||map.id||'Карта';const desc=document.createElement('p');desc.textContent=map.description||'Игровые ресурсы';const foot=document.createElement('div');foot.className='map-foot';const label=document.createElement('span');label.className='state';const link=document.createElement('a');link.className='download';const file=(map.files||[]).find(x=>x.variant==='high')||(map.files||[])[0];if(file&&file.url){label.textContent='Опубликовано · '+(file.variant||'ресурс').toUpperCase();link.href=file.url;link.textContent='Скачать';link.target='_blank';link.rel='noopener';}else{label.textContent='Нет проверенной загрузки';link.textContent='Скоро';link.setAttribute('aria-disabled','true');}foot.append(label,link);card.append(title,desc,foot);root.append(card);}state.textContent='Каталог обновлён';}catch(e){state.textContent='Каталог недоступен';root.innerHTML='<article class="map"><h3>Не удалось загрузить каталог</h3><p>Проверьте доступность manifest.json.</p></article>';}})();
-\n</script></body></html>
+\n</script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+(()=> {
+ const $=id=>document.getElementById(id);
+ let zip=null, selected=null, entries=[];
+ const status=(s)=>$('zip-status').textContent=s;
+ const textExt=/\\.(txt|md|json|xml|cfg|ini|csv|tsv|gd|gdshader|shader|cs|js|ts|html|css|yml|yaml|toml|lua|glsl|vert|frag|tres|tscn|res|import|godot|project|svg|log|rtf|bat|sh|py|java|kt|c|h|cpp|hpp|sql|po|pot|strings|properties)$/i;
+ const isText=(name,bytes)=>{if(textExt.test(name))return true;const n=Math.min(bytes.length,4096);for(let i=0;i<n;i++)if(bytes[i]===0)return false;return true};
+ const fmt=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
+ function render(){
+  const q=$('zip-search').value.toLowerCase();$('zip-list').innerHTML='';
+  const visible=entries.filter(e=>!e.dir&&e.name.toLowerCase().includes(q));
+  if(!visible.length){$('zip-list').textContent='Файлы не найдены.';return}
+  visible.forEach(e=>{const b=document.createElement('button');b.className='zip-entry'+(selected===e.name?' active':'');const nm=document.createElement('span');nm.textContent=e.name;const sz=document.createElement('small');sz.textContent=fmt(e.size||0);b.append(nm,sz);b.onclick=()=>openEntry(e.name);$('zip-list').append(b)});
+ }
+ async function openEntry(name){
+  selected=name;const e=zip.file(name);if(!e)return;const data=await e.async('uint8array');
+  $('zip-selected').textContent=name;$('zip-file-info').textContent='Размер: '+fmt(data.length)+' · '+(isText(name,data)?'Текстовый файл':'Бинарный/неизвестный формат');
+  const editable=isText(name,data)&&data.length<=2*1024*1024;
+  $('zip-text').disabled=!editable;$('zip-save').disabled=!editable;$('zip-text').value=editable?new TextDecoder('utf-8').decode(data):'Этот файл не подходит для текстового редактирования. Используйте «Заменить файл», чтобы загрузить исправленную версию.';
+  $('zip-replace').dataset.target=name;$('zip-delete').disabled=false;render();
+ }
+ $('zip-open').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{status('Читаю архив…');zip=await JSZip.loadAsync(file);selected=null;entries=[];
+   zip.forEach((name,f)=>entries.push({name,dir:f.dir,size:0}));
+   for(const item of entries){if(!item.dir){const f=zip.file(item.name);item.size=(f&&f._data&&f._data.uncompressedSize)||0}}
+   $('zip-search').disabled=false;$('zip-extract').disabled=false;$('zip-add').disabled=false;$('zip-download').disabled=false;
+   $('zip-text').value='';$('zip-text').disabled=true;$('zip-save').disabled=true;$('zip-delete').disabled=true;
+   render();status('Архив открыт: '+entries.filter(x=>!x.dir).length+' файлов и папок.'); 
+  }catch(err){status('Не удалось открыть ZIP: '+err.message)}
+ };
+ $('zip-search').oninput=render;
+ $('zip-save').onclick=()=>{if(!zip||!selected)return;zip.file(selected,$('zip-text').value);status('Изменения сохранены в памяти архива: '+selected)};
+ $('zip-replace').onchange=async e=>{const f=e.target.files[0],name=e.target.dataset.target;if(!f||!name||!zip)return;zip.file(name,f);const item=entries.find(x=>x.name===name);if(item)item.size=f.size;await openEntry(name);status('Файл заменён: '+name);e.target.value=''};
+ $('zip-delete').onclick=()=>{if(!zip||!selected)return;const name=selected;zip.remove(name);entries=entries.filter(x=>x.name!==name);selected=null;$('zip-selected').textContent='Редактор файла';$('zip-text').value='';$('zip-text').disabled=true;$('zip-save').disabled=true;$('zip-delete').disabled=true;render();status('Удалён из собираемого архива: '+name)};
+ $('zip-add').onclick=()=>$('zip-add-input').click();
+ $('zip-add-input').onchange=e=>{if(!zip)return;for(const f of e.target.files){zip.file(f.name,f);entries=entries.filter(x=>x.name!==f.name);entries.push({name:f.name,size:f.size,dir:false})}render();status('Добавлено файлов: '+e.target.files.length);e.target.value=''};
+ $('zip-extract').onclick=async()=>{if(!zip)return;const root=await (async()=>{if(window.showDirectoryPicker)return await window.showDirectoryPicker().catch(()=>null);return null})();if(root){for(const item of entries){if(item.dir)continue;const parts=item.name.split('/');let dir=root;for(const p of parts.slice(0,-1))dir=await dir.getDirectoryHandle(p,{create:true});const h=await dir.getFileHandle(parts.at(-1),{create:true});const w=await h.createWritable();await w.write(await zip.file(item.name).async('uint8array'));await w.close()}status('Извлечение завершено в выбранную папку.')}else{const blob=await zip.generateAsync({type:'blob'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='extracted-files.zip';a.click();URL.revokeObjectURL(a.href);status('Браузер не разрешил выбрать папку. Скачан ZIP для распаковки стандартным архиватором.')}};
+ $('zip-download').onclick=async()=>{if(!zip)return;status('Собираю ZIP…');const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='edited-archive.zip';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);status('Готово: скачан edited-archive.zip ('+fmt(blob.size)+').')};
+})();
+</script></body></html>
