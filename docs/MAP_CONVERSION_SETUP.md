@@ -4,7 +4,7 @@
 
 Repository: Settings -> Secrets and variables -> Actions -> New repository secret.
 
-Create these six secrets (never commit their values):
+Create these seven secrets (never commit their values):
 
 - `NEON_ENDPOINT`: `https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech`
 - `NEON_REGION`: `eu-central-1`
