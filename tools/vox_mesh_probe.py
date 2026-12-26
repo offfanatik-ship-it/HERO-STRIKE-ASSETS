@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 from midvoxio.voxio import vox_to_arr
-from vox_mesh import vox_array_to_scene
+from vox_mesh import vox_array_to_scene, parse_vox_metadata
 
 SAMPLES={
  "Factory_New_Year.zip":["assets/industrial/beams.vox","assets/industrial/concrete_hangar_wall.vox"],
@@ -22,9 +22,11 @@ def main():
                 name=next((x for x in names if x.lower().endswith(hint.lower())),None)
                 if not name: results.append({"archive":archive,"requested":hint,"status":"not_found"}); continue
                 print("Meshing VOX:",archive,name,flush=True)
-                local=Path(td)/"source.vox"; local.write_bytes(z.read(name))
+                raw=z.read(name)
+                local=Path(td)/"source.vox"; local.write_bytes(raw)
                 array=np.asarray(vox_to_arr(str(local),-1))
                 scene,meta=vox_array_to_scene(array,name)
+                meta["vox_metadata"]=parse_vox_metadata(raw)
                 target=out/(Path(name).stem+".glb")
                 scene.export(target)
                 loaded=trimesh.load(str(target),force="scene",process=False)
