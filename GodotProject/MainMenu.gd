@@ -20,6 +20,7 @@ var _main_buttons: Array[TextureButton] = []
 var _settings_panel: PanelContainer
 var _maps_panel: PanelContainer
 var _notice_panel: PanelContainer
+var _notice_map_label: Label
 
 
 func _ready() -> void:
@@ -206,7 +207,8 @@ func _build_notice_panel() -> void:
 	content.add_theme_constant_override("separation", 16)
 	_notice_panel.add_child(content)
 	content.add_child(_make_heading("ИГРА В РАЗРАБОТКЕ"))
-	content.add_child(_make_label("Выбранная карта: " + Settings.selected_map))
+	_notice_map_label = _make_label("Выбранная карта: " + Settings.selected_map)
+	content.add_child(_notice_map_label)
 	var understood := _make_panel_button("ПОНЯТНО")
 	understood.pressed.connect(_show_maps)
 	content.add_child(understood)
@@ -320,7 +322,7 @@ func _on_fps_selected(index: int, option: OptionButton) -> void:
 
 func _on_map_selected(map_id: String) -> void:
 	Settings.set_selected_map(map_id)
-	_notice_panel.get_node("VBoxContainer/Label2").text = "Выбранная карта: " + map_id
+	_notice_map_label.text = "Выбранная карта: " + map_id
 	for button in _main_buttons:
 		button.hide()
 	_maps_panel.hide()
