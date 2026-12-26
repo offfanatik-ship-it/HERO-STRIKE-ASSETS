@@ -17,14 +17,16 @@ def _slice2d(grid,axis,layer,u,v):
     raise AssertionError("Unexpected 2D slice axes")
 
 def _rectangles(mask):
-    """Yield (row, column, height, width, palette_id) maximal same-id rectangles."""
+    """Yield maximal same-id rectangles, skipping empty runs by vectorized row scans."""
     h,w=mask.shape
     for row in range(h):
-        col=0
-        while col<w:
+        columns=np.flatnonzero(mask[row]>=0)
+        index=0
+        while index<len(columns):
+            col=int(columns[index])
             color=int(mask[row,col])
             if color<0:
-                col+=1
+                index+=1
                 continue
             width=1
             while col+width<w and mask[row,col+width]==color:
@@ -34,7 +36,7 @@ def _rectangles(mask):
                 height+=1
             mask[row:row+height,col:col+width]=-1
             yield row,col,height,width,color
-            col+=width
+            index=int(np.searchsorted(columns,col+width,side="left"))
 
 def vox_array_to_scene(array,source_name="unnamed.vox"):
     arr=np.asarray(array)
