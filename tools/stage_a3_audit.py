@@ -351,68 +351,120 @@ def main():
         if missing: raise SystemExit("Missing environment: "+", ".join(missing))
         s3=boto3.client("s3",config=Config(
             s3={"addressing_style":"path"},
-            retries={"mode":"adaptive","max_attempts":8}),
+            retries={"mode":"standard","total_max_attempts":1},
+            connect_timeout=20,read_timeout=180,max_pool_connections=2),
             endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],
             region_name=os.environ["AWS_REGION"],
             aws_access_key_id=os.environ["NEON_READ_ACCESS_KEY_ID"],
             aws_secret_access_key=os.environ["NEON_READ_SECRET_ACCESS_KEY"])
         src.mkdir(parents=True,exist_ok=True)
         bucket=os.environ["NEON_BUCKET"]
-        # The bucket listing endpoint has returned SlowDown for this account.
-        # Avoid ListObjectsV2 entirely: fetch only the three explicitly configured archive keys.
+        import hashlib, random, time
+        from datetime import datetime, timezone
+        from email.utils import parsedate_to_datetime
+        from urllib.request import Request, urlopen
+        from urllib.parse import quote
+        from urllib.error import HTTPError, URLError
+        pinned={
+            "Factory_New_Year.zip":(61345817,"c2ed1c5d78d6ff62a6777aeeaf5931e3ca0f7ed683f499d7a31cdb310de8defb"),
+            "3601800503__TDWF__Widestreet_____Warface_Voxel.zip":(160876855,"4847fd5aa44e1359596ca8804f437b78da0347d8b5a8a91d1cee5690efa996ad"),
+        }
+        def valid_cache(path,size,digest):
+            if not path.exists() or path.stat().st_size!=size: return False
+            h=hashlib.sha256()
+            with path.open("rb") as stream:
+                for chunk in iter(lambda:stream.read(1024*1024),b""): h.update(chunk)
+            return h.hexdigest()==digest
+        def retry_after(headers):
+            value=(headers or {}).get("retry-after") or (headers or {}).get("Retry-After")
+            if not value: return None
+            try: return max(0,int(value))
+            except (TypeError,ValueError):
+                try:
+                    dt=parsedate_to_datetime(value)
+                    if dt.tzinfo is None: dt=dt.replace(tzinfo=timezone.utc)
+                    return max(0,int((dt-datetime.now(timezone.utc)).total_seconds()))
+                except Exception: return None
+        def wait(attempt,server_delay=None):
+            delay=min(60*(2**attempt),300)
+            delay=min(600,max(delay,server_delay or 0))
+            delay=int(delay*random.uniform(0.9,1.1))
+            print(f"Neon backoff: {delay}s",flush=True)
+            time.sleep(delay)
+        endpoint=os.environ["AWS_ENDPOINT_URL_S3"].rstrip("/")
         for key,_ in MAPS.values():
             dest=src/key
-            if dest.exists() and dest.stat().st_size>0:
-                print("Using existing source archive:",key,dest.stat().st_size,"bytes")
+            size,digest=pinned[key]
+            if valid_cache(dest,size,digest):
+                print("Using SHA-256 verified source archive:",key,size,"bytes")
                 continue
-            print("Downloading exact source object:",key)
-            expected=-1
-            written=0
-            try:
-                response=s3.get_object(Bucket=bucket,Key=key)
-                expected=int(response.get("ContentLength",-1))
-                with dest.open("wb") as stream:
+            if dest.exists(): dest.unlink()
+            print("Downloading exact source object:",key,flush=True)
+            last_error=None
+            throttled=False
+            for attempt in range(4):
+                try:
+                    print(f"Authenticated S3 GET {attempt+1}/4: {key}",flush=True)
+                    response=s3.get_object(Bucket=bucket,Key=key)
+                    remote=int(response.get("ContentLength",-1))
+                    if remote!=size:
+                        response["Body"].close()
+                        raise RuntimeError(f"Neon ContentLength mismatch for {key}: {remote} != {size}")
+                    h=hashlib.sha256(); written=0
                     body=response["Body"]
-                    for chunk in iter(lambda:body.read(1024*1024),b""):
-                        stream.write(chunk); written+=len(chunk)
-                    body.close()
-                print("Authenticated S3 download succeeded:",key,written,"bytes")
-            except Exception as s3_error:
-                dest.unlink(missing_ok=True)
-                print("Authenticated S3 GET failed; trying anonymous public-read URL:",type(s3_error).__name__,str(s3_error)[:500])
-                from urllib.request import Request, urlopen
-                from urllib.parse import quote
-                from urllib.error import HTTPError, URLError
-                endpoint=os.environ["AWS_ENDPOINT_URL_S3"].rstrip("/")
-                public_url=endpoint+"/"+quote(bucket,safe="")+"/"+quote(key,safe="/")
-                last_error=None
-                for attempt in range(5):
                     try:
-                        request=Request(public_url,headers={"User-Agent":"HERO-STRIKE-map-builder/1.0"})
-                        with urlopen(request,timeout=90) as response, dest.open("wb") as stream:
-                            expected=int(response.headers.get("Content-Length","-1"))
+                        with dest.open("wb") as stream:
+                            while True:
+                                chunk=body.read(1024*1024)
+                                if not chunk: break
+                                stream.write(chunk); h.update(chunk); written+=len(chunk)
+                    finally: body.close()
+                    if written!=size or h.hexdigest()!=digest:
+                        raise RuntimeError(f"Archive integrity mismatch for {key}: bytes={written}, sha256={h.hexdigest()}")
+                    print("Verified authenticated Neon source:",key,written,"bytes",h.hexdigest(),flush=True)
+                    last_error=None
+                    break
+                except Exception as exc:
+                    last_error=exc; dest.unlink(missing_ok=True)
+                    response_data=getattr(exc,"response",{}) or {}
+                    error_data=response_data.get("Error",{}) if isinstance(response_data,dict) else {}
+                    meta_data=response_data.get("ResponseMetadata",{}) if isinstance(response_data,dict) else {}
+                    code=str(error_data.get("Code",""))
+                    status=meta_data.get("HTTPStatusCode")
+                    headers=meta_data.get("HTTPHeaders",{}) or {}
+                    throttled=code.lower() in {"slowdown","throttling","throttlingexception","requestlimitexceeded"} or status in (429,503)
+                    print(f"Neon GET failed: code={code or type(exc).__name__} http={status} throttled={throttled}",flush=True)
+                    if attempt<3:
+                        if throttled: wait(attempt,retry_after(headers))
+                        else: time.sleep(min(10*(attempt+1),30))
+            if last_error is not None:
+                if throttled:
+                    raise RuntimeError(f"Neon is throttling {key}; stopped after four bounded authenticated attempts and did not issue a public GET to the same endpoint.") from last_error
+                public_url=endpoint+"/"+quote(bucket,safe="")+"/"+quote(key,safe="/")
+                for attempt in range(2):
+                    try:
+                        print(f"Public-read credential fallback {attempt+1}/2: {key}",flush=True)
+                        h=hashlib.sha256(); written=0
+                        request=Request(public_url,headers={"User-Agent":"HERO-STRIKE-map-builder/1.3"})
+                        with urlopen(request,timeout=180) as response, dest.open("wb") as stream:
+                            remote=int(response.headers.get("Content-Length","-1"))
+                            if remote!=size: raise RuntimeError(f"Public Content-Length mismatch: {remote} != {size}")
                             while True:
                                 chunk=response.read(1024*1024)
                                 if not chunk: break
-                                stream.write(chunk); written+=len(chunk)
-                        print("Anonymous public-read download succeeded:",key,written,"bytes")
+                                stream.write(chunk); h.update(chunk); written+=len(chunk)
+                        if written!=size or h.hexdigest()!=digest:
+                            raise RuntimeError(f"Public archive integrity mismatch for {key}")
                         last_error=None
+                        print("Verified public-read Neon source:",key,written,"bytes",h.hexdigest(),flush=True)
                         break
-                    except (HTTPError,URLError,TimeoutError,OSError) as exc:
-                        last_error=exc
-                        dest.unlink(missing_ok=True)
-                        written=0
-                        if attempt<4:
-                            import time
-                            time.sleep(min(2**(attempt+1),16))
+                    except (HTTPError,URLError,TimeoutError,OSError,RuntimeError) as exc:
+                        last_error=exc; dest.unlink(missing_ok=True)
+                        if getattr(exc,"code",None) in (429,503):
+                            raise RuntimeError(f"Public Neon endpoint is throttling {key}; no more requests will be sent.") from exc
+                        if attempt==0: wait(attempt,retry_after(getattr(exc,"headers",{})))
                 if last_error is not None:
-                    raise RuntimeError(
-                        f"Both authenticated S3 GET and anonymous public-read GET failed for {key}; "
-                        f"S3={type(s3_error).__name__}: {s3_error}; public={type(last_error).__name__}: {last_error}"
-                    ) from last_error
-            if expected>=0 and written!=expected:
-                dest.unlink(missing_ok=True)
-                raise RuntimeError(f"Neon object size mismatch for {key}: expected {expected}, downloaded {written}")
+                    raise RuntimeError(f"Could not download and verify {key}: {type(last_error).__name__}: {last_error}") from last_error
     results=[]
     for mid,(key,title) in MAPS.items():
         p=src/key
