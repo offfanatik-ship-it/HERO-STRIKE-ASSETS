@@ -6,8 +6,97 @@ or world-transform conversion is applied here.
 from __future__ import annotations
 import numpy as np
 import trimesh
+import struct
 from trimesh.visual.texture import TextureVisuals
 from trimesh.visual.material import PBRMaterial
+
+def _vox_string(data,pos):
+    length=struct.unpack_from("<i",data,pos)[0]; pos+=4
+    if length<0 or pos+length>len(data): raise ValueError("invalid VOX string length")
+    return data[pos:pos+length].decode("utf-8",errors="replace"),pos+length
+
+def _vox_dict(data,pos):
+    count=struct.unpack_from("<i",data,pos)[0]; pos+=4
+    if count<0 or count>100000: raise ValueError("invalid VOX dictionary count")
+    result={}
+    for _ in range(count):
+        key,pos=_vox_string(data,pos)
+        value,pos=_vox_string(data,pos)
+        result[key]=value
+    return result,pos
+
+def parse_vox_metadata(data):
+    """Parse standard VOX scene nodes, palette and MATL dictionaries without changing geometry."""
+    raw=bytes(data)
+    result={"version":None,"chunk_counts":{},"dimensions":[],"voxel_count":None,
+            "palette_rgba":[],"materials":[],"nodes":[],"layers":[],"errors":[]}
+    if len(raw)<20 or raw[:4]!=b"VOX ":
+        result["errors"].append("invalid VOX header"); return result
+    result["version"]=struct.unpack_from("<I",raw,4)[0]
+    def parse_chunk(cid,content):
+        try:
+            if cid=="SIZE" and len(content)>=12:
+                result["dimensions"].append(list(struct.unpack_from("<III",content,0)))
+            elif cid=="XYZI" and len(content)>=4:
+                result["voxel_count"]=struct.unpack_from("<I",content,0)[0]
+            elif cid=="RGBA" and len(content)>=1024:
+                result["palette_rgba"]=[list(content[i:i+4]) for i in range(0,1024,4)]
+            elif cid=="MATL":
+                material_id=struct.unpack_from("<i",content,0)[0]
+                props,_=_vox_dict(content,4)
+                result["materials"].append({"id":material_id,"properties":props})
+            elif cid=="nTRN":
+                pos=0; node_id=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                attrs,pos=_vox_dict(content,pos)
+                child=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                reserved=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                layer=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                frames=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                frame_attrs=[]
+                for _ in range(max(0,frames)):
+                    values,pos=_vox_dict(content,pos); frame_attrs.append(values)
+                result["nodes"].append({"kind":"nTRN","id":node_id,"name":attrs.get("_name",attrs.get("name")),"attributes":attrs,"child":child,"layer":layer,"frames":frame_attrs})
+            elif cid=="nGRP":
+                pos=0; node_id=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                attrs,pos=_vox_dict(content,pos)
+                count=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                children=list(struct.unpack_from("<"+"i"*count,content,pos)) if count>0 else []
+                result["nodes"].append({"kind":"nGRP","id":node_id,"name":attrs.get("_name",attrs.get("name")),"attributes":attrs,"children":children})
+            elif cid=="nSHP":
+                pos=0; node_id=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                attrs,pos=_vox_dict(content,pos)
+                count=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                models=[]
+                for _ in range(max(0,count)):
+                    model_id=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                    model_attrs,pos=_vox_dict(content,pos)
+                    models.append({"model_id":model_id,"attributes":model_attrs})
+                result["nodes"].append({"kind":"nSHP","id":node_id,"name":attrs.get("_name",attrs.get("name")),"attributes":attrs,"models":models})
+            elif cid=="LAYR":
+                pos=0; layer_id=struct.unpack_from("<i",content,pos)[0]; pos+=4
+                attrs,pos=_vox_dict(content,pos)
+                reserved=struct.unpack_from("<i",content,pos)[0] if pos+4<=len(content) else 0
+                result["layers"].append({"id":layer_id,"attributes":attrs,"reserved":reserved})
+        except Exception as exc:
+            result["errors"].append(cid+": "+type(exc).__name__+": "+str(exc))
+    def walk(start,end):
+        pos=start
+        while pos<end:
+            if end-pos<12: raise ValueError("truncated VOX chunk header")
+            cid=raw[pos:pos+4].decode("ascii",errors="replace")
+            content_size,children_size=struct.unpack_from("<II",raw,pos+4)
+            c0=pos+12; c1=c0+content_size; c2=c1+children_size
+            if c2>end: raise ValueError("VOX chunk exceeds parent bounds: "+cid)
+            result["chunk_counts"][cid]=result["chunk_counts"].get(cid,0)+1
+            parse_chunk(cid,raw[c0:c1])
+            if children_size: walk(c1,c2)
+            pos=c2
+    try:
+        if raw[8:12]!=b"MAIN": raise ValueError("missing MAIN chunk")
+        walk(8,len(raw))
+    except Exception as exc:
+        result["errors"].append(type(exc).__name__+": "+str(exc))
+    return result
 
 def _slice2d(grid,axis,layer,u,v):
     plane=np.take(grid,layer,axis=axis)
