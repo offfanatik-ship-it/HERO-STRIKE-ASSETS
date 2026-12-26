@@ -392,7 +392,7 @@ def convert():
         dependency_graph = json.loads(dependency_graph_path.read_text(encoding="utf-8"))
         vox_inventory = inventory_vox_resources(folder, dependency_graph)
         (out / "vox_resource_inventory.json").write_text(
-            json.dumps(vox_inventory, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+            json.dumps(vox_inventory, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Reachable VOX resources: {vox_inventory['unique_vox_resource_count']} unique, "
               f"{vox_inventory['parsed_vox_resource_count']} parsed, "
               f"{vox_inventory['unresolved_vox_reference_count']} unresolved references")
