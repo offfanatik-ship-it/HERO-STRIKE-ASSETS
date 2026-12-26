@@ -200,7 +200,7 @@ def audit(path,map_id,title,out):
                     candidate=extract_path(v)
                     if candidate:
                         status=resolve(candidate,src,aliases); edge={"source":src,"element":node.tag,"attribute":original,"value":candidate,**status}; deps.append(edge)
-                    if status["status"]=="present" and status.get("resolved","").lower().endswith(".xml"): edges[src].append(status["resolved"])
+                        if status["status"]=="present" and status.get("resolved","").lower().endswith(".xml"): edges[src].append(status["resolved"])
             if node.tag.lower()=="spawnpoint":
                 spawns.append({"source":src,"parents":[{"element":a.tag,"pos":a.attrib.get("pos"),"rot":a.attrib.get("rot"),"scale":a.attrib.get("scale")} for a in anc],"pos":attrs.get("pos"),"rot":attrs.get("rot"),"world_computed":False,"safe":None})
             for child in list(node): visit(child,anc+[node])
@@ -242,8 +242,24 @@ def audit(path,map_id,title,out):
     (out/(map_id+".md")).write_text("\n".join(md)+"\n")
     return result
 
+def self_test():
+    sample='<!-- <root 1bad="comment"/> --><root><item 2_Dirt="0.4" ok="yes"/></root>'
+    clean,mapping=sanitize_xml(sample)
+    parsed=ET.fromstring(clean)
+    assert parsed.find("item") is not None
+    assert len(mapping)==1 and list(mapping.values())==["2_Dirt"]
+    assert extract_path("MOD/sounds/weapon_fire")=="MOD/sounds/weapon_fire"
+    assert extract_path("10 0.6") is None
+    child=b"PACK"+struct.pack("<II",4,0)+struct.pack("<I",1)
+    vox=b"VOX "+struct.pack("<I",150)+b"MAIN"+struct.pack("<II",0,len(child))+child
+    parsed_vox=vox_audit(vox)
+    assert parsed_vox["valid_header"] and parsed_vox["chunk_counts"]["PACK"]==1
+    print("Stage A.3 self-test passed: XML sanitizer, path filtering, VOX chunk bounds")
+
+
 def main():
-    ap=argparse.ArgumentParser(); ap.add_argument("--source-dir",default="work/source"); ap.add_argument("--output-dir",default="work/stage-a3"); ap.add_argument("--download-s3",action="store_true"); a=ap.parse_args()
+    ap=argparse.ArgumentParser(); ap.add_argument("--source-dir",default="work/source"); ap.add_argument("--output-dir",default="work/stage-a3"); ap.add_argument("--download-s3",action="store_true"); ap.add_argument("--self-test",action="store_true"); a=ap.parse_args()
+    if a.self_test: self_test(); return
     src=Path(a.source_dir); out=Path(a.output_dir)
     if a.download_s3:
         import boto3
