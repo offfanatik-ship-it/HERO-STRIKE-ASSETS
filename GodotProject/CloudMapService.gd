@@ -1,0 +1,237 @@
+extends Node
+## Downloads the published HERO STRIKE CLOUD catalog and installs map ZIPs safely.
+
+signal catalog_loaded(maps: Array)
+signal download_progress(map_id: String, downloaded: int, total: int)
+signal download_finished(map_id: String, install_path: String)
+signal operation_failed(message: String)
+
+const MANIFEST_URL := "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/manifest.json"
+const DOWNLOAD_ROOT := "user://downloads"
+const RESOURCE_ROOT := "user://resources"
+const MAX_ARCHIVE_BYTES := 1024 * 1024 * 1024
+const MAX_ENTRIES := 20000
+const MAX_EXPANDED_BYTES := 2 * 1024 * 1024 * 1024
+
+var catalog: Array[Dictionary] = []
+var _manifest_request: HTTPRequest
+var _archive_request: HTTPRequest
+var _active_map: Dictionary = {}
+var _active_zip_path := ""
+
+func _ready() -> void:
+	_manifest_request = HTTPRequest.new()
+	_manifest_request.timeout = 45.0
+	add_child(_manifest_request)
+	_manifest_request.request_completed.connect(_on_manifest_completed)
+	_archive_request = HTTPRequest.new()
+	_archive_request.timeout = 0.0
+	_archive_request.download_chunk_size = 65536
+	add_child(_archive_request)
+	_archive_request.request_completed.connect(_on_archive_completed)
+	_archive_request.downloaded_bytes.connect(_on_downloaded_bytes)
+
+
+func refresh_catalog() -> void:
+	if _manifest_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		_manifest_request.cancel_request()
+	var error := _manifest_request.request(MANIFEST_URL, ["Accept: application/json"])
+	if error != OK:
+		operation_failed.emit("Не удалось запросить каталог HERO STRIKE CLOUD: %s" % error)
+
+
+func _on_manifest_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+		operation_failed.emit("Каталог не загрузился (HTTP %d, код %d)." % [response_code, result])
+		return
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if not parsed is Dictionary or int(parsed.get("schema_version", 0)) != 1 or not parsed.get("maps", []) is Array:
+		operation_failed.emit("Формат manifest.json не поддерживается.")
+		return
+	catalog.clear()
+	for item in parsed.get("maps", []):
+		if not item is Dictionary:
+			continue
+		var map_id := str(item.get("id", ""))
+		var archive_url := str(item.get("archive_url", ""))
+		var digest := str(item.get("sha256", ""))
+		if not _valid_id(map_id) or not archive_url.begins_with("https://") or not _valid_sha256(digest):
+			continue
+		catalog.append(item)
+	catalog_loaded.emit(catalog.duplicate(true))
+
+
+func download_map(map_id: String) -> void:
+	if _archive_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		operation_failed.emit("Другая загрузка уже выполняется.")
+		return
+	for item in catalog:
+		if str(item.get("id", "")) == map_id:
+			_active_map = item
+			break
+	if _active_map.is_empty():
+		operation_failed.emit("Карта отсутствует в облачном каталоге.")
+		return
+	var url := str(_active_map.get("archive_url", ""))
+	if not url.begins_with("https://"):
+		operation_failed.emit("У карты нет безопасной HTTPS-ссылки на ZIP.")
+		return
+	var expected_size := int(_active_map.get("size", 0))
+	if expected_size <= 0 or expected_size > MAX_ARCHIVE_BYTES:
+		operation_failed.emit("Размер архива в каталоге недопустим.")
+		return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DOWNLOAD_ROOT))
+	_active_zip_path = DOWNLOAD_ROOT.path_join(map_id + ".zip")
+	var absolute_zip := ProjectSettings.globalize_path(_active_zip_path)
+	if FileAccess.file_exists(_active_zip_path):
+		DirAccess.remove_absolute(absolute_zip)
+	_archive_request.download_file = _active_zip_path
+	var error := _archive_request.request(url)
+	if error != OK:
+		_archive_request.download_file = ""
+		operation_failed.emit("Не удалось начать загрузку ZIP: %s" % error)
+
+
+func _on_downloaded_bytes(downloaded: int, total: int) -> void:
+	download_progress.emit(str(_active_map.get("id", "")), downloaded, total)
+
+
+func _on_archive_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	_archive_request.download_file = ""
+	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+		operation_failed.emit("Скачивание ZIP завершилось ошибкой (HTTP %d, код %d)." % [response_code, result])
+		return
+	var map_id := str(_active_map.get("id", ""))
+	var expected_size := int(_active_map.get("size", 0))
+	var actual_size := FileAccess.get_file_as_bytes(_active_zip_path).size()
+	if actual_size != expected_size:
+		operation_failed.emit("Размер ZIP не совпадает с каталогом: %d вместо %d." % [actual_size, expected_size])
+		return
+	var actual_hash := _sha256_file(_active_zip_path)
+	if actual_hash != str(_active_map.get("sha256", "")).to_lower():
+		operation_failed.emit("SHA-256 архива не совпадает. Установка отменена.")
+		return
+	var installed_path := _extract_archive(map_id, _active_zip_path)
+	if installed_path.is_empty():
+		return
+	var manifest_file := FileAccess.open(installed_path.path_join("manifest.json"), FileAccess.WRITE)
+	if manifest_file == null:
+		operation_failed.emit("Не удалось записать локальный manifest карты.")
+		return
+	manifest_file.store_string(JSON.stringify(_active_map, "\t"))
+	manifest_file.close()
+	download_finished.emit(map_id, installed_path)
+
+
+func _sha256_file(path: String) -> String:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return ""
+	var context := HashingContext.new()
+	if context.start(HashingContext.HASH_SHA256) != OK:
+		file.close()
+		return ""
+	while file.get_position() < file.get_length():
+		context.update(file.get_buffer(mini(1024 * 1024, file.get_length() - file.get_position())))
+	file.close()
+	return context.finish().hex_encode()
+
+
+func _extract_archive(map_id: String, zip_path: String) -> String:
+	var reader := ZIPReader.new()
+	if reader.open(zip_path) != OK:
+		operation_failed.emit("ZIP-архив повреждён или не читается.")
+		return ""
+	var entries := reader.get_files()
+	if entries.size() == 0 or entries.size() > MAX_ENTRIES:
+		reader.close()
+		operation_failed.emit("Недопустимое количество файлов в ZIP.")
+		return ""
+	var target := RESOURCE_ROOT.path_join(map_id)
+	var staging := RESOURCE_ROOT.path_join("." + map_id + ".installing")
+	var staging_abs := ProjectSettings.globalize_path(staging)
+	var target_abs := ProjectSettings.globalize_path(target)
+	_remove_tree(staging_abs)
+	DirAccess.make_dir_recursive_absolute(staging_abs)
+	var total_unpacked := 0
+	for entry in entries:
+		if not _safe_zip_path(entry):
+			reader.close()
+			_remove_tree(staging_abs)
+			operation_failed.emit("В ZIP найден небезопасный путь: " + entry)
+			return ""
+		var data := reader.read_file(entry)
+		total_unpacked += data.size()
+		if total_unpacked > MAX_EXPANDED_BYTES:
+			reader.close()
+			_remove_tree(staging_abs)
+			operation_failed.emit("Распакованный архив превышает допустимый лимит.")
+			return ""
+		var output_path := staging_abs.path_join(entry)
+		if entry.ends_with("/"):
+			DirAccess.make_dir_recursive_absolute(output_path)
+			continue
+		DirAccess.make_dir_recursive_absolute(output_path.get_base_dir())
+		var output := FileAccess.open(output_path, FileAccess.WRITE)
+		if output == null:
+			reader.close()
+			_remove_tree(staging_abs)
+			operation_failed.emit("Не удалось записать файл карты: " + entry)
+			return ""
+		output.store_buffer(data)
+		output.close()
+	reader.close()
+	_remove_tree(target_abs)
+	var rename_error := DirAccess.rename_absolute(staging_abs, target_abs)
+	if rename_error != OK:
+		_remove_tree(staging_abs)
+		operation_failed.emit("Не удалось завершить установку карты: %s" % rename_error)
+		return ""
+	return target
+
+
+func _safe_zip_path(path: String) -> bool:
+	if path.is_empty() or path.begins_with("/") or path.begins_with("\\") or path.contains(":"):
+		return false
+	for part in path.replace("\\", "/").split("/"):
+		if part == ".." or part == ".":
+			return false
+	return true
+
+
+func _valid_id(value: String) -> bool:
+	if value.is_empty() or value.length() > 64:
+		return false
+	for character in value:
+		if not (character.is_valid_identifier() or character == "-"):
+			return false
+	return true
+
+
+func _valid_sha256(value: String) -> bool:
+	if value.length() != 64:
+		return false
+	for character in value.to_lower():
+		if not "0123456789abcdef".contains(character):
+			return false
+	return true
+
+
+func _remove_tree(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path):
+		return
+	var directory := DirAccess.open(path)
+	if directory == null:
+		return
+	directory.list_dir_begin()
+	var name := directory.get_next()
+	while not name.is_empty():
+		if name != "." and name != "..":
+			var child := path.path_join(name)
+			if directory.current_is_dir():
+				_remove_tree(child)
+			else:
+				DirAccess.remove_absolute(child)
+		name = directory.get_next()
+	directory.list_dir_end()
+	DirAccess.remove_absolute(path)
