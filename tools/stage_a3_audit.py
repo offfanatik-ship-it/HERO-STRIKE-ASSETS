@@ -118,7 +118,7 @@ def extract_path(value):
     return None
 
 def resolve(value,source,files):
-    v=value.strip().replace("\\\\","/")
+    v=value.strip().replace("\\","/")
     if not v or v.startswith(("http://","https://","data:")): return {"status":"not_local"}
     if v.upper().startswith("BUILT-IN/"): return {"status":"builtin_unavailable"}
     candidates=[v,str(PurePosixPath(source).parent/v)]
