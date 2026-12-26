@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from vox_mesh import (parse_vox_scene_graph, vox_models_to_scenes,
-                      decode_vox_rotation, compose_vox_transform_chain)
+                      decode_vox_rotation, decode_vox_transform, compose_vox_transform_chain)
 
 def vox_string(value):
     data = value.encode("utf-8")
@@ -108,6 +108,24 @@ class VoxSceneGraphTests(unittest.TestCase):
                   "frames": [{"_t": "0 0 0"}, {"_t": "1 0 0"}]}]
         with self.assertRaises(ValueError):
             compose_vox_transform_chain(chain)
+
+
+    def test_decodes_translation_and_defaults_to_identity(self):
+        result = decode_vox_transform({"_t": "12 -3 8"})
+        self.assertEqual(result["rotation_3x3"], [[1, 0, 0], [0, 1, 0], [0, 0, 1]])
+        self.assertEqual(result["translation_raw_vox_units"], [12.0, -3.0, 8.0])
+        self.assertEqual(result["pivot_status"], "unresolved_requires_source_engine_calibration")
+        with self.assertRaises(ValueError):
+            decode_vox_transform({"_t": "1 2"})
+
+    def test_candidate_transform_is_metadata_only_not_baked_into_local_mesh(self):
+        models = vox_models_to_scenes(build_vox(), "fixture.vox")
+        vertices = next(iter(models[0]["scene"].geometry.values())).vertices.copy()
+        candidate = models[0]["metadata"]["transform_candidate_raw_vox_axes"]
+        self.assertIsNotNone(candidate)
+        self.assertEqual(candidate["axis_conversion_status"], "not_applied")
+        after = next(iter(models[0]["scene"].geometry.values())).vertices
+        self.assertTrue((vertices == after).all())
 
     def test_out_of_bounds_voxel_is_reported(self):
         report = parse_vox_scene_graph(build_vox(out_of_bounds=True))
