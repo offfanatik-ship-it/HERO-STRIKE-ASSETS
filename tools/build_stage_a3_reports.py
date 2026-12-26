@@ -56,6 +56,10 @@ def main():
     transform=read(out/"glb-transform-test.json")
     vox=read(out/"vox-probe.json") or []
     vox_mesh=read(out/"vox-mesh-probe.json") or []
+    vox_sources={x.get("source"):x for x in vox_mesh if x.get("source")}
+    vox_palette_checks={k:v.get("palette_matches_custom_parser") for k,v in vox_sources.items()}
+    vox_material_types=Counter(t for x in vox_mesh for t in [m.get("type","unknown") for m in x.get("materials_used",[])])
+    vox_named_previews=[x.get("object_name") for x in vox_mesh if x.get("object_name") and x.get("object_name")!="midvoxio_combined"]
     z=next(x for x in zone if x["id"]=="zone9-standoff-2")
     glb=next((x for x in z["files"] if x["format"]=="glb"),None)
     glb_json=(glb or {}).get("glb_audit",{}).get("json") or {}
@@ -123,8 +127,11 @@ Teardown XML/VOX world-transform convention remains requires_source_engine. The 
       f"- RTF-with-XML-extension files: {len(rtf)}",
       f"- Teardown .tde audio files: {len(tde)}; official docs describe .tde as encrypted .ogg audio. This audit did not decrypt or play them.",
       f"- Greedy VOX-to-GLB previews: {len(vox_mesh)}; triangle counts: {[x.get('triangles') for x in vox_mesh]}",
-      f"- Raw VOX MATL definitions in previews: {sum(len(x.get('vox_metadata',{}).get('materials',[])) for x in vox_mesh)}",
-      f"- Named VOX scene nodes in previews: {sum(len(x.get('vox_metadata',{}).get('nodes',[])) for x in vox_mesh)}",""]
+      f"- Raw VOX MATL definitions in unique source files: {sum(len(x.get('vox_metadata',{}).get('materials',[])) for x in vox_sources.values())}",
+      f"- Named VOX scene nodes in unique source files: {sum(len(x.get('vox_metadata',{}).get('nodes',[])) for x in vox_sources.values())}",
+      f"- MidVoxIO palette matches custom RGBA parser: {vox_palette_checks}",
+      f"- Selected named-object previews: {vox_named_previews}",
+      f"- PBR material types emitted in previews: {dict(vox_material_types)}",""]
     summary += ["## Blocking decisions",
       "- BUILT-IN assets and VoxScripts used by the geometry scenes still require the matching Teardown source-engine data or an explicitly approved replacement.",
       "- XML/VOX axes, units, pivots, rotation order and hierarchy composition remain unverified without a calibration scene measured in the original engine.",
