@@ -6,3 +6,4 @@ Pillow>=10,<12
 midvoxio
 lxml>=5,<7
 fast-simplification>=0.1.9
+matplotlib>=3.8,<4
