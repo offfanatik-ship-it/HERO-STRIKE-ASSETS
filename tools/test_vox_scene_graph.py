@@ -42,6 +42,8 @@ def run():
     assert result["nodes"][2]["frames"][0]["_r"]=="17"
     assert result["materials"][0]["properties"]["_type"]=="_metal"
     assert result["nodes"][3]["models"][0]["model_id"]==0
+    assert result["model_nodes"][0]["object_name"]=="node-3"
+    assert result["model_nodes"][0]["transform_chain"][0]["node_id"]==3
     assert result["transform_policy"].startswith("parsed only")
     print("Raw VOX scene graph self-test passed: SIZE/XYZI, MATL, named shape, nested group and transform chain")
 if __name__=="__main__": run()
