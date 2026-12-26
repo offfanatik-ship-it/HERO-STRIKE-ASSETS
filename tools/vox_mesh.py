@@ -272,7 +272,7 @@ def parse_vox_scene_graph(data):
             frames=[]
             if frame_count<0 or frame_count>10000: raise ValueError("invalid nTRN frame count")
             for _ in range(frame_count):
-                frame,pos=parse_dict(pos,len(content)); frames.append(frame)
+                frame,pos=parse_dict(content,pos,len(content)); frames.append(frame)
             node.update({"child":child,"reserved":reserved,"layer":layer,"frames":frames})
         elif kind=="nGRP":
             if pos+4>len(content): raise ValueError("short nGRP")
@@ -287,7 +287,7 @@ def parse_vox_scene_graph(data):
             for _ in range(count):
                 if pos+4>len(content): raise ValueError("short nSHP model id")
                 model_id=struct.unpack_from("<i",content,pos)[0]; pos+=4
-                model_attrs,pos=parse_dict(pos,len(content))
+                model_attrs,pos=parse_dict(content,pos,len(content))
                 models.append({"model_id":model_id,"attributes":model_attrs})
             node["models"]=models
         result["nodes"].append(node)
@@ -326,7 +326,7 @@ def parse_vox_scene_graph(data):
             elif cid=="LAYR":
                 if len(content)<4: raise ValueError("short LAYR")
                 layer_id=struct.unpack_from("<i",content,0)[0]
-                attrs,p=parse_dict(4,len(content))
+                attrs,p=parse_dict(content,4,len(content))
                 result["layers"].append({"id":layer_id,"attributes":attrs})
             elif cid not in ("MAIN","PACK","IMAP","MATT","META","NOTE","rOBJ","rCAM"):
                 result["warnings"].append("uninterpreted chunk: "+cid)
