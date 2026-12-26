@@ -35,12 +35,14 @@ class MapPipelineSafetyTests(unittest.TestCase):
         self.assertIn("actual_sha != meta[\"sha256\"]", source)
         self.assertIn("written != meta[\"size\"]", source)
 
-    def test_unverified_vox_scene_conversion_fails_closed(self):
+    def test_vox_conversion_is_explicitly_probe_only(self):
         node = function("vox_asset_to_glb")
-        raises = [n for n in ast.walk(node) if isinstance(n, ast.Raise)]
-        messages = [ast.get_source_segment(SOURCE, n) or "" for n in raises]
-        self.assertTrue(any("XML scene placement adapter is not yet validated" in msg for msg in messages),
-                        "must refuse to publish geometry with unverified scene transforms")
+        source = ast.get_source_segment(SOURCE, node)
+        self.assertIn("vox_models_to_scenes", source)
+        self.assertIn('"probe_only": True', source)
+        self.assertIn('"world_transform_approved": False', source)
+        self.assertIn("Teardown XML placement", source)
+        self.assertIn("probe.json", source)
 
 
     def test_stage_a3_audit_download_attempts_are_bounded(self):
