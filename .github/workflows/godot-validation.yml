@@ -189,6 +189,78 @@ jobs:
           for n in names:
               if n.startswith(root + '/') and n.lower().endswith('.vox'): print(n)
           PY
+      - name: Inspect VOX binary chunks, referenced files and LOD markers
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY' | tee /tmp/widestreet-vox-inspection.txt
+          import zipfile, re, struct, collections, xml.etree.ElementTree as ET
+          z = zipfile.ZipFile('/tmp/warface.zip')
+          names = z.namelist()
+          norm = {n.replace('\\\\','/').lower(): n for n in names}
+          root = next(n.rsplit('/',1)[0] for n in names if n.endswith('/ffa_widestreet.xml'))
+          xml_name = root + '/ffa_widestreet.xml'
+          raw = z.read(xml_name).decode('utf-8-sig', errors='replace')
+          fixed = re.sub(r'(?<![A-Za-z0-9_:.-])([0-9][A-Za-z0-9_.:-]*)(\\s*=)', r'attr_\\1\\2', raw)
+          doc = ET.fromstring(fixed)
+          refs = sorted(set(re.findall(r"""[^\\s"'<>]+\\.(?:vox|xml|png|tif|dds)""", raw, re.I)))
+          missing = []
+          for ref in refs:
+              candidates = [ref, root + '/' + ref, root + '/' + ref.removeprefix('MOD/')]
+              if not any(c.replace('\\\\','/').lower() in norm for c in candidates):
+                  missing.append(ref)
+          print('map_xml=', xml_name)
+          print('unique_references=', len(refs))
+          print('unresolved_references=', len(missing))
+          for x in missing: print('MISSING_REF', x)
+          vox_names = [n for n in names if n.startswith(root + '/') and n.lower().endswith('.vox')]
+          print('map_root_vox_count=', len(vox_names))
+          chunk_counts = collections.Counter()
+          samples = []
+          for n in vox_names:
+              b = z.read(n)
+              if len(b) < 20 or b[:4] != b'VOX ':
+                  chunk_counts['INVALID_OR_NON_MAGICA_VOX'] += 1
+                  if len(samples) < 20: samples.append((n, 'invalid_header', len(b)))
+                  continue
+              version = struct.unpack_from('<I', b, 4)[0]
+              pos = 8
+              ids = []
+              while pos + 12 <= len(b):
+                  cid = b[pos:pos+4].decode('ascii','replace')
+                  content, children = struct.unpack_from('<II', b, pos+4)
+                  chunk_counts[cid] += 1
+                  ids.append(cid)
+                  end = pos + 12 + content + children
+                  if end <= pos or end > len(b): break
+                  pos = end
+              if len(samples) < 25: samples.append((n, version, len(b), ids[:18]))
+          print('VOX_CHUNK_COUNTS=', sorted(chunk_counts.items()))
+          for item in samples: print('VOX_SAMPLE', item)
+          lod_hits = []
+          for n in names:
+              low = n.lower()
+              if 'lod' in low or 'lowpoly' in low or 'low_poly' in low:
+                  lod_hits.append(('PATH', n))
+              if n.startswith(root + '/') and low.endswith(('.xml','.lua','.json','.txt','.ini')):
+                  data = z.read(n).decode('utf-8', errors='ignore')
+                  for m in re.finditer(r'(?i)\\blod\\b|low.?poly|level.?of.?detail', data):
+                      lod_hits.append(('TEXT', n, data[max(0,m.start()-100):m.end()+140].replace('\\n',' ')))
+                      if len(lod_hits) >= 100: break
+          print('LOD_MARKER_HITS=', len(lod_hits))
+          for hit in lod_hits[:100]: print('LOD_HIT', hit)
+          print('PREFAB_INSTANCE_REFS:')
+          for el in doc.iter():
+              if el.tag.lower() == 'instance':
+                  print('INSTANCE', dict(el.attrib))
+          PY
+      - name: Upload VOX and reference diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: widestreet-vox-diagnostics
+          path: /tmp/widestreet-vox-inspection.txt
+          retention-days: 7
+
       - name: Upload Widestreet XML analysis
         uses: actions/upload-artifact@v4
         with:
