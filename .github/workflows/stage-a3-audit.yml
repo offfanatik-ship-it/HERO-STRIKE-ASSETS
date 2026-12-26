@@ -8,6 +8,7 @@ on:
       - "tools/glb_scene_utils.py"
       - "tools/test_glb_scene_utils.py"
       - "tools/vox_probe.py"
+      - "tools/build_stage_a3_reports.py"
       - "tools/map_pipeline.py"
 permissions:
   contents: read
@@ -50,6 +51,8 @@ jobs:
         run: python tools/test_glb_scene_utils.py --archive work/source/zone9-standoff-2.zip
       - name: Probe Teardown VOX decoder output
         run: python tools/vox_probe.py --source-dir work/source
+      - name: Build Stage A.3 evidence package
+        run: python tools/build_stage_a3_reports.py --input-dir work/stage-a3
       - name: Upload Stage A.3 evidence
         if: always()
         uses: actions/upload-artifact@v4
