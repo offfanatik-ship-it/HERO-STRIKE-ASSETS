@@ -11,6 +11,7 @@ on:
       - "tests/test_map_pipeline_safety.py"
       - "tests/test_vox_scene_graph.py"
       - "tools/vox_mesh.py"
+      - "tools/map_pipeline.py"
       - ".github/workflows/scene-transform-inventory-test.yml"
   workflow_dispatch:
 
