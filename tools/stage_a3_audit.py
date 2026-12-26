@@ -336,8 +336,6 @@ def self_test():
     assert "comment.ogg" not in clean_lua and "hidden.xml" not in clean_lua
     match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",clean_lua)
     assert match and extract_path(match.group(3))=="MOD/Ground/heightmap_22.png"
-                match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",line)
-    assert match and extract_path(match.group(3))=="MOD/Ground/heightmap_22.png"
     print("Stage A.3 self-test passed: XML sanitizer, path filtering, VOX chunk bounds, configurable Lua paths")
 
 
