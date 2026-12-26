@@ -287,15 +287,35 @@ def main():
         required=["AWS_ENDPOINT_URL_S3","AWS_REGION","NEON_BUCKET","NEON_READ_ACCESS_KEY_ID","NEON_READ_SECRET_ACCESS_KEY"]
         missing=[x for x in required if not os.getenv(x)]
         if missing: raise SystemExit("Missing environment: "+", ".join(missing))
-        s3=boto3.client("s3",config=Config(s3={"addressing_style":"path"}),endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],region_name=os.environ["AWS_REGION"],aws_access_key_id=os.environ["NEON_READ_ACCESS_KEY_ID"],aws_secret_access_key=os.environ["NEON_READ_SECRET_ACCESS_KEY"])
+        s3=boto3.client("s3",config=Config(
+            s3={"addressing_style":"path"},
+            retries={"mode":"adaptive","max_attempts":8}),
+            endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],
+            region_name=os.environ["AWS_REGION"],
+            aws_access_key_id=os.environ["NEON_READ_ACCESS_KEY_ID"],
+            aws_secret_access_key=os.environ["NEON_READ_SECRET_ACCESS_KEY"])
         src.mkdir(parents=True,exist_ok=True)
         bucket=os.environ["NEON_BUCKET"]
-        listed=s3.list_objects_v2(Bucket=bucket)
-        print("Neon bucket object keys:",[x["Key"] for x in listed.get("Contents",[])])
+        # The bucket listing endpoint has returned SlowDown for this account.
+        # Avoid ListObjectsV2 entirely: fetch only the three explicitly configured archive keys.
         for key,_ in MAPS.values():
-            if not (src/key).exists():
-                print("Downloading source object:",key)
-                s3.download_file(bucket,key,str(src/key))
+            dest=src/key
+            if dest.exists() and dest.stat().st_size>0:
+                print("Using existing source archive:",key,dest.stat().st_size,"bytes")
+                continue
+            print("Downloading exact source object:",key)
+            response=s3.get_object(Bucket=bucket,Key=key)
+            expected=int(response.get("ContentLength",-1))
+            written=0
+            with dest.open("wb") as stream:
+                body=response["Body"]
+                for chunk in iter(lambda:body.read(1024*1024),b""):
+                    stream.write(chunk); written+=len(chunk)
+                body.close()
+            if expected>=0 and written!=expected:
+                dest.unlink(missing_ok=True)
+                raise RuntimeError(f"Neon object size mismatch for {key}: expected {expected}, downloaded {written}")
+            print("Downloaded exact source object:",key,written,"bytes")
     results=[]
     for mid,(key,title) in MAPS.items():
         p=src/key
