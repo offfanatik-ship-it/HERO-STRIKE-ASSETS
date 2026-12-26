@@ -222,6 +222,45 @@ def audit(path,map_id,title,out):
                 else:
                     try:
                         clean,mapping=sanitize_xml(data.decode("utf-8-sig"))
+                        root=ET.fromstring(clean); xmls[name]=(root,mapping)
+                        rec.update(xml_parse="ok",xml_root=root.tag,xml_elements=sum(1 for _ in root.iter()),sanitized_attribute_names=mapping)
+                    except Exception as e: rec.update(xml_parse="failed",xml_error=str(e))
+            if name.lower().endswith(".lua"): luas[name]=data.decode("utf-8-sig",errors="replace")
+    aliases=dict(files)
+    roots={PurePosixPath(k).parts[0] for k in files if len(PurePosixPath(k).parts)>1}
+    if len(roots)==1:
+        for k in list(files):
+            parts=PurePosixPath(k).parts
+            if len(parts)>1: aliases.setdefault("/".join(parts[1:]),files[k])
+    deps=[]; symbolic=[]; spawns=[]; lua_sites=[]; dynamic=[]
+    edges=defaultdict(list)
+    for src,(root,mapping) in xmls.items():
+        def visit(node,anc):
+            attrs=dict(node.attrib)
+            for k,v in attrs.items():
+                original=mapping.get(k,k)
+                if original=="object": symbolic.append({"source":src,"element":node.tag,"value":v})
+                else:
+                    candidate=extract_path(v) if original.lower()!="name" else None
+                    if original.lower()=="name" and extract_path(v):
+                        symbolic.append({"source":src,"element":node.tag,"attribute":"name","path_like_label":v})
+                    if candidate:
+                        selector=None
+                        if ":" in candidate:
+                            base,tail=candidate.rsplit(":",1)
+                            if PurePosixPath(base).suffix.lower()==".vox":
+                                candidate=base; selector=tail
+                        status=resolve(candidate,src,aliases)
+                        edge={"source":src,"element":node.tag,"attribute":original,"value":candidate,**status}
+                        if selector:
+                            edge["object_selector"]=selector
+                            symbolic.append({"source":src,"element":node.tag,"attribute":original,"object_selector":selector,"vox_file":candidate})
+                        deps.append(edge)
+                        if status["status"]=="present" and status.get("resolved","").lower().endswith(".xml"): edges[src].append(status["resolved"])
+            if node.tag.lower()=="spawnpoint":
+                spawns.append({"source":src,"parents":[{"element":a.tag,"pos":a.attrib.get("pos"),"rot":a.attrib.get("rot"),"scale":a.attrib.get("scale")} for a in anc],"pos":attrs.get("pos"),"rot":attrs.get("rot"),"world_computed":False,"safe":None})
+            for child in list(node): visit(child,anc+[node])
+        visit(root,[])
     for src,text in luas.items():
         raw_lines=text.splitlines()
         code_lines=strip_lua_comments(text).splitlines()
@@ -250,45 +289,6 @@ def audit(path,map_id,title,out):
                         dynamic.append({"source":src,"line":ln,"calls":[call],
                             "kind":"variable_resource_argument","argument":match.group(1),
                             "text":raw_line.strip()[:400]})
-                        edge={"source":src,"element":node.tag,"attribute":original,"value":candidate,**status}
-                        if selector:
-                            edge["object_selector"]=selector
-                            symbolic.append({"source":src,"element":node.tag,"attribute":original,"object_selector":selector,"vox_file":candidate})
-                        deps.append(edge)
-                        if status["status"]=="present" and status.get("resolved","").lower().endswith(".xml"): edges[src].append(status["resolved"])
-            if node.tag.lower()=="spawnpoint":
-                spawns.append({"source":src,"parents":[{"element":a.tag,"pos":a.attrib.get("pos"),"rot":a.attrib.get("rot"),"scale":a.attrib.get("scale")} for a in anc],"pos":attrs.get("pos"),"rot":attrs.get("rot"),"world_computed":False,"safe":None})
-            for child in list(node): visit(child,anc+[node])
-        visit(root,[])
-    for src,text in luas.items():
-        for ln,line in enumerate(text.splitlines(),1):
-            calls=[m.group(1) for m in CALLS.finditer(line)]
-            if calls: lua_sites.append({"source":src,"line":ln,"calls":calls,"text":line.strip()[:400]})
-            for m in STRINGS.finditer(line):
-                val=m.group(2); candidate=extract_path(val)
-                if candidate:
-                    deps.append({"source":src,"line":ln,"attribute":"lua_literal","value":candidate,**resolve(candidate,src,aliases)})
-            if calls and (".." in line or "string.format" in line or "%s" in line):
-                dynamic.append({"source":src,"line":ln,"calls":calls,"kind":"constructed_resource_candidate","text":line.strip()[:400]})
-            # GetString defaults can be overridden by scene/script parameters; record the
-            # literal path as a candidate, not as a guaranteed dependency.
-            if "GetString" in calls:
-                match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",line)
-                if match:
-                    default_path=extract_path(match.group(3))
-                    if default_path:
-                        dynamic.append({"source":src,"line":ln,"calls":calls,
-                            "kind":"configurable_default_path","default_path":default_path,
-                            "text":line.strip()[:400]})
-            # Calls whose first argument is a variable may resolve to runtime-generated
-            # resources even when no concatenation appears on this line.
-            for call in ("LoadSound","LoadLoop","LoadImage","LoadTexture","Spawn"):
-                if call in calls:
-                    match=re.search(r"\\b"+call+r"\\s*\\(\\s*([A-Za-z_][A-Za-z0-9_]*)",line)
-                    if match:
-                        dynamic.append({"source":src,"line":ln,"calls":[call],
-                            "kind":"variable_resource_argument","argument":match.group(1),
-                            "text":line.strip()[:400]})
     root_xml=[p for p in xmls if PurePosixPath(p).name.lower()=="main.xml"]
     entries=[p for p in xmls if PurePosixPath(p).name.lower() in ("main1.xml","ffa_widestreet.xml")]
     if not entries: entries=root_xml
@@ -337,6 +337,8 @@ def self_test():
     assert len(list(CALLS.finditer(clean_lua.splitlines()[0])))==1
     assert "comment.ogg" not in clean_lua and "hidden.xml" not in clean_lua
     match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",clean_lua)
+    assert match and extract_path(match.group(3))=="MOD/Ground/heightmap_22.png"
+                match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",line)
     assert match and extract_path(match.group(3))=="MOD/Ground/heightmap_22.png"
     print("Stage A.3 self-test passed: XML sanitizer, path filtering, VOX chunk bounds, configurable Lua paths")
 
