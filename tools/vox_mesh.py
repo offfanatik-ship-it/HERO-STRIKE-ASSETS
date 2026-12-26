@@ -11,8 +11,11 @@ from trimesh.visual.texture import TextureVisuals
 from trimesh.visual.material import PBRMaterial
 
 def _vox_string(data,pos):
+    if pos<0 or pos+4>len(data):
+        raise ValueError(f"truncated VOX string length field at offset {pos} of {len(data)} bytes")
     length=struct.unpack_from("<i",data,pos)[0]; pos+=4
-    if length<0 or pos+length>len(data): raise ValueError("invalid VOX string length")
+    if length<0 or pos+length>len(data):
+        raise ValueError(f"invalid VOX string length {length} at offset {pos-4}; buffer={len(data)} bytes")
     return data[pos:pos+length].decode("utf-8",errors="replace"),pos+length
 
 def _vox_dict(data,pos):
