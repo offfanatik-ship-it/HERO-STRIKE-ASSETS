@@ -15,7 +15,7 @@ Create/load an asymmetric calibration scene in the exact Teardown build used for
 
 It must also expose shapes tagged/recorded as `root`, `nested_group`, `nested_shape`, and `voxel_scale_probe`. The last shape must have a known non-cubic voxel size so axis swaps and voxel scale can be detected. Include nested non-commuting rotations and a non-zero translation in the scene.
 
-## Capture JSON contract
+## Capture from Teardown\n\nThe read-only Lua probe is `tools/teardown_calibration_probe.lua`. Load it as a level script in the calibration scene and run the level. It looks up the exact `HS_CAL_*` Location/Shape tags listed in the script and prints a JSON fragment between `HS_CAL_CAPTURE_BEGIN` and `HS_CAL_CAPTURE_END`. Copy that fragment's `markers` and `shapes` into the full capture document below. The probe records shape-local transforms (Teardown defines these in body space), shape world transforms, parent body world transforms, voxel dimensions/scale, and world AABB. It does not determine the scene file hash or game build; those must be recorded separately from the actual source installation.\n\n## Capture JSON contract
 
 See `tests/test_calibration_gate.py` for the exact required fields. The payload must include:
 - exact Teardown version and build identifier (no placeholders);
