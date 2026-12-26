@@ -21,6 +21,7 @@ def main():
             for hint in hints:
                 name=next((x for x in names if x.lower().endswith(hint.lower())),None)
                 if not name: results.append({"archive":archive,"requested":hint,"status":"not_found"}); continue
+                print("Meshing VOX:",archive,name,flush=True)
                 local=Path(td)/"source.vox"; local.write_bytes(z.read(name))
                 array=np.asarray(vox_to_arr(str(local),-1))
                 scene,meta=vox_array_to_scene(array,name)
@@ -29,6 +30,7 @@ def main():
                 loaded=trimesh.load(str(target),force="scene",process=False)
                 if not np.allclose(loaded.bounds,scene.bounds,atol=1e-5): raise RuntimeError("GLB preview bounds changed: "+name)
                 meta.update({"archive":archive,"source_bytes":len(z.read(name)),"glb_preview":str(target),"glb_bytes":target.stat().st_size,"roundtrip_bounds":loaded.bounds.tolist()})
+                print("VOX preview complete:",name,"triangles",meta["triangles"],"bytes",meta["glb_bytes"],flush=True)
                 results.append(meta)
     (Path("work/stage-a3")/"vox-mesh-probe.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
     print(json.dumps(results,ensure_ascii=False,indent=2))
