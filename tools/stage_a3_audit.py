@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree as ET
 
 MAPS = {
- "factory-new-year": ("Factory New Year.zip", "Factory New Year"),
+ "factory-new-year": ("Factory_New_Year.zip", "Factory New Year"),
  "warface-voxel-widestreet": ("3601800503__TDWF__Widestreet_____Warface_Voxel.zip", "Warface Voxel Widestreet"),
  "zone9-standoff-2": ("zone9-standoff-2.zip", "Zone 9 Standoff 2"),
 }
@@ -135,6 +135,7 @@ def audit(path,map_id,title,out):
             name=norm(info.filename)
             if name.startswith("/") or ".." in PurePosixPath(name).parts: raise RuntimeError("unsafe ZIP path: "+name)
             data=z.read(info); fmt=detect(data)
+            if name.lower().endswith(".tde"): fmt="teardown_encrypted_ogg_tde"
             rec={"path":name,"size":info.file_size,"crc32":f"{info.CRC:08x}","sha256":sha(data),"first16":data[:16].hex(),"format":fmt}
             inventory.append(rec); files[name]=rec
             if name.lower().endswith(".vox"): rec["vox_audit"]=vox_audit(data)
@@ -193,7 +194,7 @@ def audit(path,map_id,title,out):
         visiting.remove(p); done.add(p)
     for p in entries: dfs(p,[])
     counts=dict(Counter(x["status"] for x in deps))
-    result={"id":map_id,"title":title,"archive":{"name":path.name,"bytes":path.stat().st_size,"sha256":sha(path.read_bytes()),"files":len(inventory)},"inventory":inventory,"dependency_counts":counts,"dependencies":deps,"symbolic_object_names":symbolic,"xml_entries":entries,"static_xml_reachable":sorted(reachable),"static_instance_cycles":cycles,"lua_call_sites":lua_sites,"lua_dynamic_candidates":dynamic,"spawnpoints":spawns,"limitations":["static references only; Lua was not executed","BUILT-IN resources require matching source engine","world transforms and spawn safety were not computed","archive presence does not prove scene runtime correctness"]}
+    result={"id":map_id,"title":title,"archive":{"name":path.name,"bytes":path.stat().st_size,"sha256":sha(path.read_bytes()),"files":len(inventory)},"inventory":inventory,"dependency_counts":counts,"dependencies":deps,"symbolic_object_names":symbolic,"xml_entries":entries,"static_xml_reachable":sorted(reachable),"static_instance_cycles":cycles,"lua_call_sites":lua_sites,"lua_dynamic_candidates":dynamic,"spawnpoints":spawns,"limitations":["static references only; Lua was not executed","BUILT-IN resources require matching source engine","world transforms and spawn safety were not computed","archive presence does not prove scene runtime correctness","official Teardown documentation identifies .tde as encrypted .ogg audio; extension classification does not verify decryption or playback"]}
     out.mkdir(parents=True,exist_ok=True)
     (out/(map_id+".json")).write_text(json.dumps(result,ensure_ascii=False,indent=2))
     md=["# Stage A.3 — "+title,"", "Archive bytes: "+str(result["archive"]["bytes"]), "Archive SHA-256: "+result["archive"]["sha256"],"Files: "+str(len(inventory)),"Parsed XML: "+str(sum(x.get("xml_parse")=="ok" for x in inventory)),"Lua files: "+str(len(luas)),"VOX files: "+str(sum(x["format"]=="vox" for x in inventory)),"Reachable XML: "+str(len(reachable)),"Spawnpoints: "+str(len(spawns)),"","## Dependency statuses",""]
