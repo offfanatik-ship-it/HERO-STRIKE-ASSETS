@@ -15,10 +15,14 @@ def check(scene,label):
     if not np.allclose(transformed[0].bounds,baked,atol=2e-4):
         raise AssertionError("Baked scene bounds changed while rebuilding GLB scene")
     lod_counts={}
+    source_textured=sum(getattr(mesh.visual,"kind",None)=="texture" for _,mesh in meshes)
     for budget in (150000,75000,35000,12000):
         lod_scene,triangles=build_lod_scene(meshes,budget)
         if triangles>budget: raise AssertionError(f"LOD budget exceeded: {triangles}>{budget}")
-        lod_counts[str(budget)]=triangles
+        lod_textured=sum(getattr(mesh.visual,"kind",None)=="texture" for mesh in lod_scene.geometry.values())
+        if source_textured and lod_textured!=source_textured:
+            raise AssertionError(f"LOD texture visuals lost: {lod_textured} != {source_textured}")
+        lod_counts[str(budget)]={"triangles":triangles,"textured_meshes":lod_textured}
     with tempfile.TemporaryDirectory() as td:
         target=Path(td)/"roundtrip.glb"
         transformed[0].export(target)
@@ -30,6 +34,7 @@ def check(scene,label):
     print("  raw geometry bounds (node transforms omitted):",raw_bounds.tolist())
     print("  scene/world bounds:",baked.tolist())
     print("  world-space triangle count:",sum(len(m.faces) for _,m in meshes))
+    print("  source textured meshes:",source_textured)
     if "lod_counts" in locals(): print("  LOD face budgets:",lod_counts)
 
 def synthetic():
