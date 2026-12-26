@@ -4,15 +4,17 @@
 
 Repository: Settings -> Secrets and variables -> Actions -> New repository secret.
 
-Create these five secrets (never commit their values):
+Create these six secrets (never commit their values):
 
 - `NEON_ENDPOINT`: `https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech`
 - `NEON_REGION`: `eu-central-1`
-- `NEON_ACCESS_KEY_ID`: Neon Object Storage S3 access key ID
-- `NEON_SECRET_ACCESS_KEY`: matching S3 secret access key
+- `NEON_READ_ACCESS_KEY_ID`: access key ID for a dedicated `storage:read` credential
+- `NEON_READ_SECRET_ACCESS_KEY`: matching read-only secret access key
+- `NEON_WRITE_ACCESS_KEY_ID`: access key ID for a dedicated `storage:write` credential
+- `NEON_WRITE_SECRET_ACCESS_KEY`: matching write-only secret access key
 - `NEON_BUCKET`: `hero-strike-assets`
 
-In Neon Console, open the project and the branch that owns the `hero-strike-assets` bucket, then open Storage / Object Storage credentials (S3 credentials). Create or reveal the branch S3 credential pair there. Copy the access key ID and secret into the two GitHub Secrets. Do not paste credentials into chat, workflow YAML, repository files, or issue comments. If the console does not offer a dedicated credential with a restricted policy, treat the branch credential as broad branch-level access.
+In Neon Console, open the project and the branch that owns the `hero-strike-assets` bucket, then open Storage / Object Storage credentials (S3 credentials). Under Settings -> Credentials, create two credentials on this branch: one with only `storage:read`, and one with only `storage:write`. Copy each credential's access key ID and secret into the corresponding GitHub Secrets. Neon credentials are branch-scoped; the read credential cannot write and the write credential cannot read, but each scope applies to all objects/buckets on that branch, not individual keys or prefixes. Do not paste credentials into chat, workflow YAML, repository files, or issue comments. If the console does not offer a dedicated credential with a restricted policy, treat the branch credential as broad branch-level access.
 
 The endpoint and region above were returned by Neon for branch `br-nameless-rain-bhco6dxt`. Do not substitute a different branch's endpoint or credentials.
 
@@ -20,7 +22,7 @@ The endpoint and region above were returned by Neon for branch `br-nameless-rain
 
 Open Actions -> Convert and publish maps -> Run workflow. The first job step checks only whether each secret is non-empty and masks values using GitHub's `::add-mask::` command. It never prints credential contents. A missing value causes a clear error naming the missing secret mapping, not its value.
 
-The workflow uses GitHub's `secrets.*` expressions only. The S3 client is configured with path-style addressing, which Neon requires. Source archives are downloaded from the bucket and generated objects are uploaded under `maps/<map_id>/`.
+The workflow uses GitHub's `secrets.*` expressions only. It uses the read-only credential for source downloads and the write-only credential for uploads. The S3 client is configured with path-style addressing, which Neon requires. Source archives are downloaded from the bucket and generated objects are uploaded under `maps/<map_id>/`.
 
 ## Run and inspect
 
@@ -40,4 +42,4 @@ This is intentional: no source GLB is relabelled as high/medium/low/collision, a
 
 ## Permission scope note
 
-Neon's S3 credentials are branch-scoped; the standard S3 credential does not enforce per-prefix read/write ACLs for just the three source objects and `maps/`. Keep the credential in GitHub Secrets, use a dedicated Neon branch/bucket for this pipeline where practical, and rotate it if exposed. If strict per-object least privilege is mandatory, use a narrowly scoped upload broker or presigned object operations rather than claiming the branch credential has prefix-level restrictions.
+Neon supports separate `storage:read` and `storage:write` credential scopes. This workflow uses two credentials so download and upload capabilities are separated. Neon credentials are branch-scoped and apply across the branch's buckets/objects; they cannot be restricted to only the three source keys and `maps/` prefix. Use a dedicated branch for the pipeline where practical, and rotate credentials if exposed.
