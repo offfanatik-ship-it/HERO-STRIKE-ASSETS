@@ -109,12 +109,17 @@ def vox_audit(data):
     return r
 
 def extract_path(value):
-    """Return a path token only; avoid treating scalar material/texture parameters as paths."""
+    """Extract a Teardown path, preserving spaces and stopping at the actual file extension."""
     v=value.strip().replace("\\","/")
-    m=re.search(r"(?:MOD|BUILT-IN|LEVEL)/[^\s\"']+",v)
-    if m: return m.group(0).rstrip(",;)")
+    ext=r"(?:xml|vox|lua|png|jpe?g|dds|ogg|tga|wav|glb|gltf|tde)"
+    m=re.search(r"((?:MOD|BUILT-IN|LEVEL)/.*?\."+ext+r"(?::[A-Za-z0-9_.-]+)?)",v,re.IGNORECASE)
+    if m: return m.group(1).rstrip(",;)")
+    m=re.search(r"(?:instance|brush|file|path)=([^,]+)",v,re.IGNORECASE)
+    if m:
+        candidate=m.group(1).strip().strip("\"'")
+        if PurePosixPath(candidate).suffix.lower() in EXTS: return candidate
     if v.startswith(("../","./","/")) and PurePosixPath(v).suffix.lower() in EXTS: return v
-    if "/" in v and PurePosixPath(v).suffix.lower() in EXTS: return v
+    if v.startswith(("MOD/","BUILT-IN/","LEVEL/")): return v.rstrip(",;)")
     return None
 
 def resolve(value,source,files):
@@ -199,7 +204,17 @@ def audit(path,map_id,title,out):
                 else:
                     candidate=extract_path(v)
                     if candidate:
-                        status=resolve(candidate,src,aliases); edge={"source":src,"element":node.tag,"attribute":original,"value":candidate,**status}; deps.append(edge)
+                        selector=None
+                        if ":" in candidate:
+                            base,tail=candidate.rsplit(":",1)
+                            if PurePosixPath(base).suffix.lower()==".vox":
+                                candidate=base; selector=tail
+                        status=resolve(candidate,src,aliases)
+                        edge={"source":src,"element":node.tag,"attribute":original,"value":candidate,**status}
+                        if selector:
+                            edge["object_selector"]=selector
+                            symbolic.append({"source":src,"element":node.tag,"attribute":original,"object_selector":selector,"vox_file":candidate})
+                        deps.append(edge)
                         if status["status"]=="present" and status.get("resolved","").lower().endswith(".xml"): edges[src].append(status["resolved"])
             if node.tag.lower()=="spawnpoint":
                 spawns.append({"source":src,"parents":[{"element":a.tag,"pos":a.attrib.get("pos"),"rot":a.attrib.get("rot"),"scale":a.attrib.get("scale")} for a in anc],"pos":attrs.get("pos"),"rot":attrs.get("rot"),"world_computed":False,"safe":None})
