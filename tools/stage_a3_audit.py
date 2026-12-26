@@ -231,11 +231,26 @@ def audit(path,map_id,title,out):
         for k in list(files):
             parts=PurePosixPath(k).parts
             if len(parts)>1: aliases.setdefault("/".join(parts[1:]),files[k])
-    deps=[]; symbolic=[]; spawns=[]; lua_sites=[]; dynamic=[]
+    deps=[]; symbolic=[]; spawns=[]; lua_sites=[]; dynamic=[]; scene_nodes=[]
     edges=defaultdict(list)
+    scene_tags={"vox","voxbox","instance","brush","spawnpoint","location","rope","joint","compound","environment","voxscript","script"}
+    def raw_transform(node,mapping):
+        attrs={mapping.get(k,k):v for k,v in node.attrib.items()}
+        return {k:attrs[k] for k in ("pos","rot","scale") if k in attrs}
     for src,(root,mapping) in xmls.items():
         def visit(node,anc):
             attrs=dict(node.attrib)
+            tag=str(node.tag)
+            if tag.lower() in scene_tags:
+                chain=[]
+                for parent in anc:
+                    p_attrs={mapping.get(k,k):v for k,v in parent.attrib.items()}
+                    chain.append({"tag":str(parent.tag),"name":p_attrs.get("name"),"transform":raw_transform(parent,mapping)})
+                chain.append({"tag":tag,"name":mapping.get("name","name") in attrs and attrs.get(mapping.get("name","name")) or attrs.get("name"),"transform":raw_transform(node,mapping)})
+                resource={mapping.get(k,k):v for k,v in attrs.items() if mapping.get(k,k).lower() in {"file","path","instance","vox","model","script"}}
+                scene_nodes.append({"source_file":src,"element":tag,"name":chain[-1]["name"],"resource_attributes":resource,
+                    "local_transform_raw":chain[-1]["transform"],"ancestor_chain_raw":chain,
+                    "composed_transform":None,"world_transform_status":"requires_exact_source_engine_calibration"})
             for k,v in attrs.items():
                 original=mapping.get(k,k)
                 if original=="object": symbolic.append({"source":src,"element":node.tag,"value":v})
@@ -308,10 +323,16 @@ def audit(path,map_id,title,out):
     unique_map={}
     for item in deps: unique_map[(item["value"],item["status"],item.get("resolved"))]=item
     counts=dict(Counter(x["status"] for x in unique_map.values()))
-    result={"id":map_id,"title":title,"archive":{"name":path.name,"bytes":path.stat().st_size,"sha256":sha(path.read_bytes()),"files":len(inventory)},"inventory":inventory,"dependency_counts":counts,"dependency_occurrence_counts":occurrence_counts,"unique_dependency_count":len(unique_map),"dependencies":deps,"symbolic_object_names":symbolic,"root_xml_files":root_xml,"xml_entries":entries,"static_xml_reachable":sorted(reachable),"static_instance_cycles":cycles,"lua_call_sites":lua_sites,"lua_dynamic_candidates":dynamic,"spawnpoints":spawns,"limitations":["static references only; Lua was not executed","BUILT-IN resources require matching source engine","world transforms and spawn safety were not computed","archive presence does not prove scene runtime correctness","official Teardown documentation identifies .tde as encrypted .ogg audio; extension classification does not verify decryption or playback"]}
+    result={"id":map_id,"title":title,"archive":{"name":path.name,"bytes":path.stat().st_size,"sha256":sha(path.read_bytes()),"files":len(inventory)},"inventory":inventory,"dependency_counts":counts,"dependency_occurrence_counts":occurrence_counts,"unique_dependency_count":len(unique_map),"dependencies":deps,"symbolic_object_names":symbolic,"root_xml_files":root_xml,"xml_entries":entries,"static_xml_reachable":sorted(reachable),"static_instance_cycles":cycles,"lua_call_sites":lua_sites,"lua_dynamic_candidates":dynamic,"spawnpoints":spawns,"scene_transform_nodes":scene_nodes,"scene_transform_count":len(scene_nodes),"world_transforms_approved":False,"limitations":["static references only; Lua was not executed","BUILT-IN resources require matching source engine","world transforms and spawn safety were not computed","archive presence does not prove scene runtime correctness","official Teardown documentation identifies .tde as encrypted .ogg audio; extension classification does not verify decryption or playback"]}
     out.mkdir(parents=True,exist_ok=True)
     (out/(map_id+".json")).write_text(json.dumps(result,ensure_ascii=False,indent=2))
-    md=["# Stage A.3 — "+title,"", "Archive bytes: "+str(result["archive"]["bytes"]), "Archive SHA-256: "+result["archive"]["sha256"],"Files: "+str(len(inventory)),"Parsed XML: "+str(sum(x.get("xml_parse")=="ok" for x in inventory)),"Lua files: "+str(len(luas)),"VOX files: "+str(sum(x["format"]=="vox" for x in inventory)),"Reachable XML: "+str(len(reachable)),"Spawnpoints: "+str(len(spawns)),"","## Dependency statuses",""]
+    (out/(map_id+"-scene-transforms.json")).write_text(json.dumps({
+        "map_id":map_id,"source_count":len(xmls),"node_count":len(scene_nodes),
+        "world_transforms_approved":False,
+        "policy":"Raw source transforms only. No composed transforms or spawn approval until calibrated against the exact Teardown build.",
+        "nodes":scene_nodes
+    },ensure_ascii=False,indent=2))
+    md=["# Stage A.3 — "+title,"", "Archive bytes: "+str(result["archive"]["bytes"]), "Archive SHA-256: "+result["archive"]["sha256"],"Files: "+str(len(inventory)),"Parsed XML: "+str(sum(x.get("xml_parse")=="ok" for x in inventory)),"Lua files: "+str(len(luas)),"VOX files: "+str(sum(x["format"]=="vox" for x in inventory)),"Reachable XML: "+str(len(reachable)),"Spawnpoints: "+str(len(spawns)),"Scene transform nodes: "+str(len(scene_nodes)),"World transforms approved: no","","## Dependency statuses",""]
     md += ["- "+k+": "+str(v) for k,v in sorted(counts.items())]
     md += ["","## Limitations",""]+["- "+x for x in result["limitations"]]
     (out/(map_id+".md")).write_text("\n".join(md)+"\n")
