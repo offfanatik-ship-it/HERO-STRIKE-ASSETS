@@ -5,6 +5,10 @@ config_version=5
 config/name="Hero Strike 5V5"
 run/main_scene="res://MainMenu.tscn"
 
+[autoload]
+
+Settings="*res://Settings.gd"
+
 [config]
 
 features=PackedStringArray("4.8", "GL Compatibility")
