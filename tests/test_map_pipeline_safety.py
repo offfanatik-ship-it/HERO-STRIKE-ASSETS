@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from map_pipeline import vox_asset_to_glb
+from map_pipeline import vox_asset_to_glb, build_scene_inventory
 
 def _vox_string(value):
     data = value.encode("utf-8")
@@ -100,6 +100,21 @@ class MapPipelineSafetyTests(unittest.TestCase):
             self.assertTrue(report["probe_only"])
             self.assertFalse(report["world_transform_approved"])
             self.assertFalse((root / "manifest.json").exists())
+
+
+    def test_pipeline_inventories_all_xml_and_records_rtf_mislabel(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "factory-new-year"
+            root.mkdir()
+            (root / "main1.xml").write_text('<scene><group pos="1 2 3"><vox file="asset.vox" 2_Dirt="grass"/></group></scene>', encoding="utf-8")
+            (root / "broken.xml").write_bytes(b'{\\rtf1}')
+            report = build_scene_inventory(root, root / "out" / "scene_inventory.json")
+            self.assertEqual(report["xml_files_found"], 2)
+            self.assertEqual(report["xml_files_parsed"], 1)
+            self.assertEqual(report["geometry_and_spawn_node_count"], 1)
+            self.assertFalse(report["world_transforms_approved"])
+            self.assertEqual(report["xml_parse_failures"][0]["classification"], "rtf_mislabeled_as_xml")
+            self.assertTrue((root / "out" / "scene_inventory.json").exists())
 
     def test_converter_does_not_claim_manifest_or_upload_on_failed_scene(self):
         node = function("convert")
