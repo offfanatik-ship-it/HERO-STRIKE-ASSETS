@@ -55,7 +55,7 @@ def inventory_vox_resources(root_dir: Path, dependency_graph: dict):
         for ref in source.get("references", []):
             requested = str(ref.get("requested", ""))
             resolved = ref.get("resolved")
-            looks_like_vox = Path(requested.replace("\\\\", "/")).suffix.lower() == ".vox"
+            looks_like_vox = Path(requested.replace("\\", "/")).suffix.lower() == ".vox"
             if not looks_like_vox:
                 continue
             row = {
