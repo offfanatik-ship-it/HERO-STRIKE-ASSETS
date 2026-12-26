@@ -42,7 +42,17 @@ class MapPipelineSafetyTests(unittest.TestCase):
         self.assertTrue(any("XML scene placement adapter is not yet validated" in msg for msg in messages),
                         "must refuse to publish geometry with unverified scene transforms")
 
-    def test_converter_does_not_claim_manifest_or_upload_on_failed_scene(self):
+
+    def test_stage_a3_audit_download_attempts_are_bounded(self):
+        audit_source = (ROOT / "tools" / "stage_a3_audit.py").read_text(encoding="utf-8")
+        audit_tree = ast.parse(audit_source)
+        main_node = next(n for n in audit_tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
+        main_source = ast.get_source_segment(audit_source, main_node)
+        self.assertIn("for attempt in range(3):", main_source)
+        self.assertIn("if attempt<2:", main_source)
+        self.assertIn("if throttled:", main_source)
+        self.assertIn("did not issue a public GET", main_source)
+\n    def test_converter_does_not_claim_manifest_or_upload_on_failed_scene(self):
         node = function("convert")
         calls = [n.func.id for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
         self.assertIn("vox_asset_to_glb", calls)
