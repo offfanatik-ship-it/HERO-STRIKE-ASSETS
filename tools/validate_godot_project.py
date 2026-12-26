@@ -28,6 +28,7 @@ project_file = PROJECT / "project.godot"
 scene_file = PROJECT / "MainMenu.tscn"
 menu_script = PROJECT / "MainMenu.gd"
 settings_script = PROJECT / "Settings.gd"
+cloud_script = PROJECT / "CloudMapService.gd"
 raw_background = PROJECT / "UI" / "Backgrounds" / "menu_bg_raw.png"
 final_background = PROJECT / "UI" / "Backgrounds" / "menu_bg_final.png"
 presets_file = PROJECT / "export_presets.cfg"
@@ -41,6 +42,7 @@ project_text = read(project_file)
 scene_text = read(scene_file)
 menu_text = read(menu_script)
 settings_text = read(settings_script)
+cloud_text = read(cloud_script)
 presets_text = read(presets_file)
 validation_text = read(validation_workflow)
 build_text = read(build_workflow)
@@ -52,10 +54,16 @@ check("Godot project file exists", project_file.is_file())
 check("Main menu scene exists", scene_file.is_file())
 check("Main menu script exists", menu_script.is_file())
 check("Settings autoload script exists", settings_script.is_file())
+check("Cloud map service script exists", cloud_script.is_file())
 check("Raw background is retained", raw_background.is_file())
 check("Required final menu background exists", final_background.is_file())
 check('MainMenu is configured as startup scene', 'run/main_scene="res://MainMenu.tscn"' in project_text)
 check("Settings autoload is registered", 'Settings="*res://Settings.gd"' in project_text)
+check("Cloud map service autoload is registered", 'CloudMapService="*res://CloudMapService.gd"' in project_text)
+check("Cloud service fetches the published manifest", "HERO-STRIKE-ASSETS/manifest.json" in cloud_text)
+check("Cloud downloads validate HTTPS, size and SHA-256", 'begins_with("https://")' in cloud_text and "_sha256_file" in cloud_text and "expected_size" in cloud_text)
+check("ZIP extraction rejects unsafe paths", "_safe_zip_path" in cloud_text and "rename_absolute" in cloud_text)
+check("Map menu exposes cloud catalog and progress", "CloudMapService.catalog" in menu_text and "download_progress.connect" in menu_text and "СКАЧАТЬ:" in menu_text)
 check("Main menu scene references its script", 'path="res://MainMenu.gd"' in scene_text)
 check("Main menu uses the final reference artwork", 'res://UI/Backgrounds/menu_bg_final.png' in menu_text)
 check("Menu uses a 16:9 AspectRatioContainer with FIT", "AspectRatioContainer.new()" in menu_text and "aspect.ratio = 16.0 / 9.0" in menu_text and "AspectRatioContainer.STRETCH_FIT" in menu_text)
