@@ -100,13 +100,13 @@ func _add_artwork_button(button_id: String, callback: Callable) -> void:
 	button.offset_right = 0
 	button.offset_bottom = 0
 	button.resized.connect(_set_button_pivot.bind(button))
-	button.call_deferred("set_pivot_offset", Vector2.ZERO)
 	button.mouse_entered.connect(_animate_button.bind(button, "hover"))
 	button.mouse_exited.connect(_animate_button.bind(button, "release"))
 	button.button_down.connect(_animate_button.bind(button, "press"))
 	button.button_up.connect(_animate_button.bind(button, "release"))
 	button.pressed.connect(callback)
 	_artwork_area.add_child(button)
+	call_deferred("_set_button_pivot", button)
 	_main_buttons.append(button)
 
 
