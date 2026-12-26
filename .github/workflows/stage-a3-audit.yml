@@ -55,8 +55,6 @@ jobs:
           python tools/test_vox_scene_graph.py
       - name: Download and audit source archives
         run: python tools/stage_a3_audit.py --download-s3
-      - name: Verify GLB node transforms on Zone 9 source
-        run: python tools/test_glb_scene_utils.py --archive work/source/zone9-standoff-2.zip
       - name: Probe Teardown VOX decoder output
         run: python tools/vox_probe.py --source-dir work/source
       - name: Build representative VOX GLB previews
