@@ -266,3 +266,31 @@ func _remove_tree(path: String) -> void:
 		name = directory.get_next()
 	directory.list_dir_end()
 	DirAccess.remove_absolute(path)
+
+
+func launch_installed_map(map_id: String) -> bool:
+	if not _valid_id(map_id):
+		operation_failed.emit("Некорректный идентификатор карты.")
+		return false
+	var map_root := RESOURCE_ROOT.path_join(map_id)
+	var manifest_path := map_root.path_join("manifest.json")
+	var scene_path := map_root.path_join("map.tscn")
+	if not FileAccess.file_exists(manifest_path):
+		operation_failed.emit("У карты отсутствует локальный manifest.")
+		return false
+	if not FileAccess.file_exists(scene_path):
+		operation_failed.emit("Архив скачан, но игровая сцена map.tscn ещё не подготовлена конвертером.")
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+	if not parsed is Dictionary or str(parsed.get("id", "")) != map_id:
+		operation_failed.emit("Локальный manifest карты не прошёл проверку.")
+		return false
+	var packed := load(scene_path) as PackedScene
+	if packed == null:
+		operation_failed.emit("Godot не смог загрузить сцену карты.")
+		return false
+	var error := get_tree().change_scene_to_packed(packed)
+	if error != OK:
+		operation_failed.emit("Не удалось открыть сцену карты: %s" % error)
+		return false
+	return true
