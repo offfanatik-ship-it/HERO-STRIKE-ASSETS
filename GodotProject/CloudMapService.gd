@@ -18,6 +18,7 @@ var _manifest_request: HTTPRequest
 var _archive_request: HTTPRequest
 var _active_map: Dictionary = {}
 var _active_zip_path := ""
+var _progress_elapsed := 0.0
 
 func _ready() -> void:
 	_manifest_request = HTTPRequest.new()
@@ -28,7 +29,15 @@ func _ready() -> void:
 	_archive_request.timeout = 0.0
 	add_child(_archive_request)
 	_archive_request.request_completed.connect(_on_archive_completed)
-	_archive_request.request_progress.connect(_on_downloaded_bytes)
+
+
+func _process(delta: float) -> void:
+	if _active_map.is_empty() or _archive_request.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+		return
+	_progress_elapsed += delta
+	if _progress_elapsed >= 0.25:
+		_progress_elapsed = 0.0
+		_on_downloaded_bytes(_archive_request.get_downloaded_bytes(), _archive_request.get_body_size())
 
 
 func refresh_catalog() -> void:
