@@ -46,13 +46,33 @@ jobs:
           . .venv/bin/activate
           python -m pip install --upgrade pip
           pip install -r tools/requirements-maps.txt
-      - name: Download source archives from Neon (read)
+      - name: Restore verified source ZIP cache
+        id: source-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: work/source
+          key: hero-strike-source-zips-v1-4847fd5aa44e1359596ca8804f437b78da0347d8b5a8a91d1cee5690efa996ad-c2ed1c5d78d6ff62a6777aeeaf5931e3ca0f7ed683f499d7a31cdb310de8defb
+      - name: Download source archives from Neon (sequential, one reader)
         shell: bash
         run: |
           set -euo pipefail
           source .venv/bin/activate
           mkdir -p work/source work/output
+          # map_pipeline iterates the two pinned source keys sequentially and
+          # reuses only files whose exact byte size and SHA-256 match.
           python tools/map_pipeline.py download
+      - name: Save verified source ZIP cache immediately
+        uses: actions/cache/save@v4
+        with:
+          path: work/source
+          key: hero-strike-source-zips-v1-4847fd5aa44e1359596ca8804f437b78da0347d8b5a8a91d1cee5690efa996ad-c2ed1c5d78d6ff62a6777aeeaf5931e3ca0f7ed683f499d7a31cdb310de8defb
+      - name: Preserve verified source ZIPs as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hero-strike-verified-source-zips
+          path: work/source/*.zip
+          if-no-files-found: error
+          retention-days: 90
       - name: Audit, convert and validate
         shell: bash
         run: |
