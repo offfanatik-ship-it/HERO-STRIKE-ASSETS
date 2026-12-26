@@ -374,6 +374,30 @@ def parse_vox_scene_graph(data):
     for node in result["nodes"]:
         if node["kind"]=="nTRN" and node["layer"] not in layer_ids and node["layer"]!=-1:
             result["warnings"].append(f"nTRN {node['id']} references unknown layer {node['layer']}")
+    parent_by_child={}
+    for parent_id,children in edges.items():
+        for child_id in children:
+            parent_by_child.setdefault(child_id,[]).append(parent_id)
+    model_nodes=[]
+    for shape in result["nodes"]:
+        if shape["kind"]!="nSHP":
+            continue
+        chain=[]; current=shape["id"]; seen=set()
+        while parent_by_child.get(current):
+            parent_id=parent_by_child[current][0]
+            if parent_id in seen: break
+            seen.add(parent_id)
+            parent=by_id[parent_id]
+            chain.append({"node_id":parent_id,"kind":parent["kind"],"name":parent.get("name"),
+                          "attributes":parent.get("attributes",{}),
+                          "frames":parent.get("frames",[])})
+            current=parent_id
+        nearest_name=next((x["name"] for x in chain if x["kind"]=="nTRN" and x.get("name")),None)
+        for model in shape.get("models",[]):
+            model_nodes.append({"shape_node_id":shape["id"],"model_id":model["model_id"],
+                "object_name":nearest_name or shape.get("name") or f"nSHP_{shape['id']}",
+                "transform_chain":chain})
+    result["model_nodes"]=model_nodes
     result["scene_graph"]={"roots":roots,"edges":edges,"node_count":len(ids),"cycle_count":len(cycles),
         "hierarchy_valid":not any("references missing child" in x or "cycle" in x for x in result["errors"])}
     result["transform_policy"]="parsed only; no translation, rotation, pivot, layer visibility, or axis conversion applied"
