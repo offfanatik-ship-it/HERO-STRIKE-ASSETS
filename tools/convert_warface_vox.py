@@ -116,7 +116,7 @@ def convert(zip_path, map_xml, output):
         if not map_entry:
             raise FileNotFoundError(f"map XML not found: {map_xml}")
         root_dir = map_entry.rsplit("/", 1)[0]
-        models, placements, model_placements, unresolved, unsupported = {}, [], [], Counter(), Counter()
+        models, placements, model_placements, unresolved, unsupported = {}, [], [], [], Counter()
 
         def local_transform(a):
             # Preserve source values exactly. Composition order is game-specific and
