@@ -8,7 +8,7 @@ def run():
     assert meta["occupied_voxels"]==1 and meta["surface_quads"]==6 and meta["triangles"]==12
     assert np.allclose(scene.bounds,[[0,0,0],[1,1,1]])
     red=next(iter(scene.geometry.values())).visual.material
-    assert np.allclose(red.baseColorFactor,[1.0,0.0,0.0,1.0])
+    assert np.allclose(red.baseColorFactor,[255,0,0,255])
     assert red.metallicFactor==0.0 and red.roughnessFactor==1.0 and red.alphaMode=="OPAQUE"
     normals=np.round(np.unique(np.round(np.vstack([m.face_normals for m in scene.geometry.values()]),5),axis=0),5)
     assert len(normals)==6
