@@ -71,3 +71,47 @@ jobs:
             exit 1
           fi
           echo "Godot import and main-scene startup completed without logged errors."
+
+      - name: Download and inspect Warface archive from Dropbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 2 \
+            'https://www.dropbox.com/scl/fi/xwftwyg5vb4i80jm52efh/fanatik-Off-Warface.zip?rlkey=3wkz876eg175tbn7165583n48&dl=1' \
+            --output /tmp/warface.zip
+          test "$(stat -c%s /tmp/warface.zip)" -gt 1000000
+          stat -c 'size_bytes=%s' /tmp/warface.zip
+          sha256sum /tmp/warface.zip | tee /tmp/warface-sha256.txt
+          python3 - <<'PY' | tee /tmp/warface-zip-report.txt
+          import zipfile, pathlib
+          p='/tmp/warface.zip'
+          with zipfile.ZipFile(p) as z:
+              infos=z.infolist()
+              bad=z.testzip()
+              print(f'zip_entries={len(infos)}')
+              print(f'uncompressed_bytes={sum(i.file_size for i in infos)}')
+              print(f'crc_test={"PASS" if bad is None else "FAIL: "+bad}')
+              unsafe=[]
+              for i in infos:
+                  n=i.filename.replace('\\\\','/')
+                  parts=pathlib.PurePosixPath(n).parts
+                  if n.startswith('/') or '..' in parts or ':' in n:
+                      unsafe.append(i.filename)
+              print(f'unsafe_paths={len(unsafe)}')
+              for n in unsafe[:20]: print('UNSAFE:', n)
+              print('--- first 100 entries ---')
+              for i in infos[:100]: print(f'{i.file_size}\\t{i.filename}')
+              print('--- likely map files ---')
+              for i in infos:
+                  if i.filename.lower().endswith(('.xml','.vox','.json','.png','.gltf','.glb','.tscn','.tres')):
+                      print(i.filename)
+          PY
+
+      - name: Upload Warface archive inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: warface-archive-inspection
+          path: |
+            /tmp/warface-sha256.txt
+            /tmp/warface-zip-report.txt
+          retention-days: 7
