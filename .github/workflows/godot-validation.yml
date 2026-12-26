@@ -201,9 +201,9 @@ jobs:
           root = next(n.rsplit('/',1)[0] for n in names if n.endswith('/ffa_widestreet.xml'))
           xml_name = root + '/ffa_widestreet.xml'
           raw = z.read(xml_name).decode('utf-8-sig', errors='replace')
-          fixed = re.sub(r'(?<![A-Za-z0-9_:.-])([0-9][A-Za-z0-9_.:-]*)(\\s*=)', r'attr_\\1\\2', raw)
+          fixed = re.sub(r'(?<![A-Za-z0-9_:.-])([0-9][A-Za-z0-9_.:-]*)(\s*=)', r'attr_\1\2', raw)
           doc = ET.fromstring(fixed)
-          refs = sorted(set(re.findall(r"""[^\\s"'<>]+\\.(?:vox|xml|png|tif|dds)""", raw, re.I)))
+          refs = sorted(set(re.findall(r"""[^\s"'<>]+\.(?:vox|xml|png|tif|dds)""", raw, re.I)))
           missing = []
           for ref in refs:
               candidates = [ref, root + '/' + ref, root + '/' + ref.removeprefix('MOD/')]
@@ -244,8 +244,8 @@ jobs:
                   lod_hits.append(('PATH', n))
               if n.startswith(root + '/') and low.endswith(('.xml','.lua','.json','.txt','.ini')):
                   data = z.read(n).decode('utf-8', errors='ignore')
-                  for m in re.finditer(r'(?i)\\blod\\b|low.?poly|level.?of.?detail', data):
-                      lod_hits.append(('TEXT', n, data[max(0,m.start()-100):m.end()+140].replace('\\n',' ')))
+                  for m in re.finditer(r'(?i)\blod\b|low.?poly|level.?of.?detail', data):
+                      lod_hits.append(('TEXT', n, data[max(0,m.start()-100):m.end()+140].replace('\n',' ')))
                       if len(lod_hits) >= 100: break
           print('LOD_MARKER_HITS=', len(lod_hits))
           for hit in lod_hits[:100]: print('LOD_HIT', hit)
