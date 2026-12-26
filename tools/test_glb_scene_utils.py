@@ -9,7 +9,8 @@ from glb_scene_utils import transformed_meshes, assert_scene_bounds, build_lod_s
 def check(scene,label):
     meshes=transformed_meshes(scene)
     baked=assert_scene_bounds(scene,meshes,atol=2e-4)
-    raw=trimesh.util.concatenate([g.copy() for g in scene.geometry.values() if isinstance(g,trimesh.Trimesh)])
+    raw_geometries=[g for g in scene.geometry.values() if isinstance(g,trimesh.Trimesh)]
+    raw_bounds=np.vstack((np.min([g.bounds[0] for g in raw_geometries],axis=0),np.max([g.bounds[1] for g in raw_geometries],axis=0)))
     transformed=build_lod_scene(meshes,150000)
     if not np.allclose(transformed[0].bounds,baked,atol=2e-4):
         raise AssertionError("Baked scene bounds changed while rebuilding GLB scene")
@@ -21,7 +22,7 @@ def check(scene,label):
             raise AssertionError(f"GLB round-trip bounds mismatch: {loaded.bounds} != {baked}")
     print(f"{label}: PASS")
     print("  geometry nodes:",len(meshes))
-    print("  raw geometry bounds (node transforms omitted):",raw.bounds.tolist())
+    print("  raw geometry bounds (node transforms omitted):",raw_bounds.tolist())
     print("  scene/world bounds:",baked.tolist())
     print("  world-space triangle count:",sum(len(m.faces) for _,m in meshes))
 
