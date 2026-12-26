@@ -246,7 +246,7 @@ def audit(path,map_id,title,out):
                 for parent in anc:
                     p_attrs={mapping.get(k,k):v for k,v in parent.attrib.items()}
                     chain.append({"tag":str(parent.tag),"name":p_attrs.get("name"),"transform":raw_transform(parent,mapping)})
-                chain.append({"tag":tag,"name":mapping.get("name","name") in attrs and attrs.get(mapping.get("name","name")) or attrs.get("name"),"transform":raw_transform(node,mapping)})
+                chain.append({"tag":tag,"name":attrs.get("name"),"transform":raw_transform(node,mapping)})
                 resource={mapping.get(k,k):v for k,v in attrs.items() if mapping.get(k,k).lower() in {"file","path","instance","vox","model","script"}}
                 scene_nodes.append({"source_file":src,"element":tag,"name":chain[-1]["name"],"resource_attributes":resource,
                     "local_transform_raw":chain[-1]["transform"],"ancestor_chain_raw":chain,
