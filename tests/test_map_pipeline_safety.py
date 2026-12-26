@@ -55,8 +55,8 @@ class MapPipelineSafetyTests(unittest.TestCase):
     def test_authenticated_attempts_are_bounded(self):
         node = function("download")
         limits = [n for n in ast.walk(node) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "range"]
-        self.assertTrue(any(len(n.args) == 1 and isinstance(n.args[0], ast.Constant) and n.args[0].value == 3 for n in limits),
-                        "download must cap authenticated GET attempts at three")
+        self.assertTrue(any(len(n.args) == 1 and isinstance(n.args[0], ast.Constant) and n.args[0].value == 2 for n in limits),
+                        "download must cap authenticated GET attempts at two")
 
     def test_source_integrity_is_pinned_before_conversion(self):
         node = function("download")
@@ -81,8 +81,8 @@ class MapPipelineSafetyTests(unittest.TestCase):
         audit_tree = ast.parse(audit_source)
         main_node = next(n for n in audit_tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
         main_source = ast.get_source_segment(audit_source, main_node)
-        self.assertIn("for attempt in range(3):", main_source)
-        self.assertIn("if attempt<2:", main_source)
+        self.assertIn("for attempt in range(2):", main_source)
+        self.assertIn("if attempt<1:", main_source)
         self.assertIn("if throttled:", main_source)
         self.assertIn("did not issue a public GET", main_source)
 
