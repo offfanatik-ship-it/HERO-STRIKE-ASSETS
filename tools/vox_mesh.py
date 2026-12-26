@@ -367,6 +367,7 @@ def vox_models_to_scenes(data, source_name="unnamed.vox"):
                 "shape_node_id": reference.get("shape_node_id"),
                 "object_name": reference.get("object_name") or f"model_{model['model_id']}",
                 "transform_chain_raw": reference.get("transform_chain", []),
+                "transform_candidate_raw_vox_axes": reference.get("transform_candidate"),
                 "transform_policy": "local voxel geometry only; no translation, rotation, pivot, layer visibility, or axis conversion applied",
                 "world_transform_approved": False,
             })
@@ -376,6 +377,7 @@ def vox_models_to_scenes(data, source_name="unnamed.vox"):
                 "scene": local_scene,
                 "metadata": dict(local_scene.metadata),
                 "transform_chain_raw": reference.get("transform_chain", []),
+                "transform_candidate_raw_vox_axes": reference.get("transform_candidate"),
             })
     if not results:
         raise ValueError("VOX archive contains no meshable model references")
