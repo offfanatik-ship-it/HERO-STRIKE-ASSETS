@@ -55,6 +55,7 @@ def main():
     zone=read(out/"stage-a3-index.json")
     transform=read(out/"glb-transform-test.json")
     vox=read(out/"vox-probe.json") or []
+    vox_mesh=read(out/"vox-mesh-probe.json") or []
     z=next(x for x in zone if x["id"]=="zone9-standoff-2")
     glb=next((x for x in z["files"] if x["format"]=="glb"),None)
     glb_json=(glb or {}).get("glb_audit",{}).get("json") or {}
@@ -67,7 +68,7 @@ def main():
     closure={"scope":"Static archive audit; no Lua execution, world-transform calculation, or scene conversion.",
              "maps":maps,"zone9_source":{"archive_bytes":z["archive_bytes"],"archive_sha256":z["archive_sha256"],
              "file_count":len(z["files"]),"glb_file":glb,"transform_test":transform},
-             "rtf_files":rtf,"teardown_tde_audio_files":tde}
+             "rtf_files":rtf,"teardown_tde_audio_files":tde,"vox_mesh_previews":vox_mesh}
     (out/"stage-a3-dependency-closure.json").write_text(json.dumps(closure,ensure_ascii=False,indent=2))
     lua={"maps":[{"id":m["id"],"active_scripts":m["active_lua_scripts"],
           "active_call_sites":m["active_lua_call_sites"],"active_dynamic_candidates":m["active_lua_dynamic_candidates"],
@@ -121,7 +122,7 @@ Teardown XML/VOX world-transform convention remains requires_source_engine. The 
     summary += ["## Special files",
       f"- RTF-with-XML-extension files: {len(rtf)}",
       f"- Teardown .tde audio files: {len(tde)}; official docs describe .tde as encrypted .ogg audio. This audit did not decrypt or play them.",
-      f"- Representative VOX decoder probes: {len(vox)}",""]
+      f"- Representative VOX decoder probes: {len(vox)}",f"- Greedy VOX-to-GLB previews: {len(vox_mesh)}; triangle counts: {[x.get('triangles') for x in vox_mesh]}",""]
     summary += ["## Blocking decisions",
       "- BUILT-IN assets and VoxScripts used by the geometry scenes still require the matching Teardown source-engine data or an explicitly approved replacement.",
       "- XML/VOX axes, units, pivots, rotation order and hierarchy composition remain unverified without a calibration scene measured in the original engine.",
