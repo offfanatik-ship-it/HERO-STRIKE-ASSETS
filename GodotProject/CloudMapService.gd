@@ -26,7 +26,7 @@ func _ready() -> void:
 	_manifest_request.request_completed.connect(_on_manifest_completed)
 	_archive_request = HTTPRequest.new()
 	_archive_request.timeout = 0.0
-		add_child(_archive_request)
+	add_child(_archive_request)
 	_archive_request.request_completed.connect(_on_archive_completed)
 	_archive_request.request_progress.connect(_on_downloaded_bytes)
 
@@ -61,6 +61,7 @@ func _on_manifest_completed(result: int, response_code: int, _headers: PackedStr
 
 
 func download_map(map_id: String) -> void:
+	_active_map = {}
 	if _archive_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
 		operation_failed.emit("Другая загрузка уже выполняется.")
 		return
