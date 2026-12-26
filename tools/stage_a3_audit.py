@@ -164,6 +164,45 @@ def glb_audit(data):
         "textures":len(doc.get("textures",[])),"images":len(doc.get("images",[])),"node_count":len(doc.get("nodes",[])),"mesh_count":len(doc.get("meshes",[])),"primitive_count":sum(len(m.get("primitives",[])) for m in doc.get("meshes",[])),"bin_chunk_bytes":bin_bytes}
     return result
 
+def strip_lua_comments(source):
+    """Remove Lua line/long comments while preserving quoted strings and line numbers."""
+    out=[]; i=0; n=len(source); state="code"; long_close=None
+    while i<n:
+        if state=="line_comment":
+            if source[i]=="\n": out.append("\n"); state="code"
+            else: out.append(" ")
+            i+=1; continue
+        if state in ("long_comment","long_string"):
+            if source.startswith(long_close,i):
+                out.extend(" " for _ in long_close); i+=len(long_close); state="code"; continue
+            ch=source[i]; out.append("\n" if ch=="\n" else " "); i+=1; continue
+        if state in ("single","double"):
+            ch=source[i]; out.append(ch); i+=1
+            if ch=="\\" and i<n:
+                out.append(source[i]); i+=1
+            elif (state=="single" and ch=="'") or (state=="double" and ch=='"'):
+                state="code"
+            continue
+        if source.startswith("--",i):
+            match=re.match(r"--(\[=*\[)",source[i:])
+            if match:
+                opener=match.group(1); equals=opener[1:-1]
+                long_close="]"+equals+"]"; out.extend(" " for _ in opener)
+                i+=2+len(opener); state="long_comment"; continue
+            out.extend("  "); i+=2; state="line_comment"; continue
+        if source[i] in ("'","\""):
+            quote=source[i]; out.append(quote); i+=1
+            state="single" if quote=="'" else "double"; continue
+        if source[i]=="[":
+            match=re.match(r"(\[=*\[)",source[i:])
+            if match:
+                opener=match.group(1); equals=opener[1:-1]
+                long_close="]"+equals+"]"; out.extend(opener); i+=len(opener)
+                state="long_string"; continue
+        out.append(source[i]); i+=1
+    return "".join(out)
+
+
 def audit(path,map_id,title,out):
     inventory=[]; files={}; xmls={}; luas={}
     with zipfile.ZipFile(path) as z:
@@ -183,35 +222,34 @@ def audit(path,map_id,title,out):
                 else:
                     try:
                         clean,mapping=sanitize_xml(data.decode("utf-8-sig"))
-                        root=ET.fromstring(clean); xmls[name]=(root,mapping)
-                        rec.update(xml_parse="ok",xml_root=root.tag,xml_elements=sum(1 for _ in root.iter()),sanitized_attribute_names=mapping)
-                    except Exception as e: rec.update(xml_parse="failed",xml_error=str(e))
-            if name.lower().endswith(".lua"): luas[name]=data.decode("utf-8-sig",errors="replace")
-    aliases=dict(files)
-    roots={PurePosixPath(k).parts[0] for k in files if len(PurePosixPath(k).parts)>1}
-    if len(roots)==1:
-        for k in list(files):
-            parts=PurePosixPath(k).parts
-            if len(parts)>1: aliases.setdefault("/".join(parts[1:]),files[k])
-    deps=[]; symbolic=[]; spawns=[]; lua_sites=[]; dynamic=[]
-    edges=defaultdict(list)
-    for src,(root,mapping) in xmls.items():
-        def visit(node,anc):
-            attrs=dict(node.attrib)
-            for k,v in attrs.items():
-                original=mapping.get(k,k)
-                if original=="object": symbolic.append({"source":src,"element":node.tag,"value":v})
-                else:
-                    candidate=extract_path(v) if original.lower()!="name" else None
-                    if original.lower()=="name" and extract_path(v):
-                        symbolic.append({"source":src,"element":node.tag,"attribute":"name","path_like_label":v})
-                    if candidate:
-                        selector=None
-                        if ":" in candidate:
-                            base,tail=candidate.rsplit(":",1)
-                            if PurePosixPath(base).suffix.lower()==".vox":
-                                candidate=base; selector=tail
-                        status=resolve(candidate,src,aliases)
+    for src,text in luas.items():
+        raw_lines=text.splitlines()
+        code_lines=strip_lua_comments(text).splitlines()
+        for ln,line in enumerate(code_lines,1):
+            raw_line=raw_lines[ln-1] if ln-1<len(raw_lines) else line
+            calls=[m.group(1) for m in CALLS.finditer(line)]
+            if calls: lua_sites.append({"source":src,"line":ln,"calls":calls,"text":raw_line.strip()[:400]})
+            for m in STRINGS.finditer(line):
+                val=m.group(2); candidate=extract_path(val)
+                if candidate:
+                    deps.append({"source":src,"line":ln,"attribute":"lua_literal","value":candidate,**resolve(candidate,src,aliases)})
+            if calls and (".." in line or "string.format" in line or "%s" in line):
+                dynamic.append({"source":src,"line":ln,"calls":calls,"kind":"constructed_resource_candidate","text":raw_line.strip()[:400]})
+            if "GetString" in calls:
+                match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",line)
+                if match:
+                    default_path=extract_path(match.group(3))
+                    if default_path:
+                        dynamic.append({"source":src,"line":ln,"calls":calls,
+                            "kind":"configurable_default_path","default_path":default_path,
+                            "text":raw_line.strip()[:400]})
+            for call in ("LoadSound","LoadLoop","LoadImage","LoadTexture","Spawn"):
+                if call in calls:
+                    match=re.search(r"\b"+call+r"\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)",line)
+                    if match:
+                        dynamic.append({"source":src,"line":ln,"calls":[call],
+                            "kind":"variable_resource_argument","argument":match.group(1),
+                            "text":raw_line.strip()[:400]})
                         edge={"source":src,"element":node.tag,"attribute":original,"value":candidate,**status}
                         if selector:
                             edge["object_selector"]=selector
@@ -294,8 +332,11 @@ def self_test():
     vox=b"VOX "+struct.pack("<I",150)+b"MAIN"+struct.pack("<II",0,len(child))+child
     parsed_vox=vox_audit(vox)
     assert parsed_vox["valid_header"] and parsed_vox["chunk_counts"]["PACK"]==1
-    sample='file = GetString("file", "MOD/Ground/heightmap_22.png", "script png")'
-    match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",sample)
+    sample='file = GetString("file", "MOD/Ground/heightmap_22.png", "script png") -- GetString("fake", "MOD/fake.vox")\n-- LoadSound("comment.ogg")\n--[[ Spawn("hidden.xml") ]]\nLoadImage(file)'
+    clean_lua=strip_lua_comments(sample)
+    assert len(list(CALLS.finditer(clean_lua.splitlines()[0])))==1
+    assert "comment.ogg" not in clean_lua and "hidden.xml" not in clean_lua
+    match=re.search(r"""GetString\s*\(\s*(['"])[^'"]+\1\s*,\s*(['"])(.*?)\2""",clean_lua)
     assert match and extract_path(match.group(3))=="MOD/Ground/heightmap_22.png"
     print("Stage A.3 self-test passed: XML sanitizer, path filtering, VOX chunk bounds, configurable Lua paths")
 
