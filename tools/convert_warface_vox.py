@@ -113,56 +113,105 @@ def convert(zip_path, map_xml, output):
     with zipfile.ZipFile(zip_path) as z:
         idx = archive_index(z)
         map_entry = next((v for k,v in idx.items() if k.endswith("/"+map_xml.casefold()) or k == map_xml.casefold()), None)
-        if not map_entry: raise FileNotFoundError(f"map XML not found: {map_xml}")
+        if not map_entry:
+            raise FileNotFoundError(f"map XML not found: {map_xml}")
         root_dir = map_entry.rsplit("/", 1)[0]
-        seen, models, placements, unresolved, unsupported = set(), {}, [], [], Counter()
-        def visit_xml(entry, parent_transform=None, depth=0):
-            if depth > MAX_XML_DEPTH: raise ValueError("prefab recursion depth limit")
-            if entry in seen: return
-            seen.add(entry)
+        models, placements, model_placements, unresolved, unsupported = {}, [], [], Counter(), Counter()
+
+        def local_transform(a):
+            # Preserve source values exactly. Composition order is game-specific and
+            # deliberately deferred to the Godot adapter rather than guessed here.
+            return {"pos": a.get("pos"), "rot": a.get("rot"), "scale": a.get("scale")}
+
+        def visit_xml(entry, transform_chain=None, stack=None, depth=0, via_instance=None):
+            if transform_chain is None:
+                transform_chain = []
+            if stack is None:
+                stack = set()
+            if depth > MAX_XML_DEPTH:
+                raise ValueError("prefab recursion depth limit")
+            if entry in stack:
+                placements.append({"kind":"prefab_cycle","source":entry,"prefab_path":entry})
+                return
+            stack = set(stack)
+            stack.add(entry)
             doc = normalize_xml(z.read(entry))
-            for el in doc.iter():
+
+            def walk(el, chain):
                 tag = el.tag.casefold()
                 a = attrs(el)
+                local = local_transform(a)
+                next_chain = chain
+                if any(v is not None for v in local.values()):
+                    next_chain = chain + [local]
+
                 if tag in ("vox", "voxbox"):
                     ref = next((v for k,v in a.items() if k.casefold() in ("file","path","vox")), "")
                     if ref:
                         resolved = resolve(idx, root_dir, ref)
-                        if not resolved: unresolved.append({"source":entry,"ref":ref})
-                        elif resolved not in models:
-                            models[resolved] = parse_vox(z.read(resolved))
+                        if not resolved:
+                            unresolved.append({"source":entry,"ref":ref})
+                        else:
+                            if resolved not in models:
+                                models[resolved] = parse_vox(z.read(resolved))
+                            model_placements.append({
+                                "model_path": resolved,
+                                "source_xml": entry,
+                                "source_tag": tag,
+                                "attributes": a,
+                                "transform_chain": next_chain,
+                                "via_instance": via_instance
+                            })
                 elif tag == "instance":
                     ref = next((v for k,v in a.items() if k.casefold()=="file"), "")
                     if ref:
                         resolved = resolve(idx, root_dir, ref)
-                        placements.append({"prefab_ref":ref,"prefab_path":resolved,"attributes":a,"source":entry})
-                        if len(placements) > MAX_INSTANCES: raise ValueError("instance limit exceeded")
-                        if not resolved: unresolved.append({"source":entry,"ref":ref})
+                        placements.append({"kind":"instance","prefab_ref":ref,"prefab_path":resolved,"attributes":a,"source":entry,"transform_chain":next_chain})
+                        if len(placements) > MAX_INSTANCES:
+                            raise ValueError("instance limit exceeded")
+                        if not resolved:
+                            unresolved.append({"source":entry,"ref":ref})
                         elif resolved.casefold().endswith(".xml"):
-                            visit_xml(resolved, depth=depth+1)
+                            visit_xml(resolved, next_chain, stack, depth+1, {"ref":ref,"path":resolved,"attributes":a,"source":entry})
+                    return
                 elif tag in ("spawnpoint","location","environment","water","rope","joint","script"):
-                    placements.append({"kind":tag,"attributes":a,"source":entry})
+                    placements.append({"kind":tag,"attributes":a,"source":entry,"transform_chain":next_chain})
                 elif tag not in ("scene","group","parameters","compound","voxscript"):
                     unsupported[tag] += 1
+
+                for child in list(el):
+                    walk(child, next_chain)
+
+            walk(doc, transform_chain)
+
         visit_xml(map_entry)
         out = {
-            "format":"hero-strike-intermediate-scene-v1",
+            "format":"hero-strike-intermediate-scene-v2",
             "source_map":map_entry,
             "source_archive":PurePosixPath(zip_path).name,
             "prefab_xml_count":sum(1 for p in placements if p.get("prefab_path","").casefold().endswith(".xml")),
             "placements":placements,
+            "model_placements":model_placements,
             "models":{PurePosixPath(k).as_posix():v for k,v in models.items()},
             "unresolved":unresolved,
             "unsupported_xml_tags":dict(unsupported),
             "notes":[
-                "VOX scene graph node payloads are preserved as raw hex in this intermediate stage.",
-                "XML transforms and game-specific material/terrain semantics require a later Godot scene adapter.",
-                "This file is not a playable Godot scene."
+                "Prefab XML is expanded per instance; repeated prefab placements are retained.",
+                "Each VOX occurrence is associated with its source XML and full raw transform chain.",
+                "Euler transform composition and source-game material semantics are not guessed; they require validation in the Godot adapter.",
+                "This output is not yet a playable Godot scene."
             ]
         }
         with open(output,"w",encoding="utf-8") as f:
             json.dump(out,f,ensure_ascii=False,separators=(",",":"))
-        print(json.dumps({"output":output,"models":len(models),"placements":len(placements),"unresolved":len(unresolved),"unsupported_tags":dict(unsupported)},ensure_ascii=False))
+        print(json.dumps({
+            "output":output,
+            "models":len(models),
+            "placements":len(placements),
+            "model_placements":len(model_placements),
+            "unresolved":len(unresolved),
+            "unsupported_tags":dict(unsupported)
+        },ensure_ascii=False))
 
 if __name__ == "__main__":
     ap=argparse.ArgumentParser()
