@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Verify GLB node transforms using the actual Zone 9 source archive or a synthetic scene."""
-import argparse, tempfile, zipfile
+import argparse, json, tempfile, zipfile
 from pathlib import Path
 import numpy as np
 import trimesh
@@ -36,6 +36,13 @@ def check(scene,label):
     print("  world-space triangle count:",sum(len(m.faces) for _,m in meshes))
     print("  source textured meshes:",source_textured)
     if "lod_counts" in locals(): print("  LOD face budgets:",lod_counts)
+    if not label.startswith("synthetic"):
+        out=Path("work/stage-a3")
+        out.mkdir(parents=True,exist_ok=True)
+        report={"source":label,"geometry_nodes":len(meshes),"raw_geometry_bounds_without_node_transforms":raw_bounds.tolist(),
+                "world_bounds_with_node_transforms":baked.tolist(),"world_space_triangles":sum(len(m.faces) for _,m in meshes),
+                "source_textured_meshes":source_textured,"lod_budgets":lod_counts}
+        (out/"glb-transform-test.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
 
 def synthetic():
     scene=trimesh.Scene()
