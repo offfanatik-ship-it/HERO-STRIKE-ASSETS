@@ -22,18 +22,22 @@ TITLES = {
 BUDGETS = {"high": 150000, "medium": 75000, "low": 35000}
 SCALE = 1.0
 
-def s3():
-    required = ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_ENDPOINT_URL_S3", "AWS_REGION", "NEON_BUCKET"]
+def s3(access="read"):
+    key_id = os.getenv(f"NEON_{access.upper()}_ACCESS_KEY_ID")
+    secret = os.getenv(f"NEON_{access.upper()}_SECRET_ACCESS_KEY")
+    required = ["AWS_ENDPOINT_URL_S3", "AWS_REGION", "NEON_BUCKET"]
     missing = [k for k in required if not os.getenv(k)]
+    if not key_id: missing.append(f"NEON_{access.upper()}_ACCESS_KEY_ID")
+    if not secret: missing.append(f"NEON_{access.upper()}_SECRET_ACCESS_KEY")
     if missing:
         raise RuntimeError("Missing GitHub Secrets mapped to: " + ", ".join(missing))
     return boto3.client("s3", endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],
         region_name=os.environ["AWS_REGION"],
-        aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
-        aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"])
+        aws_access_key_id=key_id,
+        aws_secret_access_key=secret)
 
 def download():
-    client = s3()
+    client = s3("read")
     for mid, key in SOURCES.items():
         dest = ROOT / "source" / SOURCES[mid]
         dest.parent.mkdir(parents=True, exist_ok=True)
