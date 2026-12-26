@@ -373,7 +373,7 @@ def main():
         s3=boto3.client("s3",config=Config(
             s3={"addressing_style":"path"},
             retries={"mode":"standard","total_max_attempts":1},
-            connect_timeout=20,read_timeout=180,max_pool_connections=2),
+            connect_timeout=15,read_timeout=60,max_pool_connections=2),
             endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],
             region_name=os.environ["AWS_REGION"],
             aws_access_key_id=os.environ["NEON_READ_ACCESS_KEY_ID"],
@@ -407,7 +407,7 @@ def main():
                     return max(0,int((dt-datetime.now(timezone.utc)).total_seconds()))
                 except Exception: return None
         def wait(attempt,server_delay=None):
-            delay=min(60*(2**attempt),300)
+            delay=min(30*(2**attempt),60)
             delay=min(600,max(delay,server_delay or 0))
             delay=int(delay*random.uniform(0.9,1.1))
             print(f"Neon backoff: {delay}s",flush=True)
@@ -423,9 +423,9 @@ def main():
             print("Downloading exact source object:",key,flush=True)
             last_error=None
             throttled=False
-            for attempt in range(3):
+            for attempt in range(2):
                 try:
-                    print(f"Authenticated S3 GET {attempt+1}/3: {key}",flush=True)
+                    print(f"Authenticated S3 GET {attempt+1}/2: {key}",flush=True)
                     response=s3.get_object(Bucket=bucket,Key=key)
                     remote=int(response.get("ContentLength",-1))
                     if remote!=size:
@@ -455,19 +455,19 @@ def main():
                     headers=meta_data.get("HTTPHeaders",{}) or {}
                     throttled=code.lower() in {"slowdown","throttling","throttlingexception","requestlimitexceeded"} or status in (429,503)
                     print(f"Neon GET failed: code={code or type(exc).__name__} http={status} throttled={throttled}",flush=True)
-                    if attempt<2:
+                    if attempt<1:
                         if throttled: wait(attempt,retry_after(headers))
                         else: time.sleep(min(10*(attempt+1),30))
             if last_error is not None:
                 if throttled:
-                    raise RuntimeError(f"Neon is throttling {key}; stopped after four bounded authenticated attempts and did not issue a public GET to the same endpoint.") from last_error
+                    raise RuntimeError(f"Neon is throttling {key}; stopped after two bounded authenticated attempts and did not issue a public GET to the same endpoint.") from last_error
                 public_url=endpoint+"/"+quote(bucket,safe="")+"/"+quote(key,safe="/")
                 for attempt in range(2):
                     try:
                         print(f"Public-read credential fallback {attempt+1}/2: {key}",flush=True)
                         h=hashlib.sha256(); written=0
                         request=Request(public_url,headers={"User-Agent":"HERO-STRIKE-map-builder/1.3"})
-                        with urlopen(request,timeout=180) as response, dest.open("wb") as stream:
+                        with urlopen(request,timeout=60) as response, dest.open("wb") as stream:
                             remote=int(response.headers.get("Content-Length","-1"))
                             if remote!=size: raise RuntimeError(f"Public Content-Length mismatch: {remote} != {size}")
                             while True:
