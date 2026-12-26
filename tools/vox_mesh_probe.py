@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 from midvoxio.voxio import get_vox
-from vox_mesh import vox_index_array_to_scene, parse_vox_metadata
+from vox_mesh import vox_index_array_to_scene, parse_vox_metadata, parse_vox_scene_graph
 
 SAMPLES={
  "Factory_New_Year.zip":["assets/industrial/beams.vox","assets/industrial/concrete_hangar_wall.vox"],
@@ -48,31 +48,39 @@ def main():
                 raw=z.read(name)
                 local=Path(td)/"source.vox"; local.write_bytes(raw)
                 vox=get_vox(str(local))
-                palette=vox.palettes[0]
-                materials={}
-                for material in vox.materials:
-                    material_id=material.id[0] if isinstance(material.id,tuple) else material.id
-                    materials[int(material_id)]=dict(material.dic)
+                raw_graph=parse_vox_scene_graph(raw)
+                if raw_graph["errors"]:
+                    raise RuntimeError("Raw VOX scene graph errors: "+repr(raw_graph["errors"][:8]))
+                raw_palette=raw_graph["palette_rgba"][:255]
+                if not raw_palette:
+                    raise RuntimeError("VOX has no RGBA palette chunk")
+                palette=np.asarray(raw_palette,dtype=np.uint8)
+                materials={int(x["id"]):dict(x["properties"]) for x in raw_graph["materials"]}
                 named=[]
-                for shape in vox.nshps:
-                    object_name=shape.node_attr.get("_name",f"nSHP_{shape.node_id}")
-                    for model in shape.models:
-                        named.append({"name":object_name,"node_id":shape.node_id,"model_id":int(model.id),"attributes":dict(model.attr_dic)})
-                model_count=len(vox.voxels)
-                full_model_count=len(vox.full_vox)
+                for shape in raw_graph["nodes"]:
+                    if shape["kind"]!="nSHP": continue
+                    object_name=shape.get("name") or f"nSHP_{shape['id']}"
+                    for model in shape["models"]:
+                        named.append({"name":object_name,"node_id":shape["id"],
+                            "model_id":int(model["model_id"]),"attributes":dict(model["attributes"])})
+                model_count=len(raw_graph["models"])
                 vm=parse_vox_metadata(raw)
-                custom_palette=vm.get("palette_rgba",[])[:len(palette)]
-                palette_matches_custom=(custom_palette==[list(x) for x in palette])
-                common={"archive":archive,"source":name,"vox_metadata":vm,"named_models":named,
-                        "model_count":model_count,"full_vox_model_count":full_model_count,
+                palette_matches_custom=(raw_palette==vm.get("palette_rgba",[])[:255])
+                graph_summary={k:v for k,v in raw_graph.items() if k!="models"}
+                graph_summary["models"]=[{k:v for k,v in m.items() if k!="voxels"} for m in raw_graph["models"]]
+                common={"archive":archive,"source":name,"vox_metadata":vm,"vox_scene_graph":graph_summary,
+                        "named_models":named,"model_count":model_count,
                         "material_table_size":len(materials),"palette_matches_custom_parser":palette_matches_custom}
-                # Build one specifically named object to verify object selection and local geometry.
                 preferred=PREFERRED.get(Path(name).name)
                 selected=next((x for x in named if x["name"]==preferred),None)
                 if selected is None and named: selected=named[0]
-                if selected and 0<=selected["model_id"]<len(vox.full_vox):
-                    model_id=selected["model_id"]
-                    grid=vox.full_vox[model_id]
+                if selected and 0<=selected["model_id"]<model_count:
+                    model=raw_graph["models"][selected["model_id"]]
+                    dims=model["size"]
+                    grid=np.zeros(dims,dtype=np.uint8)
+                    records=model["voxels"]
+                    if records.size:
+                        grid[records[:,0],records[:,1],records[:,2]]=records[:,3]
                     scene,meta=vox_index_array_to_scene(grid,palette,materials,name+"::"+selected["name"])
                     used=[int(x) for x in np.unique(grid[grid>0])]
                     type_counts=Counter(materials.get(i,{}).get("_type","_diffuse") for i in used)
@@ -81,24 +89,12 @@ def main():
                     meta["material_id_range"]=[min(materials),max(materials)] if materials else None
                     meta.update(common)
                     target=out/(Path(name).stem+"_"+safe(selected["name"])+".glb")
-                    results.append(export_preview(scene,target,meta,archive,name,raw,selected["name"],model_id,model_count,
-                        "raw nSHP model-local grid; nTRN/nGRP transforms intentionally not applied"))
+                    results.append(export_preview(scene,target,meta,archive,name,raw,selected["name"],
+                        selected["model_id"],model_count,
+                        "raw XYZI model-local grid; scene graph parsed independently; transforms intentionally not applied"))
                 else:
                     results.append({**common,"status":"no_named_model_available"})
-                # Also build MidVoxIO's combined array only as a diagnostic; its implementation applies
-                # direct nTRN translations but does not establish full parent/rotation semantics.
-                if full_model_count>model_count:
-                    grid=vox.full_vox[-1]
-                    scene,meta=vox_index_array_to_scene(grid,palette,materials,name+"::midvoxio_combined")
-                    used=[int(x) for x in np.unique(grid[grid>0])]
-                    type_counts=Counter(materials.get(i,{}).get("_type","_diffuse") for i in used)
-                    meta["palette_indices_used"]=used
-                    meta["material_type_counts"]=dict(type_counts)
-                    meta["material_id_range"]=[min(materials),max(materials)] if materials else None
-                    meta.update(common)
-                    target=out/(Path(name).stem+"_combined.glb")
-                    results.append(export_preview(scene,target,meta,archive,name,raw,"midvoxio_combined",len(vox.full_vox)-1,model_count,
-                        "MidVoxIO combined model; direct nTRN translations only; nested groups and rotations unverified"))
+                # Combined geometry is intentionally omitted: MidVoxIO does not apply the full scene graph.
     (Path("work/stage-a3")/"vox-mesh-probe.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
     print(json.dumps(results,ensure_ascii=False,indent=2))
 if __name__=="__main__": main()
