@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: map-conversion
+  group: neon-map-source-access
   cancel-in-progress: false
 jobs:
   convert:
