@@ -51,7 +51,7 @@ class XmlSceneGraphTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
             (root / "main.xml").write_text(
-                '<scene><vox file="../outside.vox"/><vox file="A.vox"/></scene>',
+                '<scene><vox file="../outside.vox"/><vox file="a.Vox"/></scene>',
                 encoding="utf-8")
             (root / "A.vox").write_bytes(b"a")
             (root / "a.VOX").write_bytes(b"b")
