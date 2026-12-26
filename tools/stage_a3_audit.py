@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Read-only Stage A.3 archive audit. No conversion, publication, or source mutation."""
 import argparse, hashlib, json, os, re, struct, zipfile
+from botocore.config import Config
 from collections import Counter, defaultdict, deque
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree as ET
@@ -115,11 +116,11 @@ def resolve(value,source,files):
     if v.startswith("MOD/"): candidates.append(v[4:])
     for c in candidates:
         c=norm(c)
-        if c in files: return {"status":"present","resolved":c}
+        if c in files: return {"status":"present","resolved":files[c].get("path",c)}
     lower={k.casefold():k for k in files}
     for c in candidates:
         c=norm(c)
-        if c.casefold() in lower: return {"status":"case_mismatch","resolved":lower[c.casefold()]}
+        if c.casefold() in lower: return {"status":"case_mismatch","resolved":files[lower[c.casefold()]].get("path",lower[c.casefold()])}
     if v.startswith("/"): return {"status":"absolute_external_unresolved"}
     if not PurePosixPath(v).suffix: return {"status":"extensionless_unresolved"}
     return {"status":"relative_unresolved" if not v.startswith("MOD/") else "missing"}
@@ -146,6 +147,12 @@ def audit(path,map_id,title,out):
                         rec.update(xml_parse="ok",xml_root=root.tag,xml_elements=sum(1 for _ in root.iter()),sanitized_attribute_names=mapping)
                     except Exception as e: rec.update(xml_parse="failed",xml_error=str(e))
             if name.lower().endswith(".lua"): luas[name]=data.decode("utf-8-sig",errors="replace")
+    aliases=dict(files)
+    roots={PurePosixPath(k).parts[0] for k in files if len(PurePosixPath(k).parts)>1}
+    if len(roots)==1:
+        for k in list(files):
+            parts=PurePosixPath(k).parts
+            if len(parts)>1: aliases.setdefault("/".join(parts[1:]),files[k])
     deps=[]; symbolic=[]; spawns=[]; lua_sites=[]; dynamic=[]
     edges=defaultdict(list)
     for src,(root,mapping) in xmls.items():
@@ -155,7 +162,7 @@ def audit(path,map_id,title,out):
                 original=mapping.get(k,k)
                 if original=="object": symbolic.append({"source":src,"element":node.tag,"value":v})
                 elif original.lower() in PATH_ATTRS or ("/" in v and PurePosixPath(v).suffix.lower() in EXTS):
-                    status=resolve(v,src,files); edge={"source":src,"element":node.tag,"attribute":original,"value":v,**status}; deps.append(edge)
+                    status=resolve(v,src,aliases); edge={"source":src,"element":node.tag,"attribute":original,"value":v,**status}; deps.append(edge)
                     if status["status"]=="present" and status.get("resolved","").lower().endswith(".xml"): edges[src].append(status["resolved"])
             if node.tag.lower()=="spawnpoint":
                 spawns.append({"source":src,"parents":[{"element":a.tag,"pos":a.attrib.get("pos"),"rot":a.attrib.get("rot"),"scale":a.attrib.get("scale")} for a in anc],"pos":attrs.get("pos"),"rot":attrs.get("rot"),"world_computed":False,"safe":None})
@@ -168,7 +175,7 @@ def audit(path,map_id,title,out):
             for m in STRINGS.finditer(line):
                 val=m.group(2)
                 if "/" in val and (PurePosixPath(val).suffix.lower() in EXTS or val.startswith(("MOD/","BUILT-IN/"))):
-                    deps.append({"source":src,"line":ln,"attribute":"lua_literal","value":val,**resolve(val,src,files)})
+                    deps.append({"source":src,"line":ln,"attribute":"lua_literal","value":val,**resolve(val,src,aliases)})
             if calls and (".." in line or "string.format" in line or "%s" in line):
                 dynamic.append({"source":src,"line":ln,"calls":calls,"text":line.strip()[:400]})
     entries=[p for p in xmls if PurePosixPath(p).name.lower() in ("main1.xml","ffa_widestreet.xml","main.xml")]
@@ -203,10 +210,15 @@ def main():
         required=["AWS_ENDPOINT_URL_S3","AWS_REGION","NEON_BUCKET","NEON_READ_ACCESS_KEY_ID","NEON_READ_SECRET_ACCESS_KEY"]
         missing=[x for x in required if not os.getenv(x)]
         if missing: raise SystemExit("Missing environment: "+", ".join(missing))
-        s3=boto3.client("s3",endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],region_name=os.environ["AWS_REGION"],aws_access_key_id=os.environ["NEON_READ_ACCESS_KEY_ID"],aws_secret_access_key=os.environ["NEON_READ_SECRET_ACCESS_KEY"])
+        s3=boto3.client("s3",config=Config(s3={"addressing_style":"path"}),endpoint_url=os.environ["AWS_ENDPOINT_URL_S3"],region_name=os.environ["AWS_REGION"],aws_access_key_id=os.environ["NEON_READ_ACCESS_KEY_ID"],aws_secret_access_key=os.environ["NEON_READ_SECRET_ACCESS_KEY"])
         src.mkdir(parents=True,exist_ok=True)
+        bucket=os.environ["NEON_BUCKET"]
+        listed=s3.list_objects_v2(Bucket=bucket)
+        print("Neon bucket object keys:",[x["Key"] for x in listed.get("Contents",[])])
         for key,_ in MAPS.values():
-            if not (src/key).exists(): s3.download_file(os.environ["NEON_BUCKET"],key,str(src/key))
+            if not (src/key).exists():
+                print("Downloading source object:",key)
+                s3.download_file(bucket,key,str(src/key))
     results=[]
     for mid,(key,title) in MAPS.items():
         p=src/key
