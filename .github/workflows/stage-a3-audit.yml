@@ -19,7 +19,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: stage-a3-audit
+  group: neon-map-source-access
   cancel-in-progress: false
 jobs:
   audit:
