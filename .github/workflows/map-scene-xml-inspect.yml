@@ -1,0 +1,46 @@
+name: Extract map scene definitions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/map-scene-xml-inspect.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archives
+        run: |
+          set -euo pipefail
+          mkdir -p source extracted/warface extracted/factory
+          curl -fL --retry 3 'https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech/hero-strike-assets/3601800503__TDWF__Widestreet_____Warface_Voxel.zip' -o source/warface.zip
+          curl -fL --retry 3 'https://br-nameless-rain-bhco6dxt.storage.c-10.eu-central-1.aws.neon.tech/hero-strike-assets/Factory_New_Year.zip' -o source/factory.zip
+      - name: Extract scene XML and scripts
+        run: |
+          python3 - <<'PY'
+          import zipfile,pathlib
+          specs=[("source/warface.zip","warface",("main.xml","main1.xml","map.xml","terrain.xml","builds.xml","rocks.xml")),
+                 ("source/factory.zip","factory",("main.xml","main1.xml","map.xml"))]
+          for archive,out,targets in specs:
+              with zipfile.ZipFile(archive) as z:
+                  for info in z.infolist():
+                      if info.is_dir(): continue
+                      p=pathlib.PurePosixPath(info.filename)
+                      low=p.name.lower()
+                      if p.suffix.lower() in (".xml",".lua") and (low in targets or (p.suffix.lower()==".lua" and p.parent.name.lower() in ("scripts",""))):
+                          dest=pathlib.Path("extracted")/out/p
+                          dest.parent.mkdir(parents=True,exist_ok=True)
+                          dest.write_bytes(z.read(info))
+          PY
+      - name: Upload scene definitions
+        uses: actions/upload-artifact@v4
+        with:
+          name: HERO-STRIKE-Map-Scene-Definitions
+          path: extracted/
+          if-no-files-found: error
+          retention-days: 14
