@@ -8,6 +8,7 @@ on:
       - "tools/requirements-maps.txt"
 permissions:
   contents: read
+# Shared lock: this is the only workflow allowed to read source ZIPs from Neon.
 concurrency:
   group: neon-map-source-access
   cancel-in-progress: false
