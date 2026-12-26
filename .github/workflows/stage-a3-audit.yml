@@ -25,12 +25,6 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      NEON_READ_ACCESS_KEY_ID: ${{ secrets.NEON_READ_ACCESS_KEY_ID }}
-      NEON_READ_SECRET_ACCESS_KEY: ${{ secrets.NEON_READ_SECRET_ACCESS_KEY }}
-      AWS_ENDPOINT_URL_S3: ${{ secrets.NEON_ENDPOINT }}
-      AWS_REGION: ${{ secrets.NEON_REGION }}
-      NEON_BUCKET: ${{ secrets.NEON_BUCKET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
