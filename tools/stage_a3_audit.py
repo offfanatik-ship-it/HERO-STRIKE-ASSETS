@@ -417,17 +417,8 @@ def main():
     for mid,(key,title) in MAPS.items():
         p=src/key
         if not p.exists(): raise SystemExit("Missing source archive: "+str(p))
-        if mid=="zone9-standoff-2":
-            with zipfile.ZipFile(p) as z:
-                if z.testzip(): raise RuntimeError("Zone9 ZIP CRC failure")
-                inv=[]
-                for info in z.infolist():
-                    if info.is_dir(): continue
-                    data=z.read(info); fmt=detect(data); row={"path":norm(info.filename),"size":info.file_size,"crc32":f"{info.CRC:08x}","sha256":sha(data),"format":fmt,"first16":data[:16].hex()}
-                    if fmt=="glb": row["glb_audit"]=glb_audit(data)
-                    inv.append(row)
-            results.append({"id":mid,"archive_bytes":p.stat().st_size,"archive_sha256":sha(p.read_bytes()),"files":inv,"transform":"unverified","spawn":"unverified"})
-        else: results.append(audit(p,mid,title,out))
+        results.append(audit(p,mid,title,out))
+
     out.mkdir(parents=True,exist_ok=True)
     (out/"stage-a3-index.json").write_text(json.dumps(results,ensure_ascii=False,indent=2))
     print(json.dumps([{"id":x["id"],"archive_bytes":x.get("archive",{}).get("bytes",x.get("archive_bytes")),"dependencies":x.get("dependency_counts",{})} for x in results],ensure_ascii=False,indent=2))
