@@ -22,6 +22,11 @@ var _manifest_request: HTTPRequest
 var _archive_request: HTTPRequest
 var _active_map: Dictionary = {}
 var _active_zip_path := ""
+var _active_parts: Array[Dictionary] = []
+var _active_part_path := ""
+var _part_index := 0
+var _completed_part_bytes := 0
+var _expected_archive_size := 0
 var _progress_elapsed := 0.0
 
 func _ready() -> void:
@@ -70,8 +75,11 @@ func _on_manifest_completed(result: int, response_code: int, _headers: PackedStr
 			continue
 		var map_id := str(item.get("id", ""))
 		var archive_url := str(item.get("archive_url", ""))
+		var parts: Variant = item.get("archive_parts", [])
+		var has_single_url := archive_url.begins_with("https://")
+		var has_parts := parts is Array and not parts.is_empty()
 		var digest := str(item.get("sha256", ""))
-		if not _valid_id(map_id) or not archive_url.begins_with("https://") or not _valid_sha256(digest):
+		if not _valid_id(map_id) or (not has_single_url and not has_parts) or not _valid_sha256(digest) or int(item.get("size", 0)) <= 0:
 			continue
 		catalog.append(item)
 	catalog_loaded.emit(catalog.duplicate(true))
@@ -89,47 +97,115 @@ func download_map(map_id: String) -> void:
 	if _active_map.is_empty():
 		operation_failed.emit("Карта отсутствует в облачном каталоге.")
 		return
-	var url := str(_active_map.get("archive_url", ""))
-	if not url.begins_with("https://"):
-		operation_failed.emit("У карты нет безопасной HTTPS-ссылки на ZIP.")
-		return
 	var expected_size := int(_active_map.get("size", 0))
 	if expected_size <= 0 or expected_size > MAX_ARCHIVE_BYTES:
 		operation_failed.emit("Размер архива в каталоге недопустим.")
 		return
+	_active_parts.clear()
+	var declared_parts: Variant = _active_map.get("archive_parts", [])
+	if declared_parts is Array and not declared_parts.is_empty():
+		var sum_size := 0
+		for part in declared_parts:
+			if not part is Dictionary:
+				operation_failed.emit("Некорректная запись части архива.")
+				return
+			var part_url := str(part.get("url", ""))
+			var part_size := int(part.get("size", 0))
+			var part_hash := str(part.get("sha256", ""))
+			if not part_url.begins_with("https://") or part_size <= 0 or not _valid_sha256(part_hash):
+				operation_failed.emit("Часть архива не прошла проверку каталога.")
+				return
+			sum_size += part_size
+			_active_parts.append(part)
+		if sum_size != expected_size:
+			operation_failed.emit("Суммарный размер частей не совпадает с размером архива.")
+			_active_parts.clear()
+			return
+	else:
+		var single_url := str(_active_map.get("archive_url", ""))
+		if not single_url.begins_with("https://"):
+			operation_failed.emit("У карты нет безопасной HTTPS-ссылки на ZIP.")
+			return
+		_active_parts.append({"url": single_url, "size": expected_size, "sha256": str(_active_map.get("sha256", ""))})
+	_expected_archive_size = expected_size
+	_completed_part_bytes = 0
+	_part_index = 0
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DOWNLOAD_ROOT))
 	_active_zip_path = DOWNLOAD_ROOT.path_join(map_id + ".zip")
-	var absolute_zip := ProjectSettings.globalize_path(_active_zip_path)
 	if FileAccess.file_exists(_active_zip_path):
-		DirAccess.remove_absolute(absolute_zip)
-	_archive_request.download_file = _active_zip_path
-	var error := _archive_request.request(url)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_active_zip_path))
+	_start_archive_part()
+
+
+func _start_archive_part() -> void:
+	if _part_index >= _active_parts.size():
+		_finish_archive_download()
+		return
+	var part: Dictionary = _active_parts[_part_index]
+	_active_part_path = _active_zip_path + ".part%03d" % _part_index
+	if FileAccess.file_exists(_active_part_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_active_part_path))
+	_archive_request.download_file = _active_part_path
+	var error := _archive_request.request(str(part.get("url", "")))
 	if error != OK:
 		_archive_request.download_file = ""
-		operation_failed.emit("Не удалось начать загрузку ZIP: %s" % error)
+		operation_failed.emit("Не удалось начать загрузку части ZIP: %s" % error)
 
 
-func _on_downloaded_bytes(downloaded: int, total: int) -> void:
-	download_progress.emit(str(_active_map.get("id", "")), downloaded, total)
+func _on_downloaded_bytes(downloaded: int, _total: int) -> void:
+	var aggregate := _completed_part_bytes + downloaded
+	download_progress.emit(str(_active_map.get("id", "")), aggregate, _expected_archive_size)
 
 
 func _on_archive_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
 	_archive_request.download_file = ""
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
-		operation_failed.emit("Скачивание ZIP завершилось ошибкой (HTTP %d, код %d)." % [response_code, result])
+		operation_failed.emit("Скачивание части ZIP завершилось ошибкой (HTTP %d, код %d)." % [response_code, result])
 		return
+	var part: Dictionary = _active_parts[_part_index]
+	var part_file := FileAccess.open(_active_part_path, FileAccess.READ)
+	if part_file == null:
+		operation_failed.emit("Не удалось открыть скачанную часть ZIP.")
+		return
+	var actual_part_size := part_file.get_length()
+	var part_bytes := part_file.get_buffer(actual_part_size)
+	part_file.close()
+	if actual_part_size != int(part.get("size", -1)) or part_bytes.size() != actual_part_size:
+		operation_failed.emit("Размер части ZIP не совпадает с каталогом.")
+		return
+	var part_hash_context := HashingContext.new()
+	part_hash_context.start(HashingContext.HASH_SHA256)
+	part_hash_context.update(part_bytes)
+	if part_hash_context.finish().hex_encode() != str(part.get("sha256", "")).to_lower():
+		operation_failed.emit("SHA-256 части ZIP не совпадает. Установка отменена.")
+		return
+	var output := FileAccess.open(_active_zip_path, FileAccess.WRITE if _part_index == 0 else FileAccess.READ_WRITE)
+	if output == null:
+		operation_failed.emit("Не удалось собрать части ZIP в единый архив.")
+		return
+	if _part_index > 0:
+		output.seek_end()
+	output.store_buffer(part_bytes)
+	output.close()
+	_completed_part_bytes += actual_part_size
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_active_part_path))
+	_part_index += 1
+	download_progress.emit(str(_active_map.get("id", "")), _completed_part_bytes, _expected_archive_size)
+	_start_archive_part()
+
+
+func _finish_archive_download() -> void:
 	var map_id := str(_active_map.get("id", ""))
-	var expected_size := int(_active_map.get("size", 0))
 	var archive_file := FileAccess.open(_active_zip_path, FileAccess.READ)
 	var actual_size := archive_file.get_length() if archive_file != null else -1
 	if archive_file != null:
 		archive_file.close()
-	if actual_size != expected_size:
-		operation_failed.emit("Размер ZIP не совпадает с каталогом: %d вместо %d." % [actual_size, expected_size])
+	if actual_size != _expected_archive_size:
+		operation_failed.emit("Размер собранного ZIP не совпадает с каталогом: %d вместо %d." % [actual_size, _expected_archive_size])
 		return
 	var actual_hash := _sha256_file(_active_zip_path)
 	if actual_hash != str(_active_map.get("sha256", "")).to_lower():
-		operation_failed.emit("SHA-256 архива не совпадает. Установка отменена.")
+		operation_failed.emit("SHA-256 собранного ZIP не совпадает. Установка отменена.")
 		return
 	var installed_path := _extract_archive(map_id, _active_zip_path)
 	if installed_path.is_empty():
