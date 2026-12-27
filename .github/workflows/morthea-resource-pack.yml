@@ -1,0 +1,110 @@
+name: Build original Morthéa Godot resource pack
+
+on:
+  push:
+    branches: [hero-strike-cloud-site]
+    paths:
+      - ".github/workflows/morthea-resource-pack.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morthea-resource-pack
+  cancel-in-progress: false
+
+jobs:
+  build-original-pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Download original Dropbox archive
+        env:
+          DROPBOX_FOLDER_URL: "https://www.dropbox.com/scl/fo/iprxj0qvzzu28j2nmg5db/AKmb5ej5vmLvYi_RoYlIvhE?rlkey=pfwklmlv8v8ln5qydfrpwfer3&dl=1"
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 3 --connect-timeout 30 --max-time 1800 "$DROPBOX_FOLDER_URL" -o Morthea_Pack_outer.zip
+          unzip -tq Morthea_Pack_outer.zip
+          INNER="$(find . -maxdepth 2 -type f -name 'Morthea_Pack.zip' -print -quit)"
+          test -n "$INNER"
+          mkdir original
+          unzip -q "$INNER" -d original
+          PROJECT="$(find original -type f -name project.godot -path '*/02_Demo_Godot/*' -print -quit)"
+          test -n "$PROJECT"
+          PROJECT_DIR="$(dirname "$PROJECT")"
+          echo "MORTHEA_PROJECT=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Project root: $PROJECT_DIR"
+          test -s "$PROJECT_DIR/scenes/maps/Morthea.tscn"
+          test -s "$PROJECT_DIR/assets/maps/morthea/Morthea_Ville.glb"
+          test -s "$PROJECT_DIR/assets/maps/morthea/Morthea_Terrain.glb"
+          test -s "$PROJECT_DIR/scenes/effets/BullesMares_Morthea.tscn"
+
+      - name: Install Godot 4.8 headless editor
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot
+          curl --fail --location --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          GODOT="$(find /tmp/godot -maxdepth 1 -type f -name 'Godot_v4.8-stable_linux.x86_64' -print -quit)"
+          test -n "$GODOT"
+          chmod +x "$GODOT"
+          echo "GODOT_BIN=$GODOT" >> "$GITHUB_ENV"
+          "$GODOT" --version
+
+      - name: Import original project resources
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --editor --path "$MORTHEA_PROJECT" --import
+          test -d "$MORTHEA_PROJECT/.godot/imported"
+
+      - name: Export a standalone PCK preserving original res paths
+        run: |
+          set -euo pipefail
+          cat > "$MORTHEA_PROJECT/export_presets.cfg" <<'EOF'
+          [preset.0]
+          name="Linux/X11"
+          platform="Linux"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path=""
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          debug/export_console_wrapper=1
+          binary_format/64_bits=true
+          binary_format/embed_pck=false
+          texture_format/bptc=false
+          texture_format/s3tc=true
+          texture_format/etc=false
+          texture_format/etc2=true
+          EOF
+          mkdir -p build
+          "$GODOT_BIN" --headless --path "$MORTHEA_PROJECT" --export-pack "Linux/X11" build/Morthea-Original.pck
+          test -s build/Morthea-Original.pck
+          sha256sum build/Morthea-Original.pck | tee build/Morthea-Original.pck.sha256
+          stat -c 'pck_bytes=%s' build/Morthea-Original.pck | tee build/Morthea-Original.pck.size
+          strings build/Morthea-Original.pck | grep -F 'scenes/maps/Morthea.tscn'
+          strings build/Morthea-Original.pck | grep -F 'Morthea_Ville.glb'
+          strings build/Morthea-Original.pck | grep -F 'morthea_nuit_violette.tres'
+
+      - name: Upload original resource pack artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MORTHEA-ORIGINAL-GODOT-PCK
+          path: |
+            build/Morthea-Original.pck
+            build/Morthea-Original.pck.sha256
+            build/Morthea-Original.pck.size
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
