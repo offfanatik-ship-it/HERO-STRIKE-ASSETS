@@ -133,23 +133,57 @@ jobs:
           strings build/Morthea-Original.pck | grep -F 'Morthea_Ville.glb'
           strings build/Morthea-Original.pck | grep -F 'morthea_nuit_violette.tres'
 
-      - name: Render real Morthéa demo frames
+      - name: Render real Morthéa camera views
         run: |
           set -euo pipefail
-          mkdir -p build/screenshots
-          command -v xvfb-run
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          command -v ffmpeg
-          xvfb-run -a "$GODOT_BIN" --path "$MORTHEA_PROJECT" --write-movie "$RUNNER_TEMP/Morthea-Demo.avi" --fixed-fps 30 --quit-after 90
-          test -s "$RUNNER_TEMP/Morthea-Demo.avi"
-          ffmpeg -hide_banner -loglevel error -ss 0.8 -i "$RUNNER_TEMP/Morthea-Demo.avi" -frames:v 1 -update 1 build/screenshots/Morthea-01.png
-          ffmpeg -hide_banner -loglevel error -ss 1.8 -i "$RUNNER_TEMP/Morthea-Demo.avi" -frames:v 1 -update 1 build/screenshots/Morthea-02.png
-          ffmpeg -hide_banner -loglevel error -ss 2.8 -i "$RUNNER_TEMP/Morthea-Demo.avi" -frames:v 1 -update 1 build/screenshots/Morthea-03.png
-          file build/screenshots/*.png
+          mkdir -p build/screenshots "$MORTHEA_PROJECT/tools"
+          cat > "$MORTHEA_PROJECT/tools/ScreenshotCapture.gd" <<'GDSCRIPT'
+          extends SceneTree
+
+          func _initialize() -> void:
+              call_deferred("_capture")
+
+          func _capture() -> void:
+              var packed: PackedScene = load("res://scenes/Demo.tscn")
+              if packed == null:
+                  push_error("Could not load original Demo.tscn")
+                  quit(2)
+                  return
+              var demo: Node = packed.instantiate()
+              root.add_child(demo)
+              await process_frame
+              var camera: Camera3D = demo.get_node_or_null("Morthea/CameraLibre") as Camera3D
+              if camera == null:
+                  push_error("Original CameraLibre camera was not found")
+                  quit(3)
+                  return
+              camera.current = true
+              var positions: Array[Vector3] = [
+                  Vector3(0.0, 15.0, 25.0),
+                  Vector3(25.0, 13.0, 18.0),
+                  Vector3(-24.0, 12.0, 16.0)
+              ]
+              var output_dir: String = OS.get_environment("GITHUB_WORKSPACE").path_join("build/screenshots")
+              DirAccess.make_dir_recursive_absolute(output_dir)
+              for i in range(positions.size()):
+                  camera.global_position = positions[i]
+                  camera.look_at(Vector3(0.0, 1.0, 0.0), Vector3.UP)
+                  await create_timer(1.0).timeout
+                  var frame: Image = root.get_viewport().get_texture().get_image()
+                  var file_path: String = output_dir.path_join("Morthea-%02d.png" % (i + 1))
+                  var error: Error = frame.save_png(file_path)
+                  if error != OK:
+                      push_error("Failed to save screenshot: " + file_path)
+                      quit(4)
+                      return
+                  print("Saved real scene frame: ", file_path, " size=", frame.get_size())
+              quit()
+          GDSCRIPT
+          xvfb-run -a "$GODOT_BIN" --path "$MORTHEA_PROJECT" --script "$MORTHEA_PROJECT/tools/ScreenshotCapture.gd"
           test -s build/screenshots/Morthea-01.png
           test -s build/screenshots/Morthea-02.png
           test -s build/screenshots/Morthea-03.png
+          file build/screenshots/*.png
 
       - name: Upload real Morthéa screenshots
         uses: actions/upload-artifact@v4
