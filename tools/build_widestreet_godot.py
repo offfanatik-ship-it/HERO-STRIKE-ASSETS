@@ -98,8 +98,12 @@ def make_brush_pattern(model_file,target_object):
     normalized=[(p[0]-mins[0],p[1]-mins[1],p[2]-mins[2],color) for p,color in voxels.items()]
     return dims,normalized,palette_for(model_file)
 
-def write_voxboxes_vxin(path,source):
-    boxes=[x for x in source.get('placements',[]) if x.get('kind')=='voxbox' and x.get('brush_kind') in ('voxel_pattern','material')];cache={}
+def write_voxboxes_vxin(path,source,boxes=None):
+    if boxes is None:
+        boxes=[x for x in source.get('placements',[]) if x.get('kind')=='voxbox' and x.get('brush_kind') in ('voxel_pattern','material')]
+    else:
+        boxes=list(boxes)
+    cache={}
     with open(path,'wb') as f:
         f.write(struct.pack('<I',len(boxes)))
         for box in boxes:
@@ -197,14 +201,27 @@ def main():
         variant_report.append(variants[(path,obj)])
     boxes_source=[x for x in source.get('placements',[]) if x.get('kind')=='voxbox']
     renderable_boxes=[x for x in boxes_source if x.get('brush_kind') in ('voxel_pattern','material')]
-    box_variant=None
-    if renderable_boxes:
-        box_input=out/'voxboxes.vxin';box_hsm=out/'voxboxes.hsm';box_glb=meshes_dir/'voxboxes.glb'
-        box_count,brush_variant_count=write_voxboxes_vxin(box_input,source)
-        subprocess.run([args.mesher,str(box_input),str(box_hsm)],check=True,capture_output=True,text=True)
-        box_vertices,box_indices=write_glb_from_hsm(box_hsm,box_glb,'Widestreet_VoxBoxes')
-        box_input.unlink(missing_ok=True);box_hsm.unlink(missing_ok=True)
-        box_variant={'mesh_id':'__voxboxes__','file':'meshes/voxboxes.glb','vertices':box_vertices,'triangles':box_indices//3,'bytes':box_glb.stat().st_size,'box_count':box_count,'brush_variants':brush_variant_count}
+    # Split the enormous voxelbox surface into spatial chunks. Godot can frustum-cull
+    # each chunk and build one static collision shape per chunk instead of one map-wide mesh.
+    chunk_size_m=32.0
+    chunk_groups=collections.defaultdict(list)
+    for box in renderable_boxes:
+        p=box['source_world_transform']['pos']
+        chunk_key=(math.floor(float(p[0])/chunk_size_m),math.floor(float(p[2])/chunk_size_m))
+        chunk_groups[chunk_key].append(box)
+    voxbox_chunks=[]
+    for (chunk_x,chunk_z),chunk_boxes in sorted(chunk_groups.items()):
+        chunk_id=f'__voxboxes_{chunk_x}_{chunk_z}__'
+        chunk_input=out/(chunk_id+'.vxin');chunk_hsm=out/(chunk_id+'.hsm')
+        chunk_glb=meshes_dir/(chunk_id+'.glb')
+        box_count,brush_variant_count=write_voxboxes_vxin(chunk_input,source,chunk_boxes)
+        subprocess.run([args.mesher,str(chunk_input),str(chunk_hsm)],check=True,capture_output=True,text=True)
+        chunk_vertices,chunk_indices=write_glb_from_hsm(chunk_hsm,chunk_glb,clean_name(chunk_id))
+        chunk_input.unlink(missing_ok=True);chunk_hsm.unlink(missing_ok=True)
+        chunk_report={'mesh_id':chunk_id,'file':'meshes/'+chunk_id+'.glb','vertices':chunk_vertices,
+            'triangles':chunk_indices//3,'bytes':chunk_glb.stat().st_size,'box_count':box_count,
+            'brush_variants':brush_variant_count,'chunk_x':chunk_x,'chunk_z':chunk_z}
+        voxbox_chunks.append(chunk_report)
     map_placements=[]
     for idx,placement in enumerate(placements):
         path=placement['model_path'];obj=str(placement.get('attributes',{}).get('object') or '');variant=variants[(path,obj)]
@@ -219,7 +236,8 @@ def main():
           'size':parse_vec(attrs.get('size')),'offset':parse_vec(attrs.get('offset')),'source_xml':box.get('source'),
           'position':box['source_world_transform']['pos'],'rotation_xyzw':box['source_world_transform']['rot_quaternion_xyzw']})
     mesh_files={v['mesh_id']:v['file'] for v in variants.values()}
-    if box_variant:mesh_files[box_variant['mesh_id']]=box_variant['file']
+    for chunk in voxbox_chunks:mesh_files[chunk['mesh_id']]=chunk['file']
+    voxbox_chunk_mesh_ids=[x['mesh_id'] for x in voxbox_chunks]
     holes=[x for x in map_boxes if x.get('brush_kind')=='hole']
     unsupported_boxes=[x for x in map_boxes if x.get('brush_kind') in ('external','unsupported')]
     # Keep every non-voxbox source element. These records are not silently
@@ -231,22 +249,29 @@ def main():
     missing=collections.Counter(x['ref'] for x in source.get('external_dependencies',[]))
     map_data={'format':'hero-strike-runtime-map-v1','id':args.map_id,'title':'Widestreet — Warface Voxel',
       'coordinate_system':'Godot/Teardown: X right, Y up, forward -Z','voxel_size_m':0.1,
-      'mesh_files':mesh_files,'voxbox_mesh_id':box_variant['mesh_id'] if box_variant else '', 'placements':map_placements,'boxes':map_boxes,'holes':holes,'unsupported_voxboxes':unsupported_boxes,
+      'mesh_files':mesh_files,'voxbox_mesh_id':'','voxbox_chunk_mesh_ids':voxbox_chunk_mesh_ids,
+      'voxbox_chunk_size_m':chunk_size_m,'placements':map_placements,'boxes':map_boxes,'holes':holes,'unsupported_voxboxes':unsupported_boxes,
       'source_placements':source_placements,'source_components':source_components,'source_placement_kind_counts':source_kind_counts,
       'external_dependency_records':external_dependency_records,
       'missing_external_dependencies':[{'ref':k,'references':v} for k,v in sorted(missing.items())]}
     (out/'map.json').write_text(json.dumps(map_data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
     manifest={'schema_version':1,'id':args.map_id,'title':'Widestreet — Warface Voxel','version':'2.1.0-stage2',
       'format':'zip','map_format':'hero-strike-runtime-map-v1','map_file':'map.json','scene_file':'map.json',
-      'mesh_count':len(mesh_files),'placement_count':len(map_placements),'voxbox_count':len(map_boxes),'rendered_voxbox_count':len(renderable_boxes),'hole_markers':len(holes),'unsupported_voxboxes':len(unsupported_boxes),
+      'mesh_count':len(mesh_files),'placement_count':len(map_placements),'voxbox_count':len(map_boxes),'rendered_voxbox_count':len(renderable_boxes),
+      'voxbox_chunk_count':len(voxbox_chunks),'voxbox_chunk_size_m':chunk_size_m,
+      'hole_markers':len(holes),'unsupported_voxboxes':len(unsupported_boxes),
       'source_placement_count':len(source_placements),'source_component_count':len(source_components),'source_placement_kind_counts':source_kind_counts,
       'external_dependency_count':len(external_dependency_records),'missing_external_dependencies':[{'ref':k,'references':v} for k,v in sorted(missing.items())]}
     (out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
     report={'status':'built','map_id':args.map_id,'unique_mesh_variants':len(variants),'placements':len(map_placements),
       'source_placements':len(source_placements),'source_components':len(source_components),'source_placement_kind_counts':source_kind_counts,
       'external_dependency_records':len(external_dependency_records),
-      'voxbox_primitives':len(map_boxes),'rendered_voxboxes':len(renderable_boxes),'hole_markers':len(holes),'unsupported_voxboxes':len(unsupported_boxes),'voxbox_mesh':box_variant,'vertices':sum(v['vertices'] for v in variant_report)+(box_variant['vertices'] if box_variant else 0),
-      'triangles':sum(v['triangles'] for v in variant_report)+(box_variant['triangles'] if box_variant else 0),'mesh_bytes':sum(v['bytes'] for v in variant_report)+(box_variant['bytes'] if box_variant else 0),
+      'voxbox_primitives':len(map_boxes),'rendered_voxboxes':len(renderable_boxes),'voxbox_chunk_count':len(voxbox_chunks),
+      'voxbox_chunk_size_m':chunk_size_m,'voxbox_chunks':voxbox_chunks,
+      'hole_markers':len(holes),'unsupported_voxboxes':len(unsupported_boxes),
+      'vertices':sum(v['vertices'] for v in variant_report)+sum(x['vertices'] for x in voxbox_chunks),
+      'triangles':sum(v['triangles'] for v in variant_report)+sum(x['triangles'] for x in voxbox_chunks),
+      'mesh_bytes':sum(v['bytes'] for v in variant_report)+sum(x['bytes'] for x in voxbox_chunks),
       'external_dependencies':map_data['missing_external_dependencies'],'variants':variant_report}
     (out/'map-build-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({k:v for k,v in report.items() if k!='variants'},ensure_ascii=False))
