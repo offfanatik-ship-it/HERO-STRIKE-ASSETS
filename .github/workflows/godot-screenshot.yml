@@ -2,7 +2,7 @@ name: Godot 4.8 rendered main menu screenshot
 
 on:
   push:
-    branches: [main]
+    branches: [main, hero-strike-cloud-site]
     paths:
       - "GodotProject/**"
       - ".github/workflows/godot-screenshot.yml"
