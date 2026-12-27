@@ -16,9 +16,9 @@ const RESOURCE_ROOT := "user://resources"
 const MAX_ARCHIVE_BYTES := 1024 * 1024 * 1024
 const MAX_ENTRIES := 20000
 const MAX_EXPANDED_BYTES := 2 * 1024 * 1024 * 1024
-const ARCHIVE_REQUEST_TIMEOUT_SECONDS := 240.0
-const ARCHIVE_STALL_TIMEOUT_SECONDS := 120.0
-const MAX_ARCHIVE_RETRIES := 2
+const ARCHIVE_REQUEST_TIMEOUT_SECONDS := 90.0
+const ARCHIVE_STALL_TIMEOUT_SECONDS := 30.0
+const MAX_ARCHIVE_RETRIES := 1
 
 var catalog: Array[Dictionary] = []
 var _manifest_request: HTTPRequest
@@ -39,7 +39,7 @@ var _part_in_flight := false
 
 func _ready() -> void:
 	_manifest_request = HTTPRequest.new()
-	_manifest_request.timeout = 45.0
+	_manifest_request.timeout = 30.0
 	add_child(_manifest_request)
 	_manifest_request.request_completed.connect(_on_manifest_completed)
 	_archive_request = HTTPRequest.new()
