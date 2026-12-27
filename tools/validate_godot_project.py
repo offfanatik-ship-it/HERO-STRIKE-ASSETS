@@ -98,7 +98,7 @@ check("Notice has understood and back actions", '"ПОНЯТНО"' in menu_text 
 check("Settings manager persists to user://settings.cfg", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text)
 check("Android ETC2/ASTC texture import is enabled", "textures/vram_compression/import_etc2_astc=true" in project_text)
 check("Android and Web export presets exist", 'name="Android"' in presets_text and 'name="Web"' in presets_text and 'platform="Android"' in presets_text and 'platform="Web"' in presets_text)
-check("Build workflow installs FFmpeg and converts startup MP4 to Ogg before Godot import", "apt-get install -y ffmpeg" in build_text and "libtheora" in build_text and "libvorbis" in build_text and "startup_logo.ogv" in build_text)
+check("Build workflow installs FFmpeg and converts startup MP4 to mobile-friendly 720p30 Ogg with audio", "apt-get install -y ffmpeg" in build_text and "scale=-1:720,fps=30" in build_text and "libtheora" in build_text and "libvorbis" in build_text and "startup_logo.ogv" in build_text)
 check("Boot logo plays fullscreen video and safely falls back if the generated stream is absent", 'res://assets/video/startup_logo.ogv' in read(boot_script_file) and 'res://MainMenu.tscn' in read(boot_script_file) and 'FileAccess.file_exists(STARTUP_VIDEO)' in read(boot_script_file))
 check("Android build workflow exports APK", build_workflow.is_file() and '--export-debug "Android" build/HeroStrike-debug.apk' in build_text and "upload-artifact@v4" in build_text)
 check("Web build workflow exports Web build", '--export-release "Web" build/web/index.html' in build_text and "HERO-STRIKE-Web" in build_text)
