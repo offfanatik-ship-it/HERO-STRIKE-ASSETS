@@ -144,8 +144,10 @@ def quat_euler_teardown(value):
         q = [0.0, 0.0, 0.0, co]
         q[axis_index] = s
         return tuple(q)
-    # Teardown's documented NASA order: Y (yaw), then Z (pitch), then X (roll).
-    q = quat_mul(quat_mul(axis(1, y), axis(2, z)), axis(0, x))
+    # Teardown's documented application order is Y, then Z, then X.
+    # With standard Hamilton quaternions acting on column vectors, the
+    # equivalent composite is qX * qZ * qY.
+    q = quat_mul(quat_mul(axis(0, x), axis(2, z)), axis(1, y))
     length = math.sqrt(sum(v*v for v in q))
     return tuple(v/length for v in q)
 
