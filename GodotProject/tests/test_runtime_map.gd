@@ -71,7 +71,8 @@ func _run_runtime_map_test() -> void:
 		push_error("RUNTIME_MAP_MESH_INSTANCE_VALIDATION_FAILED")
 		quit(1)
 		return
-	if collision_shapes < required_model_placements or collision_shapes != expected_collision_shapes:
+	var expected_total_collisions := required_model_placements + int(map_root.get_meta("voxbox_chunk_count", 0))
+	if collision_shapes != expected_total_collisions or collision_shapes != expected_collision_shapes:
 		push_error("RUNTIME_MAP_COLLISION_VALIDATION_FAILED")
 		quit(1)
 		return
