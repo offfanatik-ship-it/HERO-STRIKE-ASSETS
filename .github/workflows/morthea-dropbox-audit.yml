@@ -1,0 +1,76 @@
+name: Audit original Morthéa Dropbox pack
+
+on:
+  push:
+    branches: [hero-strike-cloud-site]
+    paths:
+      - ".github/workflows/morthea-dropbox-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: morthea-dropbox-audit
+  cancel-in-progress: false
+
+jobs:
+  fetch-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download original Dropbox folder archive
+        shell: bash
+        env:
+          DROPBOX_FOLDER_URL: "https://www.dropbox.com/scl/fo/iprxj0qvzzu28j2nmg5db/AKmb5ej5vmLvYi_RoYlIvhE?rlkey=pfwklmlv8v8ln5qydfrpwfer3&dl=1"
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 3 --connect-timeout 30 \
+            --max-time 1500 "$DROPBOX_FOLDER_URL" -o Morthea_Pack.zip
+          test -s Morthea_Pack.zip
+          file Morthea_Pack.zip
+          unzip -tq Morthea_Pack.zip
+          sha256sum Morthea_Pack.zip | tee morthea-pack.sha256
+          stat -c 'archive_bytes=%s' Morthea_Pack.zip | tee morthea-pack-size.txt
+
+      - name: Verify original Godot demo files inside archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile, sys
+          z = zipfile.ZipFile("Morthea_Pack.zip")
+          names = z.namelist()
+          required = [
+              "02_Demo_Godot/project.godot",
+              "02_Demo_Godot/scenes/maps/Morthea.tscn",
+              "02_Demo_Godot/scenes/effets/BullesMares_Morthea.tscn",
+              "02_Demo_Godot/assets/maps/morthea/Morthea_Ville.glb",
+              "02_Demo_Godot/assets/maps/morthea/Morthea_Terrain.glb",
+              "02_Demo_Godot/scripts/maps/CollisionsVille.gd",
+              "02_Demo_Godot/scripts/maps/BullesMares.gd",
+              "02_Demo_Godot/environnements/morthea_nuit_violette.tres",
+          ]
+          for suffix in required:
+              matches = [n for n in names if n.replace("\\", "/").endswith(suffix)]
+              if not matches:
+                  print("MISSING:", suffix)
+                  sys.exit(1)
+              info = z.getinfo(matches[0])
+              print(f"OK {suffix} size={info.file_size}")
+          demo = [n for n in names if "02_Demo_Godot/" in n and not n.endswith("/")]
+          print(f"demo_file_entries={len(demo)}")
+          print(f"zip_entries={len(names)}")
+          PY
+
+      - name: Upload source archive for the next integration stage
+        uses: actions/upload-artifact@v4
+        with:
+          name: MORTHEA-ORIGINAL-DROPBOX-SOURCE
+          path: |
+            Morthea_Pack.zip
+            morthea-pack.sha256
+            morthea-pack-size.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
