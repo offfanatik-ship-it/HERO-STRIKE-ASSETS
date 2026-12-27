@@ -39,13 +39,14 @@ func build_map(map_directory: String) -> Node3D:
 	var mesh_files: Variant = parsed.get("mesh_files", {})
 	var placements: Variant = parsed.get("placements", [])
 	var boxes: Variant = parsed.get("boxes", [])
+	var voxbox_chunk_ids: Variant = parsed.get("voxbox_chunk_mesh_ids", [])
 	var source_placements: Variant = parsed.get("source_placements", [])
 	var source_components: Variant = parsed.get("source_components", [])
 	var external_dependency_records: Variant = parsed.get("external_dependency_records", [])
 	if not mesh_files is Dictionary or not placements is Array or mesh_files.is_empty() or placements.is_empty():
 		last_error = "В пакете карты нет моделей или размещений объектов."
 		return null
-	if not boxes is Array or not source_placements is Array or not source_components is Array or not external_dependency_records is Array:
+	if not boxes is Array or not voxbox_chunk_ids is Array or not source_placements is Array or not source_components is Array or not external_dependency_records is Array:
 		last_error = "Некорректные исходные данные компонентов карты."
 		return null
 
@@ -82,6 +83,7 @@ func build_map(map_directory: String) -> Node3D:
 	map_root.set_meta("map_id", str(parsed.get("id", "")))
 	map_root.set_meta("missing_external_dependencies", parsed.get("missing_external_dependencies", []))
 	map_root.set_meta("voxbox_holes", parsed.get("holes", []))
+	map_root.set_meta("voxbox_chunk_count", voxbox_chunk_ids.size())
 	map_root.set_meta("unsupported_voxboxes", parsed.get("unsupported_voxboxes", []))
 	map_root.set_meta("source_placements", source_placements)
 	map_root.set_meta("source_components", source_components)
@@ -132,16 +134,31 @@ func build_map(map_directory: String) -> Node3D:
 			progress.emit(mesh_ids.size() + index + 1, mesh_ids.size() + placements.size() + boxes.size())
 			await get_tree().process_frame
 
-	var voxbox_mesh_id := str(parsed.get("voxbox_mesh_id", ""))
-	if not voxbox_mesh_id.is_empty():
-		if not mesh_cache.has(voxbox_mesh_id):
-			last_error = "Не загружена объединённая геометрия voxbox."
-			map_root.free()
-			return null
-		var terrain_instance := (mesh_cache[voxbox_mesh_id] as Node3D).duplicate() as Node3D
-		terrain_instance.name = "Widestreet_VoxBox_Terrain"
-		map_root.add_child(terrain_instance)
-		collision_shape_count += _add_collision_shapes(terrain_instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
+	if not voxbox_chunk_ids.is_empty():
+		for chunk_index in range(voxbox_chunk_ids.size()):
+			var chunk_mesh_id := str(voxbox_chunk_ids[chunk_index])
+			if not mesh_cache.has(chunk_mesh_id):
+				last_error = "Не загружена геометрия voxel-чанка: " + chunk_mesh_id
+				map_root.free()
+				return null
+			var chunk_instance := (mesh_cache[chunk_mesh_id] as Node3D).duplicate() as Node3D
+			chunk_instance.name = "Widestreet_VoxBox_Chunk_%04d" % chunk_index
+			map_root.add_child(chunk_instance)
+			collision_shape_count += _add_collision_shapes(chunk_instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
+			if chunk_index % 4 == 3:
+				progress.emit(mesh_ids.size() + placements.size() + chunk_index + 1, mesh_ids.size() + placements.size() + boxes.size() + voxbox_chunk_ids.size())
+				await get_tree().process_frame
+	else:
+		var voxbox_mesh_id := str(parsed.get("voxbox_mesh_id", ""))
+		if not voxbox_mesh_id.is_empty():
+			if not mesh_cache.has(voxbox_mesh_id):
+				last_error = "Не загружена объединённая геометрия voxbox."
+				map_root.free()
+				return null
+			var terrain_instance := (mesh_cache[voxbox_mesh_id] as Node3D).duplicate() as Node3D
+			terrain_instance.name = "Widestreet_VoxBox_Terrain"
+			map_root.add_child(terrain_instance)
+			collision_shape_count += _add_collision_shapes(terrain_instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
 
 	# Preserve non-rendered source records as lightweight transform markers.
 	# Spawnpoint markers are descriptive only; no source point is promoted to a player spawn here.
