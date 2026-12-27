@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Resolve missing Teardown built-ins with explicitly licensed CC0 GLB substitutes."""
-import hashlib, json, os, sys, urllib.request, zipfile
+import hashlib, io, json, os, sys, urllib.request, zipfile
 from pathlib import Path
+
+import trimesh
 
 ASSETS = {
     "bedroom_chair": ("https://cdn.3dassets.dev/assets/26726/v1/model.glb", "CC0 1.0", "Dining chair, Haunted House and Ghost Hunting Kit"),
@@ -25,6 +27,26 @@ def main():
             raise RuntimeError(f"Invalid GLB download for {key}")
         total=int.from_bytes(raw[8:12],"little")
         if total!=len(raw): raise RuntimeError(f"GLB length mismatch for {key}: {total}!={len(raw)}")
+
+        # Normalize third-party GLB geometry through trimesh. Some CC0 sources
+        # require KHR_mesh_quantization, which the project's Godot importer
+        # cannot load. Re-exporting decodes quantized vertex attributes into
+        # ordinary float buffers and emits a broadly compatible GLB.
+        scene=trimesh.load(io.BytesIO(raw),file_type="glb",force="scene",process=False)
+        if not isinstance(scene,trimesh.Scene) or not scene.geometry:
+            raise RuntimeError(f"CC0 GLB contains no importable scene geometry: {key}")
+        normalized=scene.export(file_type="glb")
+        if not isinstance(normalized,bytes) or len(normalized)<20 or normalized[:4]!=b"glTF":
+            raise RuntimeError(f"Failed to normalize CC0 GLB: {key}")
+        if int.from_bytes(normalized[8:12],"little")!=len(normalized):
+            raise RuntimeError(f"Normalized GLB length mismatch: {key}")
+        # Confirm the incompatible extension is no longer declared.
+        json_len=int.from_bytes(normalized[12:16],"little")
+        gltf=json.loads(normalized[20:20+json_len].decode("utf-8").rstrip(" \\t\\r\\n\\0"))
+        extensions=set(gltf.get("extensionsRequired",[]))
+        if "KHR_mesh_quantization" in extensions:
+            raise RuntimeError(f"GLB normalization retained unsupported KHR_mesh_quantization: {key}")
+        raw=normalized
         dest.write_bytes(raw)
         data["mesh_files"][f"cc0_{key}"]=f"meshes/{dest.name}"
         print(f"CC0_ASSET={key} bytes={len(raw)} sha256={hashlib.sha256(raw).hexdigest()} url={url}")
