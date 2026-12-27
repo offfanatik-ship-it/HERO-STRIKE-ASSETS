@@ -116,7 +116,7 @@ def convert(zip_path, map_xml, output):
         if not map_entry:
             raise FileNotFoundError(f"map XML not found: {map_xml}")
         root_dir = map_entry.rsplit("/", 1)[0]
-        models, placements, model_placements, unresolved, unsupported = {}, [], [], [], Counter()
+        models, placements, model_placements, unresolved, external_dependencies, unsupported = {}, [], [], [], [], Counter()
 
         def local_transform(a):
             # Preserve source values exactly. Composition order is game-specific and
@@ -150,7 +150,11 @@ def convert(zip_path, map_xml, output):
                     if ref:
                         resolved = resolve(idx, root_dir, ref)
                         if not resolved:
-                            unresolved.append({"source":entry,"ref":ref})
+                            record = {"source":entry,"ref":ref}
+                            if ref.replace("\\", "/").casefold().startswith("built-in/"):
+                                external_dependencies.append(record)
+                            else:
+                                unresolved.append(record)
                         else:
                             if resolved not in models:
                                 models[resolved] = parse_vox(z.read(resolved))
@@ -170,7 +174,11 @@ def convert(zip_path, map_xml, output):
                         if len(placements) > MAX_INSTANCES:
                             raise ValueError("instance limit exceeded")
                         if not resolved:
-                            unresolved.append({"source":entry,"ref":ref})
+                            record = {"source":entry,"ref":ref}
+                            if ref.replace("\\", "/").casefold().startswith("built-in/"):
+                                external_dependencies.append(record)
+                            else:
+                                unresolved.append(record)
                         elif resolved.casefold().endswith(".xml"):
                             visit_xml(resolved, next_chain, stack, depth+1, {"ref":ref,"path":resolved,"attributes":a,"source":entry})
                     return
@@ -194,6 +202,7 @@ def convert(zip_path, map_xml, output):
             "model_placements":model_placements,
             "models":{PurePosixPath(k).as_posix():v for k,v in models.items()},
             "unresolved":unresolved,
+            "external_dependencies":external_dependencies,
             "unsupported_xml_tags":dict(unsupported),
             "notes":[
                 "Prefab XML is expanded per instance; repeated prefab placements are retained.",
@@ -209,7 +218,9 @@ def convert(zip_path, map_xml, output):
             "models":len(models),
             "placements":len(placements),
             "model_placements":len(model_placements),
-            "unresolved":len(unresolved),
+            "unresolved_internal_references":len(unresolved),
+            "external_dependency_references":len(external_dependencies),
+            "external_dependency_types":sorted({x["ref"] for x in external_dependencies}),
             "unsupported_tags":dict(unsupported)
         },ensure_ascii=False))
 
