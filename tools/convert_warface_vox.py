@@ -238,7 +238,7 @@ def convert(zip_path, map_xml, output):
                     ref = next((v for k,v in a.items() if k.casefold()=="file"), "")
                     if ref:
                         resolved = resolve(idx, root_dir, ref)
-                        placements.append({"kind":"instance","prefab_ref":ref,"prefab_path":resolved,"attributes":a,"source":entry,"transform_chain":next_chain})
+                        placements.append({"kind":"instance","prefab_ref":ref,"prefab_path":resolved,"attributes":a,"source":entry,"transform_chain":next_chain,"source_world_transform":compose_source_transform(next_chain)})
                         if len(placements) > MAX_INSTANCES:
                             raise ValueError("instance limit exceeded")
                         if not resolved:
@@ -251,7 +251,7 @@ def convert(zip_path, map_xml, output):
                             visit_xml(resolved, next_chain, stack, depth+1, {"ref":ref,"path":resolved,"attributes":a,"source":entry})
                     return
                 elif tag in ("spawnpoint","location","environment","water","rope","joint","script"):
-                    placements.append({"kind":tag,"attributes":a,"source":entry,"transform_chain":next_chain})
+                    placements.append({"kind":tag,"attributes":a,"source":entry,"transform_chain":next_chain,"source_world_transform":compose_source_transform(next_chain)})
                 elif tag not in ("scene","group","parameters","compound","voxscript"):
                     unsupported[tag] += 1
                     source_components.append({
