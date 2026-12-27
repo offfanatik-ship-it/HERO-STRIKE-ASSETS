@@ -415,14 +415,21 @@ def convert(zip_path, map_xml, output):
                             })
                 elif tag == "voxbox":
                     brush_ref = str(a.get("brush", ""))
-                    brush_kind = "hole" if brush_ref.casefold() == "hole" else "voxel_pattern"
-                    brush_path = resolve(idx, root_dir, brush_ref) if brush_ref and brush_kind != "hole" else None
-                    if brush_ref and brush_kind != "hole" and not brush_path:
+                    if brush_ref.casefold() == "hole":
+                        brush_kind = "hole"
+                    elif brush_ref.replace("\\", "/").casefold().startswith("built-in/"):
+                        brush_kind = "external"
+                        external_dependencies.append({"source":entry,"ref":brush_ref,"tag":tag,"attributes":a,"parent_tags":parent_tags})
+                    elif brush_ref:
+                        brush_kind = "voxel_pattern"
+                    elif a.get("material"):
+                        brush_kind = "material"
+                    else:
+                        brush_kind = "unsupported"
+                    brush_path = resolve(idx, root_dir, brush_ref) if brush_ref and brush_kind == "voxel_pattern" else None
+                    if brush_kind == "voxel_pattern" and not brush_path:
                         record = {"source":entry,"ref":brush_ref,"tag":tag,"attributes":a,"parent_tags":parent_tags}
-                        if brush_ref.replace("\\", "/").casefold().startswith("built-in/"):
-                            external_dependencies.append(record)
-                        else:
-                            unresolved.append(record)
+                        unresolved.append(record)
                     elif brush_path and brush_path not in models:
                         models[brush_path] = parse_vox(z.read(brush_path))
                     placements.append({
