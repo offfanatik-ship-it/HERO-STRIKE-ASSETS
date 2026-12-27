@@ -97,7 +97,7 @@ var _last_progress_msec := 0
 var _current_speed := 0.0
 var _startup_queue: Array[Dictionary] = []
 var _startup_index := 0
-var _startup_loading := true
+var _startup_loading := false
 
 
 func _ready() -> void:
