@@ -32,6 +32,7 @@ func _run_capture() -> void:
     menu.queue_free()
     await process_frame
 
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://" + OUTPUT_DIR))
     var map_dir := OS.get_environment("MAP_DIR")
     if map_dir.is_empty() or not FileAccess.file_exists(map_dir.path_join("map.json")):
         push_error("MAP_DIR/map.json missing")
@@ -88,28 +89,25 @@ func _run_capture() -> void:
     quit(0)
 
 func _find_bounds(node: Node) -> AABB:
-    var result := AABB()
-    var has_bounds := false
-    _accumulate_bounds(node, Transform3D.IDENTITY, result, has_bounds)
-    if not has_bounds:
+    var holder := {"box": AABB(), "has": false}
+    _accumulate_bounds(node, Transform3D.IDENTITY, holder)
+    if not holder["has"]:
         return AABB(Vector3(-40, 0, -40), Vector3(80, 20, 80))
-    return result
+    return holder["box"]
 
-func _accumulate_bounds(node: Node, parent_xform: Transform3D, result: AABB, has_bounds: bool) -> void:
+func _accumulate_bounds(node: Node, parent_xform: Transform3D, holder: Dictionary) -> void:
     var current := parent_xform
     if node is Node3D:
         current = parent_xform * (node as Node3D).transform
     if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
-        var local_box := (node as MeshInstance3D).mesh.get_aabb()
-        var world_box := current * local_box
-        if not has_bounds:
-            result.position = world_box.position
-            result.size = world_box.size
-            has_bounds = true
+        var world_box := current * (node as MeshInstance3D).mesh.get_aabb()
+        if not holder["has"]:
+            holder["box"] = world_box
+            holder["has"] = true
         else:
-            result = result.merge(world_box)
+            holder["box"] = (holder["box"] as AABB).merge(world_box)
     for child in node.get_children():
-        _accumulate_bounds(child, current, result, has_bounds)
+        _accumulate_bounds(child, current, holder)
 
 func _save_viewport(filename: String) -> void:
     RenderingServer.force_draw(false)
