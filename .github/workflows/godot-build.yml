@@ -44,7 +44,7 @@ jobs:
           OUTPUT="GodotProject/assets/video/startup_logo.ogv"
           test -s "$SOURCE"
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$SOURCE" | grep -q .
-          ffmpeg -hide_banner -y -i "$SOURCE" -map 0:v:0 -map 0:a:0 -vf "scale=-1:720,fps=30" -c:v libtheora -q:v 6 -g:v 64 -pix_fmt yuv420p -c:a libvorbis -q:a 6 "$OUTPUT"
+          ffmpeg -hide_banner -y -i "$SOURCE" -map 0:v:0 -map 0:a:0 -vf "scale=1920:-2,fps=30" -c:v libtheora -q:v 8 -g:v 64 -pix_fmt yuv420p -c:a libvorbis -q:a 6 "$OUTPUT"
           test -s "$OUTPUT"
           ffprobe -v error -show_entries stream=codec_type,codec_name -of compact "$OUTPUT"
 
