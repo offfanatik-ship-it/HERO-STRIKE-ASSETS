@@ -98,6 +98,8 @@ var _current_speed := 0.0
 var _startup_queue: Array[Dictionary] = []
 var _startup_index := 0
 var _startup_loading := false
+var _selected_map_id := ""
+var _play_selected_button: Button
 
 
 func _ready() -> void:
@@ -214,12 +216,12 @@ func _build_settings_panel() -> void:
 
 
 func _build_maps_panel() -> void:
-	_maps_panel = _make_panel("NewMapSelectionPanel", Vector2(700, 560))
+	_maps_panel = _make_panel("NewMapSelectionPanel", Vector2(760, 600))
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 14)
 	_maps_panel.add_child(content)
 	content.add_child(_make_heading("ВЫБОР КАРТЫ"))
-	_cloud_status_label = _make_label("Установленные карты")
+	_cloud_status_label = _make_label("Выберите карту")
 	content.add_child(_cloud_status_label)
 	var scroll := ScrollContainer.new()
 	scroll.name = "MapListScroll"
@@ -230,15 +232,35 @@ func _build_maps_panel() -> void:
 	list.name = "MapList"
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(list)
+	_play_selected_button = _make_panel_button("ИГРАТЬ")
+	_play_selected_button.disabled = true
+	_play_selected_button.pressed.connect(_on_play_selected_map)
+	content.add_child(_play_selected_button)
 	var back := _make_panel_button("НАЗАД")
 	back.pressed.connect(_show_main_menu)
 	content.add_child(back)
 	_rebuild_map_buttons(list)
 
+
+func _add_map_card(content: VBoxContainer, map_info: Dictionary, installed: bool) -> void:
+	var map_id := str(map_info.get("id", ""))
+	var title := str(map_info.get("title", map_id))
+	var card := _make_panel_button("🗺   " + title + ("\nУСТАНОВЛЕНА" if installed else "\nДОСТУПНА ДЛЯ ЗАГРУЗКИ"))
+	card.name = ("InstalledMap_" if installed else "DownloadMap_") + map_id
+	card.custom_minimum_size = Vector2(0, 94)
+	if installed:
+		card.pressed.connect(_on_map_card_selected.bind(map_id))
+	else:
+		card.pressed.connect(CloudMapService.download_map.bind(map_id))
+	content.add_child(card)
+
+
 func _rebuild_map_buttons(content: VBoxContainer) -> void:
 	for child in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
+	_selected_map_id = ""
+	_play_selected_button.disabled = true
 	var installed := _load_downloaded_maps()
 	var seen := {}
 	for map_info in installed:
@@ -246,20 +268,27 @@ func _rebuild_map_buttons(content: VBoxContainer) -> void:
 		if local_id.is_empty() or seen.has(local_id):
 			continue
 		seen[local_id] = true
-		var select_button := _make_panel_button("ВЫБРАТЬ  •  " + str(map_info.get("title", local_id)))
-		select_button.name = "InstalledMap_" + local_id
-		select_button.pressed.connect(_on_map_selected.bind(local_id))
-		content.add_child(select_button)
+		_add_map_card(content, map_info, true)
 	for map_info in CloudMapService.catalog:
 		var map_id := str(map_info.get("id", ""))
 		if map_id.is_empty() or seen.has(map_id):
 			continue
-		var download_button := _make_panel_button("СКАЧАТЬ  •  " + str(map_info.get("title", map_id)))
-		download_button.name = "DownloadMap_" + map_id
-		download_button.pressed.connect(CloudMapService.download_map.bind(map_id))
-		content.add_child(download_button)
+		seen[map_id] = true
+		_add_map_card(content, map_info, false)
 	if content.get_child_count() == 0:
 		content.add_child(_make_label("Карты пока не установлены. Подключитесь к сети, чтобы получить каталог."))
+
+
+func _on_map_card_selected(map_id: String) -> void:
+	_selected_map_id = map_id
+	_play_selected_button.disabled = false
+	_cloud_status_label.text = "Выбрана карта: %s. Нажмите «ИГРАТЬ»." % map_id
+
+
+func _on_play_selected_map() -> void:
+	if _selected_map_id.is_empty():
+		return
+	await _on_map_selected(_selected_map_id)
 
 func _on_cloud_catalog_loaded(maps: Array) -> void:
 	_cloud_status_label.text = "Установлено: %d  •  Доступно в облаке: %d" % [_load_downloaded_maps().size(), maps.size()]
