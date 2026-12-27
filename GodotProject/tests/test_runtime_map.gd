@@ -26,18 +26,23 @@ func _run_runtime_map_test() -> void:
 				return
 		for child in current.get_children():
 			stack.append(child)
-	print("RUNTIME_MAP_LOAD_PASS")
 	print("RUNTIME_MAP_PLACEMENTS=", map_root.get_child_count())
 	print("RUNTIME_MAP_MESH_INSTANCES=", mesh_instances)
 	print("RUNTIME_MAP_COLLISION_SHAPES=", collision_shapes)
-	var required_collision_shapes := int(map_root.get_meta("model_placement_count", 0))
-	if collision_shapes < required_collision_shapes or collision_shapes != int(map_root.get_meta("static_collision_shapes", -1)):
+	var required_model_placements := int(map_root.get_meta("model_placement_count", 0))
+	var expected_collision_shapes := int(map_root.get_meta("static_collision_shapes", -1))
+	if required_model_placements <= 0 or mesh_instances < required_model_placements:
+		push_error("RUNTIME_MAP_MESH_INSTANCE_VALIDATION_FAILED")
+		quit(1)
+		return
+	if collision_shapes < required_model_placements or collision_shapes != expected_collision_shapes:
 		push_error("RUNTIME_MAP_COLLISION_VALIDATION_FAILED")
 		quit(1)
 		return
 	print("RUNTIME_MAP_MISSING_EXTERNAL_DEPENDENCIES=", map_root.get_meta("missing_external_dependencies", []).size())
 	root.add_child(map_root)
 	await process_frame
+	print("RUNTIME_MAP_LOAD_PASS")
 	root.remove_child(map_root)
 	map_root.free()
 	root.remove_child(loader)
