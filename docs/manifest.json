@@ -12,20 +12,20 @@
         {
           "url": "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/maps/widestreet-warface-voxel/part-000.bin",
           "size": 41943040,
-          "sha256": "80e01914b197ff7c64456533e436b3697b08470f1b42ccca917ea2bec298c04f"
+          "sha256": "ccecabb0631ffd413eabc45b5a8012f3922499f5dd4c3c56459b7e4877497fd7"
         },
         {
           "url": "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/maps/widestreet-warface-voxel/part-001.bin",
           "size": 41943040,
-          "sha256": "37a9b0d2bbc403b0908f9075f040f67be5db80e80109a7883979ca8a33719236"
+          "sha256": "deac9f601d3ba8b8374c58f62eca430213028319b22a71175c78167acd0e137c"
         },
         {
           "url": "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/maps/widestreet-warface-voxel/part-002.bin",
           "size": 18773547,
-          "sha256": "f957b0c5a6e34b61700ac9c444d0cac9b9f022120bfc4d0ec10ebcfd87b4c6f2"
+          "sha256": "da450568e27db648cd2bc5afb050440bdb815ff5bf0f2c022ac1d2b6a2a12834"
         }
       ],
-      "sha256": "6aad839e7a411bbba8c20f26810bf74a1b4c0c874ed73368dc27d0273b0783b4",
+      "sha256": "e8b905503888e41b4bfb37cba89c9c3a5f1433c491c156dda46f1c61b995ed85",
       "size": 102659627
     }
   ]
