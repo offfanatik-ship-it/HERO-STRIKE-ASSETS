@@ -83,24 +83,15 @@ func build_map(map_directory: String) -> Node3D:
 			progress.emit(mesh_ids.size() + index + 1, mesh_ids.size() + placements.size() + boxes.size())
 			await get_tree().process_frame
 
-	for index in range(boxes.size()):
-		var box_data: Dictionary = boxes[index]
-		var box := MeshInstance3D.new()
-		box.name = str(box_data.get("name", "VoxBox_%d" % index))
-		var box_mesh := BoxMesh.new()
-		var size_data: Array = box_data.get("size_m", [1.0, 1.0, 1.0])
-		box_mesh.size = Vector3(float(size_data[0]), float(size_data[1]), float(size_data[2]))
-		box.mesh = box_mesh
-		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.52, 0.53, 0.55, 1.0)
-		material.roughness = 0.92
-		box.material_override = material
-		var box_position: Array = box_data.get("position", [0.0, 0.0, 0.0])
-		var box_rotation: Array = box_data.get("rotation_xyzw", [0.0, 0.0, 0.0, 1.0])
-		box.position = Vector3(float(box_position[0]), float(box_position[1]), float(box_position[2]))
-		box.quaternion = Quaternion(float(box_rotation[0]), float(box_rotation[1]), float(box_rotation[2]), float(box_rotation[3])).normalized()
-		box.set_meta("source_material", str(box_data.get("source_material", "")))
-		map_root.add_child(box)
+	var voxbox_mesh_id := str(parsed.get("voxbox_mesh_id", ""))
+	if not voxbox_mesh_id.is_empty():
+		if not mesh_cache.has(voxbox_mesh_id):
+			last_error = "Не загружена объединённая геометрия voxbox."
+			map_root.free()
+			return null
+		var terrain_instance := (mesh_cache[voxbox_mesh_id] as Node3D).duplicate() as Node3D
+		terrain_instance.name = "Widestreet_VoxBox_Terrain"
+		map_root.add_child(terrain_instance)
 
 	var center := Vector3.ZERO
 	for position in placement_positions:
