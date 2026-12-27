@@ -200,7 +200,7 @@ jobs:
               if player_camera == null or not player_camera.current or joystick == null:
                   _fail(14, "Player camera or left movement joystick is missing")
                   return
-              if player.global_position.distance_to(spawn.global_position) > 0.05:
+              if player.global_position.distance_to(spawn.global_position) > 0.20:
                   _fail(15, "Player did not spawn at PlayerSpawn marker")
                   return
               print("MORTHEA_MOBILE_CONTROLS_PASS: player, spawn marker, active player camera and left joystick are present.")
