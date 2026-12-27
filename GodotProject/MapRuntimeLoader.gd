@@ -78,6 +78,7 @@ func build_map(map_directory: String) -> Node3D:
 	map_root.set_meta("voxbox_holes", parsed.get("holes", []))
 	map_root.set_meta("unsupported_voxboxes", parsed.get("unsupported_voxboxes", []))
 	map_root.set_meta("static_collision_shapes", 0)
+	map_root.set_meta("model_placement_count", placements.size())
 	var placement_positions: Array[Vector3] = []
 	var collision_body := StaticBody3D.new()
 	collision_body.name = "Widestreet_Static_Collision"
