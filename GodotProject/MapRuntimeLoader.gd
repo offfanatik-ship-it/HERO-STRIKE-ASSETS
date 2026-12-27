@@ -4,6 +4,28 @@ extends Node
 signal progress(completed: int, total: int)
 var last_error := ""
 
+func _add_collision_shapes(node: Node, parent_transform: Transform3D, collision_body: StaticBody3D, shape_cache: Dictionary) -> int:
+	var accumulated := parent_transform
+	if node is Node3D:
+		accumulated = parent_transform * (node as Node3D).transform
+	var added := 0
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var mesh := (node as MeshInstance3D).mesh
+		var cache_key := mesh.get_instance_id()
+		if not shape_cache.has(cache_key):
+			var generated_shape := mesh.create_trimesh_shape()
+			if generated_shape != null:
+				shape_cache[cache_key] = generated_shape
+		if shape_cache.has(cache_key):
+			var collision := CollisionShape3D.new()
+			collision.shape = shape_cache[cache_key]
+			collision.transform = accumulated
+			collision_body.add_child(collision)
+			added += 1
+	for child in node.get_children():
+		added += _add_collision_shapes(child, accumulated, collision_body, shape_cache)
+	return added
+
 func build_map(map_directory: String) -> Node3D:
 	last_error = ""
 	var map_json_path := map_directory.path_join("map.json")
@@ -55,7 +77,13 @@ func build_map(map_directory: String) -> Node3D:
 	map_root.set_meta("missing_external_dependencies", parsed.get("missing_external_dependencies", []))
 	map_root.set_meta("voxbox_holes", parsed.get("holes", []))
 	map_root.set_meta("unsupported_voxboxes", parsed.get("unsupported_voxboxes", []))
+	map_root.set_meta("static_collision_shapes", 0)
 	var placement_positions: Array[Vector3] = []
+	var collision_body := StaticBody3D.new()
+	collision_body.name = "Widestreet_Static_Collision"
+	map_root.add_child(collision_body)
+	var collision_shape_cache: Dictionary = {}
+	var collision_shape_count := 0
 	for index in range(placements.size()):
 		var placement: Variant = placements[index]
 		if not placement is Dictionary:
@@ -80,6 +108,7 @@ func build_map(map_directory: String) -> Node3D:
 		var object_scale := float(placement.get("scale", 1.0))
 		instance.scale = Vector3.ONE * object_scale
 		map_root.add_child(instance)
+		collision_shape_count += _add_collision_shapes(instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
 		placement_positions.append(instance.position)
 		if index % 32 == 31:
 			progress.emit(mesh_ids.size() + index + 1, mesh_ids.size() + placements.size() + boxes.size())
@@ -94,6 +123,7 @@ func build_map(map_directory: String) -> Node3D:
 		var terrain_instance := (mesh_cache[voxbox_mesh_id] as Node3D).duplicate() as Node3D
 		terrain_instance.name = "Widestreet_VoxBox_Terrain"
 		map_root.add_child(terrain_instance)
+		collision_shape_count += _add_collision_shapes(terrain_instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
 
 	var center := Vector3.ZERO
 	for position in placement_positions:
@@ -105,6 +135,8 @@ func build_map(map_directory: String) -> Node3D:
 	camera.look_at(center, Vector3.UP)
 	camera.current = true
 	map_root.add_child(camera)
+	map_root.set_meta("static_collision_shapes", collision_shape_count)
+	map_root.set_meta("collision_shape_cache_entries", collision_shape_cache.size())
 	var light := DirectionalLight3D.new()
 	light.name = "Stage2PreviewLight"
 	light.rotation_degrees = Vector3(-48.0, -28.0, 0.0)
