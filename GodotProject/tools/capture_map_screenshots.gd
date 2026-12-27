@@ -24,11 +24,11 @@ func _run_capture() -> void:
     root.add_child(menu)
     await process_frame
     await process_frame
-    await _save_viewport("01-main-menu.png")
+    _save_viewport("01-main-menu.png")
     menu.call("_show_maps")
     await process_frame
     await process_frame
-    await _save_viewport("02-map-selection.png")
+    _save_viewport("02-map-selection.png")
     menu.queue_free()
     await process_frame
 
@@ -85,7 +85,7 @@ func _run_capture() -> void:
         await process_frame
         await process_frame
         RenderingServer.force_draw(false)
-        await _save_viewport("0%d-map-angle.png" % (i + 3))
+        _save_viewport("0%d-map-angle.png" % (i + 3))
     quit(0)
 
 func _find_bounds(node: Node) -> AABB:
@@ -105,7 +105,7 @@ func _accumulate_bounds(node: Node, parent_xform: Transform3D, holder: Dictionar
             holder["box"] = world_box
             holder["has"] = true
         else:
-            holder["box"] = (holder["box"] as AABB).merge(world_box)
+            holder["box"] = holder["box"].merge(world_box)
     for child in node.get_children():
         _accumulate_bounds(child, current, holder)
 
