@@ -289,11 +289,28 @@ def convert(zip_path, map_xml, output):
             raise FileNotFoundError(f"map XML not found: {map_xml}")
         root_dir = map_entry.rsplit("/", 1)[0]
         models, placements, model_placements, unresolved, external_dependencies, source_components, unsupported = {}, [], [], [], [], [], Counter()
+        transform_warnings = []
 
-        def local_transform(a):
-            # Preserve source values exactly. Composition order is game-specific and
-            # deliberately deferred to the Godot adapter rather than guessed here.
-            return {"pos": a.get("pos"), "rot": a.get("rot"), "scale": a.get("scale")}
+        def local_transform(a, source, tag):
+            # Only 3D vectors are treated as positional transforms. Other source
+            # properties named "pos" remain in raw attributes and are reported.
+            pos = a.get("pos")
+            rot = a.get("rot")
+            if pos is not None:
+                try:
+                    vec3(pos)
+                except (ValueError, TypeError):
+                    transform_warnings.append({"source": source, "tag": tag, "field": "pos", "raw": pos,
+                                               "reason": "not a three-component vector; retained as source attribute"})
+                    pos = None
+            if rot is not None:
+                try:
+                    vec3(rot)
+                except (ValueError, TypeError):
+                    transform_warnings.append({"source": source, "tag": tag, "field": "rot", "raw": rot,
+                                               "reason": "not a three-component Euler vector; retained as source attribute"})
+                    rot = None
+            return {"pos": pos, "rot": rot, "scale": a.get("scale")}
 
         def visit_xml(entry, transform_chain=None, stack=None, depth=0, via_instance=None):
             if transform_chain is None:
@@ -314,7 +331,7 @@ def convert(zip_path, map_xml, output):
                     parent_tags = []
                 tag = el.tag.casefold()
                 a = attrs(el)
-                local = local_transform(a)
+                local = local_transform(a, entry, tag)
                 next_chain = chain
                 if any(v is not None for v in local.values()):
                     next_chain = chain + [local]
@@ -387,6 +404,7 @@ def convert(zip_path, map_xml, output):
             "models":{PurePosixPath(k).as_posix():v for k,v in models.items()},
             "unresolved":unresolved,
             "external_dependencies":external_dependencies,
+            "transform_warnings":transform_warnings,
             "unsupported_xml_tags":dict(unsupported),
             "notes":[
                 "Prefab XML is expanded per instance; repeated prefab placements are retained.",
@@ -409,6 +427,7 @@ def convert(zip_path, map_xml, output):
             "unresolved_internal_references":len(unresolved),
             "external_dependency_references":len(external_dependencies),
             "external_dependency_types":sorted({x["ref"] for x in external_dependencies}),
+            "transform_warnings":len(transform_warnings),
             "unsupported_tags":dict(unsupported)
         },ensure_ascii=False))
 
