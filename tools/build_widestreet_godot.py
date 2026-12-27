@@ -7,6 +7,7 @@ IDENTITY=((1,0,0),(0,1,0),(0,0,1))
 def mat_vec(m,v): return tuple(sum(m[r][c]*v[c] for c in range(3)) for r in range(3))
 def mat_mul(a,b): return tuple(tuple(sum(a[r][k]*b[k][c] for k in range(3)) for c in range(3)) for r in range(3))
 def add(a,b): return tuple(a[i]+b[i] for i in range(3))
+def transform_point(p,r,t): return add(mat_vec(r,p),t)
 def axis_map(v): return (v[0],v[2],-v[1])
 def clean_name(s): return (re.sub(r'[^A-Za-z0-9_.-]+','_',str(s)).strip('_.')[:60] or 'object')
 def parse_vec(raw,default=(0.0,0.0,0.0)):
