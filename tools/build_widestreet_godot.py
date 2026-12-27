@@ -222,17 +222,25 @@ def main():
     if box_variant:mesh_files[box_variant['mesh_id']]=box_variant['file']
     holes=[x for x in map_boxes if x.get('brush_kind')=='hole']
     unsupported_boxes=[x for x in map_boxes if x.get('brush_kind') in ('external','unsupported')]
+    # Keep every non-voxbox source element. These records are not silently
+    # discarded just because their gameplay/physics implementation belongs to a later stage.
+    source_placements=[x for x in source.get('placements',[]) if x.get('kind')!='voxbox']
+    source_components=source.get('source_components',[])
+    source_kind_counts=dict(sorted(collections.Counter(x.get('kind','unknown') for x in source_placements).items()))
     missing=collections.Counter(x['ref'] for x in source.get('external_dependencies',[]))
     map_data={'format':'hero-strike-runtime-map-v1','id':args.map_id,'title':'Widestreet — Warface Voxel',
       'coordinate_system':'Godot/Teardown: X right, Y up, forward -Z','voxel_size_m':0.1,
       'mesh_files':mesh_files,'voxbox_mesh_id':box_variant['mesh_id'] if box_variant else '', 'placements':map_placements,'boxes':map_boxes,'holes':holes,'unsupported_voxboxes':unsupported_boxes,
+      'source_placements':source_placements,'source_components':source_components,'source_placement_kind_counts':source_kind_counts,
       'missing_external_dependencies':[{'ref':k,'references':v} for k,v in sorted(missing.items())]}
     (out/'map.json').write_text(json.dumps(map_data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
-    manifest={'schema_version':1,'id':args.map_id,'title':'Widestreet — Warface Voxel','version':'2.0.0-stage2',
+    manifest={'schema_version':1,'id':args.map_id,'title':'Widestreet — Warface Voxel','version':'2.1.0-stage2',
       'format':'zip','map_format':'hero-strike-runtime-map-v1','map_file':'map.json','scene_file':'map.json',
-      'mesh_count':len(mesh_files),'placement_count':len(map_placements),'voxbox_count':len(map_boxes),'rendered_voxbox_count':len(renderable_boxes),'hole_markers':len(holes),'unsupported_voxboxes':len(unsupported_boxes)}
+      'mesh_count':len(mesh_files),'placement_count':len(map_placements),'voxbox_count':len(map_boxes),'rendered_voxbox_count':len(renderable_boxes),'hole_markers':len(holes),'unsupported_voxboxes':len(unsupported_boxes),
+      'source_placement_count':len(source_placements),'source_component_count':len(source_components),'source_placement_kind_counts':source_kind_counts}
     (out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
     report={'status':'built','map_id':args.map_id,'unique_mesh_variants':len(variants),'placements':len(map_placements),
+      'source_placements':len(source_placements),'source_components':len(source_components),'source_placement_kind_counts':source_kind_counts,
       'voxbox_primitives':len(map_boxes),'rendered_voxboxes':len(renderable_boxes),'hole_markers':len(holes),'unsupported_voxboxes':len(unsupported_boxes),'voxbox_mesh':box_variant,'vertices':sum(v['vertices'] for v in variant_report)+(box_variant['vertices'] if box_variant else 0),
       'triangles':sum(v['triangles'] for v in variant_report)+(box_variant['triangles'] if box_variant else 0),'mesh_bytes':sum(v['bytes'] for v in variant_report)+(box_variant['bytes'] if box_variant else 0),
       'external_dependencies':map_data['missing_external_dependencies'],'variants':variant_report}
