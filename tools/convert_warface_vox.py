@@ -302,6 +302,15 @@ def quat_euler_teardown(value):
     length = math.sqrt(sum(v*v for v in q))
     return tuple(v/length for v in q)
 
+def parse_numeric_scale(value):
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
 def compose_source_transform(chain):
     pos = (0.0, 0.0, 0.0)
     rot = (0.0, 0.0, 0.0, 1.0)
@@ -318,8 +327,8 @@ def compose_source_transform(chain):
     return {
         "pos": [round(v, 9) for v in pos],
         "rot_quaternion_xyzw": [round(v, 12) for v in rot],
-        "scale_chain_raw": scale_chain,
-        "scale_composition_supported": not scale_chain,
+        "non_transform_scale_attributes_raw": scale_chain,
+        "scale_applied_to_rigid_transform": False,
     }
 
 def attrs(el):
@@ -400,6 +409,8 @@ def convert(zip_path, map_xml, output):
                                 "attributes": a,
                                 "transform_chain": next_chain,
                                 "source_world_transform": compose_source_transform(next_chain),
+                                "model_scale": parse_numeric_scale(a.get("scale")),
+                                "model_scale_raw": a.get("scale"),
                                 "via_instance": via_instance
                             })
                 elif tag == "instance":
@@ -454,7 +465,7 @@ def convert(zip_path, map_xml, output):
             "notes":[
                 "Prefab XML is expanded per instance; repeated prefab placements are retained.",
                 "Source world transforms are composed from parent-to-child XML transforms using Teardown's documented Y-Z-X Euler convention and parent-transform multiplication.",
-                "Non-unit scale chains are preserved raw and flagged; no unverified scale composition is applied.",
+                "Rigid transforms exclude source-specific scale properties; voxel scale is emitted separately as model_scale, while other scale attributes remain raw."
                 "Each VOX occurrence is associated with its source XML and full raw transform chain.",
                 "Unknown source components are retained with attributes, ancestry, child tags and raw transform chains.",
                 "Euler transform composition and source-game material semantics are not guessed; they require validation in the Godot adapter.",
