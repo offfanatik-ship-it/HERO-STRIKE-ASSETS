@@ -17,6 +17,7 @@ func _run_runtime_map_test() -> void:
 	var directional_lights := 0
 	var source_markers := 0
 	var external_markers := 0
+	var lod_mesh_instances := 0
 	var stack: Array[Node] = [map_root]
 	while not stack.is_empty():
 		var current: Node = stack.pop_back()
@@ -30,6 +31,8 @@ func _run_runtime_map_test() -> void:
 			source_markers += 1
 		if current is Marker3D and str(current.name).begins_with("MissingExternal_"):
 			external_markers += 1
+		if current is GeometryInstance3D and (current as GeometryInstance3D).visibility_range_begin > 0.0:
+			lod_mesh_instances += 1
 		if current is CollisionShape3D:
 			collision_shapes += 1
 			if current.shape == null:
@@ -45,6 +48,7 @@ func _run_runtime_map_test() -> void:
 	print("RUNTIME_MAP_DIRECTIONAL_LIGHTS=", directional_lights)
 	print("RUNTIME_MAP_SOURCE_MARKERS=", source_markers)
 	print("RUNTIME_MAP_EXTERNAL_MARKERS=", external_markers)
+	print("RUNTIME_MAP_LOD_INSTANCES=", lod_mesh_instances)
 	if active_cameras != 1 or directional_lights < 1:
 		push_error("RUNTIME_MAP_CAMERA_LIGHT_VALIDATION_FAILED")
 		quit(1)
@@ -59,6 +63,10 @@ func _run_runtime_map_test() -> void:
 		return
 	if external_markers != int(map_root.get_meta("external_dependency_marker_count", -1)) or int(map_root.get_meta("external_dependency_marker_warnings", -1)) != 0:
 		push_error("RUNTIME_MAP_EXTERNAL_MARKER_VALIDATION_FAILED")
+		quit(1)
+		return
+	if lod_mesh_instances != int(map_root.get_meta("lod_placement_count", -1)) or lod_mesh_instances <= 0:
+		push_error("RUNTIME_MAP_LOD_VALIDATION_FAILED")
 		quit(1)
 		return
 	if external_markers != int(map_root.get_meta("external_dependency_count", 0)):
