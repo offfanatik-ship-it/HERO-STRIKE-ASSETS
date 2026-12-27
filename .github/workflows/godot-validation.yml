@@ -7,6 +7,8 @@ on:
       - "GodotProject/**"
       - "tools/validate_godot_project.py"
       - "tools/convert_warface_vox.py"
+      - "tools/build_widestreet_godot.py"
+      - "tools/voxel_mesh_builder.cpp"
       - ".github/workflows/godot-validation.yml"
       - ".github/workflows/godot-build.yml"
   pull_request:
@@ -368,6 +370,72 @@ jobs:
         with:
           name: widestreet-xml-analysis
           path: /tmp/widestreet-xml-analysis.txt
+          retention-days: 7
+
+      - name: Build and validate runtime Godot Widestreet package
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/convert_warface_vox.py tools/build_widestreet_godot.py
+          g++ -O3 -std=c++17 tools/voxel_mesh_builder.cpp -o /tmp/voxel_mesh_builder
+          rm -rf /tmp/widestreet-stage2
+          python3 tools/build_widestreet_godot.py /tmp/widestreet-intermediate.json --output-dir /tmp/widestreet-stage2 --mesher /tmp/voxel_mesh_builder | tee /tmp/widestreet-stage2-build.txt
+          python3 - <<'PY' | tee /tmp/widestreet-stage2-validation.txt
+          import json, os, struct, zipfile
+          root='/tmp/widestreet-stage2'
+          d=json.load(open(root+'/map.json',encoding='utf-8'))
+          report=json.load(open(root+'/map-build-report.json',encoding='utf-8'))
+          assert d['format']=='hero-strike-runtime-map-v1'
+          assert len(d['placements'])==1200, f"unexpected model placements: {len(d['placements'])}"
+          assert len(d['mesh_files'])==160, f"unexpected mesh variants: {len(d['mesh_files'])}"
+          source=json.load(open('/tmp/widestreet-intermediate.json',encoding='utf-8'))
+          expected_boxes=sum(1 for x in source['placements'] if x.get('kind')=='voxbox')
+          assert len(d.get('boxes',[]))==expected_boxes, (len(d.get('boxes',[])),expected_boxes)
+          refs=set(d['mesh_files'])
+          assert all(x['mesh_id'] in refs for x in d['placements'])
+          total_triangles=0
+          for mesh_id, rel in d['mesh_files'].items():
+              path=os.path.join(root,rel)
+              assert os.path.isfile(path), f"missing GLB {rel}"
+              size=os.path.getsize(path)
+              with open(path,'rb') as f:
+                  header=f.read(20)
+                  magic,version,total=struct.unpack('<III',header[:12])
+                  jlen,jtype=struct.unpack('<II',header[12:20])
+                  assert magic==0x46546C67 and version==2 and total==size, (rel,magic,version,total,size)
+                  assert jtype==0x4E4F534A
+                  doc=json.loads(f.read(jlen))
+                  bhead=f.read(8)
+                  blen,btype=struct.unpack('<II',bhead)
+                  assert btype==0x004E4942 and 20+jlen+8+blen==size
+                  assert doc['accessors'][0].get('min') is not None and doc['accessors'][0].get('max') is not None
+                  assert doc['accessors'][3]['count']%3==0
+                  total_triangles+=doc['accessors'][3]['count']//3
+          zip_path='/tmp/widestreet-godot-stage2.zip'
+          with zipfile.ZipFile(zip_path) as z:
+              assert z.testzip() is None
+              assert 'map.json' in z.namelist() and 'manifest.json' in z.namelist()
+          print('STAGE2_GLBS=',len(d['mesh_files']))
+          print('STAGE2_MODEL_PLACEMENTS=',len(d['placements']))
+          print('STAGE2_VOXBOX_PRIMITIVES=',len(d.get('boxes',[])))
+          print('STAGE2_TRIANGLES=',total_triangles)
+          print('STAGE2_EXTERNAL_DEPENDENCIES=',d.get('missing_external_dependencies',[]))
+          print('STAGE2_ZIP_BYTES=',os.path.getsize(zip_path))
+          print('STAGE2_PACKAGE_VALIDATION=PASS')
+          PY
+          unzip -q /tmp/widestreet-godot-stage2.zip -d /tmp/widestreet-stage2
+          "$GODOT_BIN" --headless --path GodotProject --script res://tests/test_runtime_map.gd 2>&1 | tee /tmp/widestreet-godot-runtime-test.log
+          grep -q "RUNTIME_MAP_LOAD_PASS" /tmp/widestreet-godot-runtime-test.log
+
+      - name: Upload completed Widestreet Godot runtime package
+        uses: actions/upload-artifact@v4
+        with:
+          name: widestreet-godot-runtime-stage2
+          path: |
+            /tmp/widestreet-godot-stage2.zip
+            /tmp/widestreet-stage2-build.txt
+            /tmp/widestreet-stage2-validation.txt
+            /tmp/widestreet-godot-runtime-test.log
           retention-days: 7
 
 # Re-trigger converter regression validation after RGBA palette fix.
