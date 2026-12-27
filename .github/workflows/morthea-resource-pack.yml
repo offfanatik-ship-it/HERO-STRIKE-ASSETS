@@ -138,6 +138,8 @@ jobs:
           set -euo pipefail
           mkdir -p build/screenshots
           command -v xvfb-run
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
           command -v ffmpeg
           xvfb-run -a "$GODOT_BIN" --path "$MORTHEA_PROJECT" --write-movie "$RUNNER_TEMP/Morthea-Demo.avi" --fixed-fps 30 --quit-after 90
           test -s "$RUNNER_TEMP/Morthea-Demo.avi"
