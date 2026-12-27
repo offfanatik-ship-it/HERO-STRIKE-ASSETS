@@ -276,15 +276,31 @@ func launch_installed_map(map_id: String) -> bool:
 	var map_root := RESOURCE_ROOT.path_join(map_id)
 	var manifest_path := map_root.path_join("manifest.json")
 	var scene_path := map_root.path_join("map.tscn")
+	var runtime_map_path := map_root.path_join("map.json")
 	if not FileAccess.file_exists(manifest_path):
 		operation_failed.emit("У карты отсутствует локальный manifest.")
-		return false
-	if not FileAccess.file_exists(scene_path):
-		operation_failed.emit("Архив скачан, но игровая сцена map.tscn ещё не подготовлена конвертером.")
 		return false
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
 	if not parsed is Dictionary or str(parsed.get("id", "")) != map_id:
 		operation_failed.emit("Локальный manifest карты не прошёл проверку.")
+		return false
+	if FileAccess.file_exists(runtime_map_path):
+		var runtime_loader := preload("res://MapRuntimeLoader.gd").new()
+		get_tree().root.add_child(runtime_loader)
+		var runtime_scene: Node3D = await runtime_loader.build_map(map_root)
+		var load_error := runtime_loader.last_error
+		runtime_loader.queue_free()
+		if runtime_scene == null:
+			operation_failed.emit(load_error if not load_error.is_empty() else "Не удалось построить runtime-сцену карты.")
+			return false
+		var previous_scene := get_tree().current_scene
+		get_tree().root.add_child(runtime_scene)
+		get_tree().current_scene = runtime_scene
+		if previous_scene != null:
+			previous_scene.queue_free()
+		return true
+	if not FileAccess.file_exists(scene_path):
+		operation_failed.emit("В архиве нет map.json или map.tscn.")
 		return false
 	var packed := load(scene_path) as PackedScene
 	if packed == null:
