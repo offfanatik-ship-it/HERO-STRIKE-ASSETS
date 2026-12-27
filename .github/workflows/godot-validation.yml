@@ -8,6 +8,7 @@ on:
       - "tools/validate_godot_project.py"
       - "tools/convert_warface_vox.py"
       - "tools/build_widestreet_godot.py"
+      - "tools/resolve_external_assets.py"
       - "tools/voxel_mesh_builder.cpp"
       - "tools/decimate_stage2_glb.py"
       - ".github/workflows/godot-validation.yml"
@@ -378,12 +379,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile tools/convert_warface_vox.py tools/build_widestreet_godot.py tools/decimate_stage2_glb.py
+          python3 -m py_compile tools/convert_warface_vox.py tools/build_widestreet_godot.py tools/decimate_stage2_glb.py tools/resolve_external_assets.py
           python3 -m pip install --disable-pip-version-check "trimesh>=4.4,<5" "fast-simplification>=0.1.9" "numpy>=1.26,<3"
           g++ -O3 -std=c++17 tools/voxel_mesh_builder.cpp -o /tmp/voxel_mesh_builder
           rm -rf /tmp/widestreet-stage2
           python3 tools/build_widestreet_godot.py /tmp/widestreet-intermediate.json --output-dir /tmp/widestreet-stage2 --mesher /tmp/voxel_mesh_builder | tee /tmp/widestreet-stage2-build.txt
           python3 tools/decimate_stage2_glb.py /tmp/widestreet-stage2 --target-reduction 0.8 | tee /tmp/widestreet-stage2-mobile-reduction.txt
+          python3 tools/resolve_external_assets.py /tmp/widestreet-stage2 | tee /tmp/widestreet-stage2-external-assets.txt
           python3 - <<'PY' | tee /tmp/widestreet-stage2-validation.txt
           import collections, json, os, struct, zipfile
           root='/tmp/widestreet-stage2'
@@ -407,7 +409,12 @@ jobs:
           assert len(d['external_dependency_records'])==32, f"unexpected external dependency records: {len(d['external_dependency_records'])}"
           assert all(len(x.get('source_world_transform',{}).get('pos',[]))==3 and len(x.get('source_world_transform',{}).get('rot_quaternion_xyzw',[]))==4 for x in d['external_dependency_records']), "external dependency transform missing"
           assert report['external_dependency_records']==len(d['external_dependency_records'])
-          assert len(d['mesh_files'])==160 + len(d.get('voxbox_chunk_mesh_ids',[])) + report.get('lod_mesh_count',0), f"unexpected mesh variants: {len(d['mesh_files'])}"
+          assert len(d['mesh_files'])==160 + len(d.get('voxbox_chunk_mesh_ids',[])) + report.get('lod_mesh_count',0) + 5, f"unexpected mesh variants: {len(d['mesh_files'])}"
+          assert len(d.get("external_model_placements",[]))==32, "not all external dependencies received replacement placements"
+          assert len(d.get("resolved_external_dependencies",[]))==32, "resolved external dependency metadata incomplete"
+          assert d.get("missing_external_dependencies",[])==[], "unresolved external dependencies remain"
+          assert all(x.get("replacement_mesh_id") in d["mesh_files"] for x in d["external_dependency_records"]), "external dependency points to missing replacement mesh"
+          assert all(x.get("mesh_id") in d["mesh_files"] for x in d["external_model_placements"]), "external replacement placement points to missing mesh"
           assert len(d.get('voxbox_chunk_mesh_ids',[]))==report.get('voxbox_chunk_count',-1), "voxel chunk count differs"
           assert sum(x['box_count'] for x in report.get('voxbox_chunks',[]))==expected_rendered_boxes, "voxel chunks do not cover every renderable box"
           refs=set(d['mesh_files'])
@@ -455,6 +462,8 @@ jobs:
           print('STAGE2_LOD_REDUCTION=',report.get('mobile_reduction',{}).get('lod_actual_reduction',0))
           print('STAGE2_TRIANGLES=',total_triangles)
           print('STAGE2_EXTERNAL_DEPENDENCIES=',d.get('missing_external_dependencies',[]))
+          print('STAGE2_RESOLVED_EXTERNAL_DEPENDENCIES=',len(d.get("resolved_external_dependencies",[])))
+          print('STAGE2_EXTERNAL_MODEL_PLACEMENTS=',len(d.get("external_model_placements",[])))
           print('STAGE2_ZIP_BYTES=',os.path.getsize(zip_path))
           print('STAGE2_PACKAGE_VALIDATION=PASS')
           PY
@@ -466,6 +475,8 @@ jobs:
           fi
           grep -q "RUNTIME_MAP_SOURCE_MARKERS=1237" /tmp/widestreet-godot-runtime-test.log
           grep -q "RUNTIME_MAP_EXTERNAL_MARKERS=32" /tmp/widestreet-godot-runtime-test.log
+          grep -q "RUNTIME_MAP_RESOLVED_EXTERNAL_DEPENDENCIES=32" /tmp/widestreet-godot-runtime-test.log
+          grep -q "RUNTIME_MAP_UNRESOLVED_EXTERNAL_DEPENDENCIES=0" /tmp/widestreet-godot-runtime-test.log
           grep -q "RUNTIME_MAP_LOD_INSTANCES=9" /tmp/widestreet-godot-runtime-test.log
           grep -q "RUNTIME_MAP_LOAD_PASS" /tmp/widestreet-godot-runtime-test.log
 
@@ -478,6 +489,7 @@ jobs:
             /tmp/widestreet-stage2-build.txt
             /tmp/widestreet-stage2-validation.txt
             /tmp/widestreet-stage2-mobile-reduction.txt
+            /tmp/widestreet-stage2-external-assets.txt
             /tmp/widestreet-godot-runtime-test.log
           retention-days: 7
 
