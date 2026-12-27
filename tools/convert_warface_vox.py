@@ -415,8 +415,9 @@ def convert(zip_path, map_xml, output):
                             })
                 elif tag == "voxbox":
                     brush_ref = str(a.get("brush", ""))
-                    brush_path = resolve(idx, root_dir, brush_ref) if brush_ref else None
-                    if brush_ref and not brush_path:
+                    brush_kind = "hole" if brush_ref.casefold() == "hole" else "voxel_pattern"
+                    brush_path = resolve(idx, root_dir, brush_ref) if brush_ref and brush_kind != "hole" else None
+                    if brush_ref and brush_kind != "hole" and not brush_path:
                         record = {"source":entry,"ref":brush_ref,"tag":tag,"attributes":a,"parent_tags":parent_tags}
                         if brush_ref.replace("\\", "/").casefold().startswith("built-in/"):
                             external_dependencies.append(record)
@@ -429,6 +430,7 @@ def convert(zip_path, map_xml, output):
                         "attributes":a,
                         "source":entry,
                         "brush_ref":brush_ref,
+                        "brush_kind":brush_kind,
                         "brush_model_path":brush_path,
                         "transform_chain":next_chain,
                         "source_world_transform":compose_source_transform(next_chain)
