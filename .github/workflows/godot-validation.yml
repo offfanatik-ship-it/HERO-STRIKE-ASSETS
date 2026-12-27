@@ -9,6 +9,7 @@ on:
       - "tools/convert_warface_vox.py"
       - "tools/build_widestreet_godot.py"
       - "tools/voxel_mesh_builder.cpp"
+      - "tools/decimate_stage2_glb.py"
       - ".github/workflows/godot-validation.yml"
       - ".github/workflows/godot-build.yml"
   pull_request:
@@ -377,10 +378,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m py_compile tools/convert_warface_vox.py tools/build_widestreet_godot.py
+          python3 -m py_compile tools/convert_warface_vox.py tools/build_widestreet_godot.py tools/decimate_stage2_glb.py
+          python3 -m pip install --disable-pip-version-check "trimesh>=4.4,<5" "fast-simplification>=0.1.9" "numpy>=1.26,<3"
           g++ -O3 -std=c++17 tools/voxel_mesh_builder.cpp -o /tmp/voxel_mesh_builder
           rm -rf /tmp/widestreet-stage2
           python3 tools/build_widestreet_godot.py /tmp/widestreet-intermediate.json --output-dir /tmp/widestreet-stage2 --mesher /tmp/voxel_mesh_builder | tee /tmp/widestreet-stage2-build.txt
+          python3 tools/decimate_stage2_glb.py /tmp/widestreet-stage2 --target-reduction 0.8 | tee /tmp/widestreet-stage2-mobile-reduction.txt
           python3 - <<'PY' | tee /tmp/widestreet-stage2-validation.txt
           import json, os, struct, zipfile
           root='/tmp/widestreet-stage2'
@@ -444,6 +447,7 @@ jobs:
             /tmp/widestreet-godot-stage2.zip
             /tmp/widestreet-stage2-build.txt
             /tmp/widestreet-stage2-validation.txt
+            /tmp/widestreet-stage2-mobile-reduction.txt
             /tmp/widestreet-godot-runtime-test.log
           retention-days: 7
 
