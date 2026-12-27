@@ -1,0 +1,125 @@
+extends SceneTree
+
+const MAP_ID := "widestreet-warface-voxel"
+const MAP_TITLE := "Widestreet — Warface"
+const OUTPUT_DIR := "screenshots"
+var loader: Node
+
+func _initialize() -> void:
+    call_deferred("_run_capture")
+
+func _run_capture() -> void:
+    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://resources/" + MAP_ID))
+    var manifest := {"id": MAP_ID, "title": MAP_TITLE, "version": "1.0.1"}
+    var mf := FileAccess.open("user://resources/" + MAP_ID + "/manifest.json", FileAccess.WRITE)
+    mf.store_string(JSON.stringify(manifest))
+    mf.close()
+
+    var menu_scene := load("res://MainMenu.tscn") as PackedScene
+    if menu_scene == null:
+        push_error("MainMenu.tscn missing")
+        quit(1)
+        return
+    var menu := menu_scene.instantiate()
+    root.add_child(menu)
+    await process_frame
+    await process_frame
+    await _save_viewport("01-main-menu.png")
+    menu.call("_show_maps")
+    await process_frame
+    await process_frame
+    await _save_viewport("02-map-selection.png")
+    menu.queue_free()
+    await process_frame
+
+    var map_dir := OS.get_environment("MAP_DIR")
+    if map_dir.is_empty() or not FileAccess.file_exists(map_dir.path_join("map.json")):
+        push_error("MAP_DIR/map.json missing")
+        quit(2)
+        return
+    loader = load("res://MapRuntimeLoader.gd").new()
+    root.add_child(loader)
+    var map_root: Node3D = await loader.build_map(map_dir)
+    if map_root == null:
+        push_error("Map build failed: " + str(loader.last_error))
+        quit(3)
+        return
+
+    var world := Node3D.new()
+    world.name = "ScreenshotWorld"
+    root.add_child(world)
+    world.add_child(map_root)
+    var env := WorldEnvironment.new()
+    var environment := Environment.new()
+    environment.background_mode = Environment.BG_SKY
+    environment.sky = Sky.new()
+    environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    environment.ambient_light_color = Color(0.55, 0.62, 0.72)
+    environment.ambient_light_energy = 0.8
+    env.environment = environment
+    world.add_child(env)
+    var sun := DirectionalLight3D.new()
+    sun.rotation_degrees = Vector3(-48, -32, 0)
+    sun.light_energy = 1.4
+    world.add_child(sun)
+
+    var bounds := _find_bounds(map_root)
+    var center := bounds.get_center()
+    var extent := bounds.size.length()
+    if extent < 5.0:
+        extent = 80.0
+    var camera := Camera3D.new()
+    camera.current = true
+    camera.fov = 62.0
+    world.add_child(camera)
+    var directions := [
+        Vector3(1.0, 0.62, 1.0),
+        Vector3(-1.0, 0.48, 0.35),
+        Vector3(0.1, 0.92, -1.0)
+    ]
+    for i in range(directions.size()):
+        var direction: Vector3 = directions[i].normalized()
+        camera.global_position = center + direction * extent * 0.82
+        camera.look_at(center, Vector3.UP)
+        await process_frame
+        await process_frame
+        RenderingServer.force_draw(false)
+        await _save_viewport("0%d-map-angle.png" % (i + 3))
+    quit(0)
+
+func _find_bounds(node: Node) -> AABB:
+    var result := AABB()
+    var has_bounds := false
+    _accumulate_bounds(node, Transform3D.IDENTITY, result, has_bounds)
+    if not has_bounds:
+        return AABB(Vector3(-40, 0, -40), Vector3(80, 20, 80))
+    return result
+
+func _accumulate_bounds(node: Node, parent_xform: Transform3D, result: AABB, has_bounds: bool) -> void:
+    var current := parent_xform
+    if node is Node3D:
+        current = parent_xform * (node as Node3D).transform
+    if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+        var local_box := (node as MeshInstance3D).mesh.get_aabb()
+        var world_box := current * local_box
+        if not has_bounds:
+            result.position = world_box.position
+            result.size = world_box.size
+            has_bounds = true
+        else:
+            result = result.merge(world_box)
+    for child in node.get_children():
+        _accumulate_bounds(child, current, result, has_bounds)
+
+func _save_viewport(filename: String) -> void:
+    RenderingServer.force_draw(false)
+    var image := root.get_texture().get_image()
+    if image == null or image.is_empty():
+        push_error("Empty viewport: " + filename)
+        return
+    var path := ProjectSettings.globalize_path("res://" + OUTPUT_DIR + "/" + filename)
+    var err := image.save_png(path)
+    if err != OK:
+        push_error("Save failed: " + filename + " " + error_string(err))
+    else:
+        print("SCREENSHOT_SAVED=", path)
