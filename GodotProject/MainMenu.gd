@@ -543,18 +543,19 @@ func _on_fps_selected(index: int, option: OptionButton) -> void:
 
 
 func _on_map_selected(map_id: String) -> void:
+	if _startup_loading:
+		return
 	Settings.set_selected_map(map_id)
 	_maps_panel.hide()
 	_settings_panel.hide()
 	_notice_panel.hide()
-	_startup_progress_bar.value = 0
-	_show_startup("Загрузка выбранной карты: %s" % map_id)
+	_show_startup("Открываем установленную карту: %s" % map_id)
 	var launched: bool = await CloudMapService.launch_installed_map(map_id)
+	_startup_loading = false
 	if not launched:
 		_startup_panel.hide()
 		_maps_panel.show()
-		_cloud_status_label.text = "Не удалось запустить карту. Проверьте сообщение об ошибке и повторите выбор."
-
+		_cloud_status_label.text = "Карта не запустилась. Повторного скачивания не выполнялось."
 
 func _on_exit_pressed() -> void:
 	get_tree().quit()
