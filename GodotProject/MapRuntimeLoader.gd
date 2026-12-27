@@ -39,8 +39,13 @@ func build_map(map_directory: String) -> Node3D:
 	var mesh_files: Variant = parsed.get("mesh_files", {})
 	var placements: Variant = parsed.get("placements", [])
 	var boxes: Variant = parsed.get("boxes", [])
+	var source_placements: Variant = parsed.get("source_placements", [])
+	var source_components: Variant = parsed.get("source_components", [])
 	if not mesh_files is Dictionary or not placements is Array or mesh_files.is_empty() or placements.is_empty():
 		last_error = "В пакете карты нет моделей или размещений объектов."
+		return null
+	if not boxes is Array or not source_placements is Array or not source_components is Array:
+		last_error = "Некорректные исходные данные компонентов карты."
 		return null
 
 	var mesh_cache: Dictionary = {}
@@ -77,6 +82,13 @@ func build_map(map_directory: String) -> Node3D:
 	map_root.set_meta("missing_external_dependencies", parsed.get("missing_external_dependencies", []))
 	map_root.set_meta("voxbox_holes", parsed.get("holes", []))
 	map_root.set_meta("unsupported_voxboxes", parsed.get("unsupported_voxboxes", []))
+	map_root.set_meta("source_placements", source_placements)
+	map_root.set_meta("source_components", source_components)
+	map_root.set_meta("source_placement_count", source_placements.size())
+	map_root.set_meta("source_component_count", source_components.size())
+	map_root.set_meta("source_placement_kind_counts", parsed.get("source_placement_kind_counts", {}))
+	map_root.set_meta("source_marker_count", 0)
+	map_root.set_meta("source_marker_warnings", 0)
 	map_root.set_meta("static_collision_shapes", 0)
 	map_root.set_meta("model_placement_count", placements.size())
 	var placement_positions: Array[Vector3] = []
@@ -125,6 +137,37 @@ func build_map(map_directory: String) -> Node3D:
 		terrain_instance.name = "Widestreet_VoxBox_Terrain"
 		map_root.add_child(terrain_instance)
 		collision_shape_count += _add_collision_shapes(terrain_instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
+
+	# Preserve non-rendered source records as lightweight transform markers.
+	# Spawnpoint markers are descriptive only; no source point is promoted to a player spawn here.
+	var source_marker_count := 0
+	var source_marker_warnings := 0
+	for index in range(source_placements.size()):
+		var source_placement: Variant = source_placements[index]
+		if not source_placement is Dictionary:
+			source_marker_warnings += 1
+			continue
+		var source_transform: Variant = source_placement.get("source_world_transform", {})
+		if not source_transform is Dictionary:
+			source_marker_warnings += 1
+			continue
+		var source_position: Variant = source_transform.get("pos", [])
+		var source_rotation: Variant = source_transform.get("rot_quaternion_xyzw", [])
+		if not source_position is Array or source_position.size() != 3 or not source_rotation is Array or source_rotation.size() != 4:
+			source_marker_warnings += 1
+			continue
+		var source_kind := str(source_placement.get("kind", "unknown"))
+		var source_marker := Marker3D.new()
+		source_marker.name = "Source_%s_%04d" % [source_kind, index]
+		source_marker.position = Vector3(float(source_position[0]), float(source_position[1]), float(source_position[2]))
+		source_marker.quaternion = Quaternion(float(source_rotation[0]), float(source_rotation[1]), float(source_rotation[2]), float(source_rotation[3])).normalized()
+		source_marker.set_meta("source_kind", source_kind)
+		source_marker.set_meta("source_xml", str(source_placement.get("source", "")))
+		source_marker.set_meta("source_attributes", source_placement.get("attributes", {}))
+		map_root.add_child(source_marker)
+		source_marker_count += 1
+	map_root.set_meta("source_marker_count", source_marker_count)
+	map_root.set_meta("source_marker_warnings", source_marker_warnings)
 
 	# The source GLB roots are only templates; all placements now own duplicates.
 	# Free the temporary roots explicitly while shared Mesh resources remain held by instances.
