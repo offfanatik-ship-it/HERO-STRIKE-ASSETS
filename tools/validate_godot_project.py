@@ -112,7 +112,7 @@ check("Default Godot splash artwork is hidden before the custom video", "boot_sp
 check("Android build workflow exports APK", build_workflow.is_file() and '--export-debug "Android" build/HeroStrike-debug.apk' in build_text and "upload-artifact@v4" in build_text)
 check("Web build workflow exports Web build", '--export-release "Web" build/web/index.html' in build_text and "HERO-STRIKE-Web" in build_text)
 check("Godot validation workflow runs static validator", validation_workflow.is_file() and "validate_godot_project.py" in validation_text)
-check("Godot screenshot workflow renders non-headless", screenshot_workflow.is_file() and "xvfb-run" in screenshot_text and "capture_menu.gd" in screenshot_text and "--headless" in screenshot_text)
+check("Godot screenshot workflow renders non-headless", screenshot_workflow.is_file() and "xvfb-run" in screenshot_text and "capture_map_screenshots.gd" in screenshot_text and "--headless" in screenshot_text)
 check("Termux stage check script is present", termux_script.is_file() and "git pull --ff-only origin main" in termux_text and "validate_godot_project.py" in termux_text)
 check("Asset sync script copies and validates both PNG backgrounds", all(v in sync_text for v in ("menu_bg_raw.png", "menu_bg_final.png", "89504e470d0a1a0a")))
 
