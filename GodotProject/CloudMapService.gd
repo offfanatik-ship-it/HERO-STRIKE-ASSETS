@@ -424,7 +424,6 @@ func launch_installed_map(map_id: String) -> bool:
 			previous_original_scene.queue_free()
 		return true
 	if FileAccess.file_exists(runtime_map_path):
-	if FileAccess.file_exists(runtime_map_path):
 		var runtime_loader := preload("res://MapRuntimeLoader.gd").new()
 		get_tree().root.add_child(runtime_loader)
 		runtime_loader.progress.connect(_on_runtime_map_progress.bind(map_id))
