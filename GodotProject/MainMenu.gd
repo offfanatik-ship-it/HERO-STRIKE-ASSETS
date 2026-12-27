@@ -3,16 +3,85 @@ extends Control
 ## menu_bg_final.png. Only the four artwork-matched TextureButtons are interactive.
 
 const FINAL_BACKGROUND := "res://UI/Backgrounds/menu_bg_final.png"
-const BUTTON_REGIONS := {
-	"play": Vector4(0.682, 0.418, 0.964, 0.555),
-	"settings": Vector4(0.682, 0.566, 0.964, 0.693),
-	"exit": Vector4(0.682, 0.704, 0.964, 0.833),
-	"gear": Vector4(0.935, 0.020, 0.972, 0.084)
+# Hit polygons follow the slanted artwork silhouettes in the approved 1648x928 menu.
+# These are normalized to the full background, not rectangular button bounds.
+const BUTTON_POLYGONS := {
+	"play": PackedVector2Array([
+		Vector2(1123.0 / 1648.0, 452.0 / 928.0),
+		Vector2(1155.0 / 1648.0, 395.0 / 928.0),
+		Vector2(1572.0 / 1648.0, 395.0 / 928.0),
+		Vector2(1590.0 / 1648.0, 452.0 / 928.0),
+		Vector2(1567.0 / 1648.0, 509.0 / 928.0),
+		Vector2(1154.0 / 1648.0, 509.0 / 928.0)
+	]),
+	"settings": PackedVector2Array([
+		Vector2(1123.0 / 1648.0, 592.0 / 928.0),
+		Vector2(1155.0 / 1648.0, 538.0 / 928.0),
+		Vector2(1571.0 / 1648.0, 538.0 / 928.0),
+		Vector2(1588.0 / 1648.0, 592.0 / 928.0),
+		Vector2(1565.0 / 1648.0, 646.0 / 928.0),
+		Vector2(1153.0 / 1648.0, 646.0 / 928.0)
+	]),
+	"exit": PackedVector2Array([
+		Vector2(1123.0 / 1648.0, 722.0 / 928.0),
+		Vector2(1155.0 / 1648.0, 668.0 / 928.0),
+		Vector2(1571.0 / 1648.0, 668.0 / 928.0),
+		Vector2(1588.0 / 1648.0, 722.0 / 928.0),
+		Vector2(1565.0 / 1648.0, 776.0 / 928.0),
+		Vector2(1153.0 / 1648.0, 776.0 / 928.0)
+	]),
+	"gear": PackedVector2Array([
+		Vector2(1579.0 / 1648.0, 33.0 / 928.0),
+		Vector2(1593.0 / 1648.0, 36.0 / 928.0),
+		Vector2(1603.0 / 1648.0, 46.0 / 928.0),
+		Vector2(1606.0 / 1648.0, 60.0 / 928.0),
+		Vector2(1603.0 / 1648.0, 74.0 / 928.0),
+		Vector2(1593.0 / 1648.0, 84.0 / 928.0),
+		Vector2(1579.0 / 1648.0, 87.0 / 928.0),
+		Vector2(1565.0 / 1648.0, 84.0 / 928.0),
+		Vector2(1555.0 / 1648.0, 74.0 / 928.0),
+		Vector2(1552.0 / 1648.0, 60.0 / 928.0),
+		Vector2(1555.0 / 1648.0, 46.0 / 928.0),
+		Vector2(1565.0 / 1648.0, 36.0 / 928.0)
+	])
 }
+
+class ArtworkHitButton extends Control:
+	signal pressed
+	var hit_polygon: PackedVector2Array = PackedVector2Array()
+	var _pointer_down := false
+
+	func _has_point(point: Vector2) -> bool:
+		if size.x <= 0.0 or size.y <= 0.0:
+			return false
+		return Geometry2D.is_point_in_polygon(point / size, hit_polygon)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				_pointer_down = true
+				accept_event()
+			elif _pointer_down:
+				_pointer_down = false
+				pressed.emit()
+				accept_event()
+		elif event is InputEventScreenTouch:
+			if event.pressed:
+				_pointer_down = true
+				accept_event()
+			elif _pointer_down:
+				_pointer_down = false
+				pressed.emit()
+				accept_event()
+		elif event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode == KEY_ENTER or event.keycode == KEY_SPACE:
+				pressed.emit()
+				accept_event()
+
 
 var _artwork: Texture2D
 var _artwork_area: Control
-var _main_buttons: Array[TextureButton] = []
+var _main_buttons: Array[Control] = []
 var _settings_panel: PanelContainer
 var _maps_panel: PanelContainer
 var _notice_panel: PanelContainer
@@ -73,76 +142,15 @@ func _build_artwork_buttons() -> void:
 
 
 func _add_artwork_button(button_id: String, callback: Callable) -> void:
-	var bounds: Vector4 = BUTTON_REGIONS[button_id]
-	var atlas := AtlasTexture.new()
-	atlas.atlas = _artwork
-	var image_size := Vector2(_artwork.get_width(), _artwork.get_height())
-	var left := bounds.x * image_size.x
-	var top := bounds.y * image_size.y
-	var right := bounds.z * image_size.x
-	var bottom := bounds.w * image_size.y
-	atlas.region = Rect2(left, top, right - left, bottom - top)
-
-	var button := TextureButton.new()
-	button.name = "ArtworkButton_" + button_id
-	button.texture_normal = atlas
-	button.texture_hover = atlas
-	button.texture_pressed = atlas
-	button.texture_focused = atlas
-	button.texture_disabled = atlas
-	button.ignore_texture_size = true
-	button.stretch_mode = TextureButton.STRETCH_SCALE
+	var button := ArtworkHitButton.new()
+	button.name = "ArtworkHitArea_" + button_id
+	button.hit_polygon = BUTTON_POLYGONS[button_id]
+	button.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
 	button.focus_mode = Control.FOCUS_ALL
-	button.anchor_left = bounds.x
-	button.anchor_top = bounds.y
-	button.anchor_right = bounds.z
-	button.anchor_bottom = bounds.w
-	button.offset_left = 0
-	button.offset_top = 0
-	button.offset_right = 0
-	button.offset_bottom = 0
-	button.resized.connect(_set_button_pivot.bind(button))
-	button.mouse_entered.connect(_animate_button.bind(button, "hover"))
-	button.mouse_exited.connect(_animate_button.bind(button, "release"))
-	button.button_down.connect(_animate_button.bind(button, "press"))
-	button.button_up.connect(_animate_button.bind(button, "release"))
 	button.pressed.connect(callback)
 	_artwork_area.add_child(button)
-	call_deferred("_set_button_pivot", button)
 	_main_buttons.append(button)
-
-
-func _set_button_pivot(button: TextureButton) -> void:
-	button.pivot_offset = button.size * 0.5
-
-
-func _animate_button(button: TextureButton, state: String) -> void:
-	var target_scale := Vector2.ONE
-	var target_color := Color.WHITE
-	var duration := 0.12
-	match state:
-		"hover":
-			target_color = Color(1.15, 1.15, 1.15, 1.0)
-			duration = 0.08
-		"press":
-			target_scale = Vector2(0.97, 0.97)
-			target_color = Color(1.25, 1.25, 1.25, 1.0)
-			duration = 0.06
-		_:
-			target_scale = Vector2.ONE
-			target_color = Color.WHITE
-			duration = 0.12
-
-	var old_tween: Tween = button.get_meta("visual_tween", null)
-	if old_tween != null and old_tween.is_running():
-		old_tween.kill()
-	var tween := create_tween().set_parallel(true)
-	tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(button, "scale", target_scale, duration)
-	tween.tween_property(button, "modulate", target_color, duration)
-	button.set_meta("visual_tween", tween)
-
 
 func _build_settings_panel() -> void:
 	_settings_panel = _make_panel("SettingsPanel", Vector2(620, 560))
