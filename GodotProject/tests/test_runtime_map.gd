@@ -13,11 +13,17 @@ func _run_runtime_map_test() -> void:
 		return
 	var mesh_instances := 0
 	var collision_shapes := 0
+	var active_cameras := 0
+	var directional_lights := 0
 	var stack: Array[Node] = [map_root]
 	while not stack.is_empty():
 		var current: Node = stack.pop_back()
 		if current is MeshInstance3D:
 			mesh_instances += 1
+		if current is Camera3D and (current as Camera3D).current:
+			active_cameras += 1
+		if current is DirectionalLight3D:
+			directional_lights += 1
 		if current is CollisionShape3D:
 			collision_shapes += 1
 			if current.shape == null:
@@ -29,6 +35,12 @@ func _run_runtime_map_test() -> void:
 	print("RUNTIME_MAP_PLACEMENTS=", map_root.get_child_count())
 	print("RUNTIME_MAP_MESH_INSTANCES=", mesh_instances)
 	print("RUNTIME_MAP_COLLISION_SHAPES=", collision_shapes)
+	print("RUNTIME_MAP_ACTIVE_CAMERAS=", active_cameras)
+	print("RUNTIME_MAP_DIRECTIONAL_LIGHTS=", directional_lights)
+	if active_cameras != 1 or directional_lights < 1:
+		push_error("RUNTIME_MAP_CAMERA_LIGHT_VALIDATION_FAILED")
+		quit(1)
+		return
 	var required_model_placements := int(map_root.get_meta("model_placement_count", 0))
 	var expected_collision_shapes := int(map_root.get_meta("static_collision_shapes", -1))
 	if required_model_placements <= 0 or mesh_instances < required_model_placements:
