@@ -384,6 +384,7 @@ def convert(zip_path, map_xml, output):
                         "source": entry,
                         "parent_tags": parent_tags,
                         "transform_chain": next_chain,
+                        "source_world_transform": compose_source_transform(next_chain),
                         "child_tags": [child.tag.casefold() for child in list(el)]
                     })
 
@@ -394,7 +395,7 @@ def convert(zip_path, map_xml, output):
 
         visit_xml(map_entry)
         out = {
-            "format":"hero-strike-intermediate-scene-v2",
+            "format":"hero-strike-intermediate-scene-v3",
             "source_map":map_entry,
             "source_archive":PurePosixPath(zip_path).name,
             "prefab_xml_count":sum(1 for p in placements if p.get("prefab_path","").casefold().endswith(".xml")),
