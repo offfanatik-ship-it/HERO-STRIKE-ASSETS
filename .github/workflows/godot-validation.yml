@@ -308,12 +308,28 @@ jobs:
           print('EXTERNAL_DEPENDENCY_REFERENCES=', len(d['external_dependencies']))
           print('EXTERNAL_DEPENDENCY_TYPES=', sorted({x['ref'] for x in d['external_dependencies']}))
           print('PRESERVED_SOURCE_COMPONENTS=', len(d['source_components']))
+          print('COMPOSED_MODEL_TRANSFORMS=', sum('source_world_transform' in x for x in d['model_placements']))
+          print('COMPOSED_COMPONENT_TRANSFORMS=', sum('source_world_transform' in x for x in d['source_components']))
           print('UNSUPPORTED_TAGS=', d['unsupported_xml_tags'])
           assert len(d['models']) > 0
           assert len(d['placements']) > 0
           assert len(d['unresolved']) == 0, 'Unresolved references inside the supplied archive remain'
           assert len(d['source_components']) == sum(d['unsupported_xml_tags'].values()), 'Some unsupported source components were not preserved'
+          assert all('source_world_transform' in x for x in d['model_placements']), 'Missing composed model transform'
+          assert all('source_world_transform' in x for x in d['source_components']), 'Missing composed source component transform'
           assert all(x['ref'].replace('\\\\', '/').casefold().startswith('built-in/') for x in d['external_dependencies']), 'Unexpected unresolved external dependency type'
+          for x in d['model_placements'] + d['source_components']:
+              t=x['source_world_transform']
+              assert len(t['pos']) == 3 and len(t['rot_quaternion_xyzw']) == 4
+              assert all(__import__('math').isfinite(v) for v in t['pos'] + t['rot_quaternion_xyzw'])
+          import importlib.util
+          spec=importlib.util.spec_from_file_location('converter','tools/convert_warface_vox.py')
+          converter=importlib.util.module_from_spec(spec); spec.loader.exec_module(converter)
+          identity=converter.compose_source_transform([{'pos':'0 0 0','rot':'0 0 0'}])
+          assert all(abs(identity['pos'][i]) < 1e-9 for i in range(3))
+          assert abs(identity['rot_quaternion_xyzw'][3] - 1.0) < 1e-9
+          yaw=converter.compose_source_transform([{'pos':'0 0 0','rot':'0 90 0'},{'pos':'1 0 0','rot':'0 0 0'}])
+          assert abs(yaw['pos'][0]) < 1e-7 and abs(yaw['pos'][2] + 1.0) < 1e-7, yaw
           PY
       - name: Upload Widestreet intermediate scene
         uses: actions/upload-artifact@v4
