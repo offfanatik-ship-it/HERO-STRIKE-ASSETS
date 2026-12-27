@@ -126,6 +126,13 @@ func build_map(map_directory: String) -> Node3D:
 		map_root.add_child(terrain_instance)
 		collision_shape_count += _add_collision_shapes(terrain_instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
 
+	# The source GLB roots are only templates; all placements now own duplicates.
+	# Free the temporary roots explicitly while shared Mesh resources remain held by instances.
+	for cached_scene in mesh_cache.values():
+		if is_instance_valid(cached_scene):
+			cached_scene.free()
+	mesh_cache.clear()
+
 	var center := Vector3.ZERO
 	for position in placement_positions:
 		center += position
@@ -133,7 +140,7 @@ func build_map(map_directory: String) -> Node3D:
 	var camera := Camera3D.new()
 	camera.name = "Stage2PreviewCamera"
 	camera.position = center + Vector3(0.0, 45.0, 65.0)
-	camera.look_at(center, Vector3.UP)
+	camera.look_at_from_position(camera.position, center, Vector3.UP)
 	camera.current = true
 	map_root.add_child(camera)
 	map_root.set_meta("static_collision_shapes", collision_shape_count)
