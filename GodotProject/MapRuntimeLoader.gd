@@ -162,7 +162,10 @@ func build_map(map_directory: String) -> Node3D:
 		last_error = "Формат runtime-карты не поддерживается."
 		return null
 	var mesh_files: Variant = parsed.get("mesh_files", {})
-	var placements: Variant = parsed.get("placements", [])
+	var placements: Variant = parsed.get("placements", []).duplicate(true)
+	var external_model_placements: Variant = parsed.get("external_model_placements", [])
+	if external_model_placements is Array:
+		placements.append_array(external_model_placements)
 	var boxes: Variant = parsed.get("boxes", [])
 	var voxbox_chunk_ids: Variant = parsed.get("voxbox_chunk_mesh_ids", [])
 	var source_placements: Variant = parsed.get("source_placements", [])
@@ -207,6 +210,7 @@ func build_map(map_directory: String) -> Node3D:
 	map_root.name = str(parsed.get("title", "Widestreet")).replace(" ", "_")
 	map_root.set_meta("map_id", str(parsed.get("id", "")))
 	map_root.set_meta("missing_external_dependencies", parsed.get("missing_external_dependencies", []))
+	map_root.set_meta("resolved_external_dependency_count", int(parsed.get("resolved_external_dependency_count", external_model_placements.size())))
 	map_root.set_meta("voxbox_holes", parsed.get("holes", []))
 	map_root.set_meta("voxbox_chunk_count", voxbox_chunk_ids.size())
 	map_root.set_meta("unsupported_voxboxes", parsed.get("unsupported_voxboxes", []))
@@ -358,13 +362,18 @@ func build_map(map_directory: String) -> Node3D:
 			external_marker_warnings += 1
 			continue
 		var external_marker := Marker3D.new()
-		external_marker.name = "MissingExternal_%04d" % index
+		external_marker.name = "ExternalDependency_%04d" % index
 		external_marker.position = Vector3(float(dependency_position[0]), float(dependency_position[1]), float(dependency_position[2]))
 		external_marker.quaternion = Quaternion(float(dependency_rotation[0]), float(dependency_rotation[1]), float(dependency_rotation[2]), float(dependency_rotation[3])).normalized()
 		external_marker.set_meta("external_ref", str(dependency.get("ref", "")))
 		external_marker.set_meta("source_xml", str(dependency.get("source", "")))
 		external_marker.set_meta("source_attributes", dependency.get("attributes", {}))
-		var replacement_kind := _build_external_fallback(external_marker, str(dependency.get("ref", "")))
+		var replacement_mesh_id := str(dependency.get("replacement_mesh_id", ""))
+		var replacement_kind := ""
+		if not replacement_mesh_id.is_empty():
+			replacement_kind = "cc0_external_glb:" + replacement_mesh_id
+		else:
+			replacement_kind = _build_external_fallback(external_marker, str(dependency.get("ref", "")))
 		# Procedural fallback props own their StaticBody3D collision shapes;
 		# include them in the map-wide collision validation metadata.
 		collision_shape_count += _count_collision_shapes(external_marker)
