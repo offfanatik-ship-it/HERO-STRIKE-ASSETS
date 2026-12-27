@@ -77,7 +77,7 @@ func _on_manifest_completed(result: int, response_code: int, _headers: PackedStr
 		var archive_url := str(item.get("archive_url", ""))
 		var parts: Variant = item.get("archive_parts", [])
 		var has_single_url := archive_url.begins_with("https://")
-		var has_parts := parts is Array and not parts.is_empty()
+		var has_parts: bool = parts is Array and (parts as Array).size() > 0
 		var digest := str(item.get("sha256", ""))
 		if not _valid_id(map_id) or (not has_single_url and not has_parts) or not _valid_sha256(digest) or int(item.get("size", 0)) <= 0:
 			continue
