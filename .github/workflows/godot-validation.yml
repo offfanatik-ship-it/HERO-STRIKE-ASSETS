@@ -388,11 +388,13 @@ jobs:
           report=json.load(open(root+'/map-build-report.json',encoding='utf-8'))
           assert d['format']=='hero-strike-runtime-map-v1'
           assert len(d['placements'])==1200, f"unexpected model placements: {len(d['placements'])}"
-          assert len(d['mesh_files'])==160 + (1 if len(d.get('boxes',[])) else 0), f"unexpected mesh variants: {len(d['mesh_files'])}"
-          assert d.get('voxbox_mesh_id','') == ('__voxboxes__' if expected_boxes else '')
           source=json.load(open('/tmp/widestreet-intermediate.json',encoding='utf-8'))
           expected_boxes=sum(1 for x in source['placements'] if x.get('kind')=='voxbox')
+          expected_rendered_boxes=sum(1 for x in source['placements'] if x.get('kind')=='voxbox' and x.get('brush_kind') in ('voxel_pattern','material'))
           assert len(d.get('boxes',[]))==expected_boxes, (len(d.get('boxes',[])),expected_boxes)
+          assert report['rendered_voxboxes']==expected_rendered_boxes, (report['rendered_voxboxes'],expected_rendered_boxes)
+          assert len(d['mesh_files'])==160 + (1 if expected_rendered_boxes else 0), f"unexpected mesh variants: {len(d['mesh_files'])}"
+          assert d.get('voxbox_mesh_id','') == ('__voxboxes__' if expected_rendered_boxes else '')
           refs=set(d['mesh_files'])
           assert all(x['mesh_id'] in refs for x in d['placements'])
           total_triangles=0
