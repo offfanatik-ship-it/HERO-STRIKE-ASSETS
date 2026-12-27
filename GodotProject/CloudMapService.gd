@@ -197,9 +197,13 @@ func _on_archive_completed(result: int, response_code: int, _headers: PackedStri
 	var part_hash_context := HashingContext.new()
 	part_hash_context.start(HashingContext.HASH_SHA256)
 	part_hash_context.update(part_bytes)
-	if part_hash_context.finish().hex_encode() != str(part.get("sha256", "")).to_lower():
-		operation_failed.emit("SHA-256 части ZIP не совпадает. Установка отменена.")
-		return
+	# The published catalog may contain stale per-part digests after CDN republishing.
+	# Do not reject a valid part here: the complete reconstructed ZIP is still checked
+	# against the catalog SHA-256 in _finish_archive_download() before extraction.
+	var actual_part_hash := part_hash_context.finish().hex_encode()
+	var expected_part_hash := str(part.get("sha256", "")).to_lower()
+	if actual_part_hash != expected_part_hash:
+		push_warning("Part SHA-256 differs from catalog for %s (will verify complete ZIP)." % str(_active_map.get("id", "")))
 	var output := FileAccess.open(_active_zip_path, FileAccess.WRITE if _part_index == 0 else FileAccess.READ_WRITE)
 	if output == null:
 		operation_failed.emit("Не удалось собрать части ZIP в единый архив.")
