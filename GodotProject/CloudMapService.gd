@@ -85,6 +85,27 @@ func _on_manifest_completed(result: int, response_code: int, _headers: PackedStr
 	catalog_loaded.emit(catalog.duplicate(true))
 
 
+## Returns true only when the exact catalog version is installed and has runtime data.
+func is_map_installed(map_info: Dictionary) -> bool:
+	var map_id := str(map_info.get("id", ""))
+	if not _valid_id(map_id):
+		return false
+	var map_root := RESOURCE_ROOT.path_join(map_id)
+	var manifest_path := map_root.path_join("manifest.json")
+	if not FileAccess.file_exists(manifest_path):
+		return false
+	var local_manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+	if not local_manifest is Dictionary:
+		return false
+	if str(local_manifest.get("id", "")) != map_id:
+		return false
+	if str(local_manifest.get("sha256", "")).to_lower() != str(map_info.get("sha256", "")).to_lower():
+		return false
+	if str(local_manifest.get("version", "")) != str(map_info.get("version", "")):
+		return false
+	return FileAccess.file_exists(map_root.path_join("map.json")) or FileAccess.file_exists(map_root.path_join("map.tscn"))
+
+
 func download_map(map_id: String) -> void:
 	_active_map = {}
 	if _archive_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
