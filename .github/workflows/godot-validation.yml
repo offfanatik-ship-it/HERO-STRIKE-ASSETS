@@ -307,6 +307,7 @@ jobs:
           print('VOX_MODELS=', len(d['models']))
           print('PLACEMENTS=', len(d['placements']))
           print('UNRESOLVED_INTERNAL_REFERENCES=', len(d['unresolved']))
+          print('UNRESOLVED_REFERENCE_SAMPLE=', d['unresolved'][:40])
           print('EXTERNAL_DEPENDENCY_REFERENCES=', len(d['external_dependencies']))
           print('EXTERNAL_DEPENDENCY_TYPES=', sorted({x['ref'] for x in d['external_dependencies']}))
           print('NON_SPATIAL_POS_FIELDS_PRESERVED=', len(d['transform_warnings']))
