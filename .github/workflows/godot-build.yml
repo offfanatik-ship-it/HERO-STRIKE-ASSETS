@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: godot-build-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   export:
@@ -98,6 +98,12 @@ jobs:
           set -euo pipefail
           "$GODOT_BIN" --headless --path GodotProject --editor --quit
 
+      - name: Restore cached cloud-installed Morthéa
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/app_userdata/Hero Strike 5V5/resources/morthea
+          key: morthea-cloud-${{ hashFiles('docs/manifest.json') }}
+
       - name: Smoke test cloud Morthéa download, install and PCK mount
         shell: bash
         env:
@@ -140,9 +146,8 @@ jobs:
               service.download_finished.connect(_on_download_finished)
               service.operation_failed.connect(_on_operation_failed)
               service.refresh_catalog()
-              for frame in range(1200):
-                  if catalog_ready or not failure_message.is_empty():
-                      break
+              var catalog_deadline := Time.get_ticks_msec() + 45000
+              while not catalog_ready and failure_message.is_empty() and Time.get_ticks_msec() < catalog_deadline:
                   await process_frame
               if not failure_message.is_empty():
                   _fail(3, "Catalog request failed: " + failure_message)
@@ -160,9 +165,8 @@ jobs:
                   return
               if not service.is_map_installed(map_info):
                   service.download_map("morthea")
-                  for frame in range(9000):
-                      if download_ready or not failure_message.is_empty():
-                          break
+                  var download_deadline := Time.get_ticks_msec() + 180000
+                  while not download_ready and failure_message.is_empty() and Time.get_ticks_msec() < download_deadline:
                       await process_frame
                   if not failure_message.is_empty():
                       _fail(6, "Morthéa cloud download/install failed: " + failure_message)
@@ -173,7 +177,8 @@ jobs:
               if not service.is_map_installed(map_info):
                   _fail(8, "Morthéa is not marked installed after download")
                   return
-              if not service.launch_installed_map("morthea"):
+              var launch_ok: bool = await service.launch_installed_map("morthea")
+              if not launch_ok:
                   _fail(9, "CloudMapService could not mount and launch original Morthéa scene")
                   return
               await process_frame
@@ -220,7 +225,7 @@ jobs:
               print("CLOUD_MORTHEA_SMOKE_OK: manifest, 75 MB archive download, SHA-256, user:// install, PCK mount and original scene launch.")
               quit(0)
           GDSCRIPT
-          xvfb-run -a "$GODOT_BIN" --path GodotProject --rendering-method gl_compatibility --audio-driver Dummy --script res://tools/MortheaCloudSmokeTest.gd
+          timeout --signal=TERM --kill-after=10s 300s xvfb-run -a "$GODOT_BIN" --path GodotProject --rendering-method gl_compatibility --audio-driver Dummy --script res://tools/MortheaCloudSmokeTest.gd
           rm -f "$SCRIPT"
           trap - EXIT
 
