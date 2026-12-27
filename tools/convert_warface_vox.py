@@ -399,6 +399,8 @@ def convert(zip_path, map_xml, output):
                                 external_dependencies.append(record)
                             else:
                                 unresolved.append(record)
+                        elif tag == "voxbox":
+                            placements.append({"kind":"voxbox","attributes":a,"source":entry,"transform_chain":next_chain,"source_world_transform":compose_source_transform(next_chain)})
                         else:
                             if resolved not in models:
                                 models[resolved] = parse_vox(z.read(resolved))
