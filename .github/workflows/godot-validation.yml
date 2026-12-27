@@ -307,6 +307,8 @@ jobs:
           print('UNRESOLVED_INTERNAL_REFERENCES=', len(d['unresolved']))
           print('EXTERNAL_DEPENDENCY_REFERENCES=', len(d['external_dependencies']))
           print('EXTERNAL_DEPENDENCY_TYPES=', sorted({x['ref'] for x in d['external_dependencies']}))
+          print('NON_SPATIAL_POS_FIELDS_PRESERVED=', len(d['transform_warnings']))
+          print('TRANSFORM_WARNING_EXAMPLES=', d['transform_warnings'][:10])
           print('PRESERVED_SOURCE_COMPONENTS=', len(d['source_components']))
           vox_nodes=[n for model in d['models'].values() for n in model['nodes']]
           graph_errors=sum(len(model['node_graph_diagnostics']['duplicate_node_ids']) + len(model['node_graph_diagnostics']['missing_node_references']) + len(model['node_graph_diagnostics']['missing_model_references']) for model in d['models'].values())
