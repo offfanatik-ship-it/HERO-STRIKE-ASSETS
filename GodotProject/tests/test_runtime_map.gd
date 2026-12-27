@@ -11,6 +11,8 @@ func _run_runtime_map_test() -> void:
 		push_error("RUNTIME_MAP_LOAD_FAILED: " + loader.last_error)
 		quit(1)
 		return
+	root.add_child(map_root)
+	await process_frame
 	var mesh_instances := 0
 	var collision_shapes := 0
 	var active_cameras := 0
@@ -36,7 +38,7 @@ func _run_runtime_map_test() -> void:
 			player_spawn_markers += 1
 		if current is GeometryInstance3D and (current as GeometryInstance3D).visibility_range_begin > 0.0:
 			lod_mesh_instances += 1
-		if current is CollisionShape3D:
+		if current is CollisionShape3D and current.get_parent().name != "Player":
 			collision_shapes += 1
 			if current.shape == null:
 				push_error("RUNTIME_MAP_NULL_COLLISION_SHAPE")
@@ -95,8 +97,6 @@ func _run_runtime_map_test() -> void:
 		quit(1)
 		return
 	print("RUNTIME_MAP_MISSING_EXTERNAL_DEPENDENCIES=", map_root.get_meta("missing_external_dependencies", []).size())
-	root.add_child(map_root)
-	await process_frame
 	print("RUNTIME_MAP_LOAD_PASS")
 	root.remove_child(map_root)
 	map_root.free()
