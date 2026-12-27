@@ -16,6 +16,9 @@ const RESOURCE_ROOT := "user://resources"
 const MAX_ARCHIVE_BYTES := 1024 * 1024 * 1024
 const MAX_ENTRIES := 20000
 const MAX_EXPANDED_BYTES := 2 * 1024 * 1024 * 1024
+const ARCHIVE_REQUEST_TIMEOUT_SECONDS := 240.0
+const ARCHIVE_STALL_TIMEOUT_SECONDS := 120.0
+const MAX_ARCHIVE_RETRIES := 2
 
 var catalog: Array[Dictionary] = []
 var _manifest_request: HTTPRequest
@@ -28,6 +31,11 @@ var _part_index := 0
 var _completed_part_bytes := 0
 var _expected_archive_size := 0
 var _progress_elapsed := 0.0
+var _request_elapsed := 0.0
+var _stall_elapsed := 0.0
+var _last_downloaded_bytes := 0
+var _retry_count := 0
+var _part_in_flight := false
 
 func _ready() -> void:
 	_manifest_request = HTTPRequest.new()
@@ -35,18 +43,29 @@ func _ready() -> void:
 	add_child(_manifest_request)
 	_manifest_request.request_completed.connect(_on_manifest_completed)
 	_archive_request = HTTPRequest.new()
-	_archive_request.timeout = 0.0
+	_archive_request.timeout = ARCHIVE_REQUEST_TIMEOUT_SECONDS
 	add_child(_archive_request)
 	_archive_request.request_completed.connect(_on_archive_completed)
 
 
 func _process(delta: float) -> void:
-	if _active_map.is_empty() or _archive_request.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+	if not _part_in_flight:
 		return
+	_request_elapsed += delta
+	var downloaded := _archive_request.get_downloaded_bytes()
+	if downloaded > _last_downloaded_bytes:
+		_last_downloaded_bytes = downloaded
+		_stall_elapsed = 0.0
+	else:
+		_stall_elapsed += delta
 	_progress_elapsed += delta
 	if _progress_elapsed >= 0.25:
 		_progress_elapsed = 0.0
-		_on_downloaded_bytes(_archive_request.get_downloaded_bytes(), _archive_request.get_body_size())
+		_on_downloaded_bytes(downloaded, _archive_request.get_body_size())
+	if _request_elapsed >= ARCHIVE_REQUEST_TIMEOUT_SECONDS:
+		_retry_current_part("Превышено общее время ожидания загрузки.")
+	elif _stall_elapsed >= ARCHIVE_STALL_TIMEOUT_SECONDS:
+		_retry_current_part("Загрузка не передавала данные слишком долго.")
 
 
 func get_map_storage_path() -> String:
@@ -147,6 +166,8 @@ func download_map(map_id: String) -> void:
 	_expected_archive_size = expected_size
 	_completed_part_bytes = 0
 	_part_index = 0
+	_retry_count = 0
+	_part_in_flight = false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DOWNLOAD_ROOT))
 	_active_zip_path = DOWNLOAD_ROOT.path_join(map_id + ".zip")
 	if FileAccess.file_exists(_active_zip_path):
@@ -163,10 +184,16 @@ func _start_archive_part() -> void:
 	if FileAccess.file_exists(_active_part_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(_active_part_path))
 	_archive_request.download_file = _active_part_path
+	_request_elapsed = 0.0
+	_stall_elapsed = 0.0
+	_last_downloaded_bytes = 0
+	_progress_elapsed = 0.0
 	var error := _archive_request.request(str(part.get("url", "")))
 	if error != OK:
 		_archive_request.download_file = ""
-		operation_failed.emit("Не удалось начать загрузку части ZIP: %s" % error)
+		_retry_current_part("Не удалось начать HTTP-запрос (код %s)." % error)
+	else:
+		_part_in_flight = true
 
 
 func _on_downloaded_bytes(downloaded: int, _total: int) -> void:
@@ -175,34 +202,35 @@ func _on_downloaded_bytes(downloaded: int, _total: int) -> void:
 
 
 func _on_archive_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	if not _part_in_flight:
+		return
+	_part_in_flight = false
 	_archive_request.download_file = ""
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
-		operation_failed.emit("Скачивание части ZIP завершилось ошибкой (HTTP %d, код %d)." % [response_code, result])
+		_retry_current_part("HTTP-загрузка завершилась ошибкой (HTTP %d, код %d)." % [response_code, result])
 		return
 	var part: Dictionary = _active_parts[_part_index]
 	var part_file := FileAccess.open(_active_part_path, FileAccess.READ)
 	if part_file == null:
-		operation_failed.emit("Не удалось открыть скачанную часть ZIP.")
+		_retry_current_part("Не удалось открыть скачанную часть ZIP.")
 		return
 	var actual_part_size := part_file.get_length()
 	var part_bytes := part_file.get_buffer(actual_part_size)
 	part_file.close()
 	if actual_part_size != int(part.get("size", -1)) or part_bytes.size() != actual_part_size:
-		operation_failed.emit("Размер части ZIP не совпадает с каталогом.")
+		_retry_current_part("Размер части ZIP не совпадает с каталогом.")
 		return
 	var part_hash_context := HashingContext.new()
 	part_hash_context.start(HashingContext.HASH_SHA256)
 	part_hash_context.update(part_bytes)
-	# The published catalog may contain stale per-part digests after CDN republishing.
-	# Do not reject a valid part here: the complete reconstructed ZIP is still checked
-	# against the catalog SHA-256 in _finish_archive_download() before extraction.
+	# The full reconstructed archive is verified before extraction.
 	var actual_part_hash := part_hash_context.finish().hex_encode()
 	var expected_part_hash := str(part.get("sha256", "")).to_lower()
 	if actual_part_hash != expected_part_hash:
-		push_warning("Part SHA-256 differs from catalog for %s (will verify complete ZIP)." % str(_active_map.get("id", "")))
+		push_warning("Part SHA-256 differs from catalog for %s (full ZIP hash will be verified)." % str(_active_map.get("id", "")))
 	var output := FileAccess.open(_active_zip_path, FileAccess.WRITE if _part_index == 0 else FileAccess.READ_WRITE)
 	if output == null:
-		operation_failed.emit("Не удалось собрать части ZIP в единый архив.")
+		_retry_current_part("Не удалось собрать части ZIP в единый архив.")
 		return
 	if _part_index > 0:
 		output.seek_end()
@@ -210,9 +238,36 @@ func _on_archive_completed(result: int, response_code: int, _headers: PackedStri
 	output.close()
 	_completed_part_bytes += actual_part_size
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(_active_part_path))
+	_retry_count = 0
 	_part_index += 1
 	download_progress.emit(str(_active_map.get("id", "")), _completed_part_bytes, _expected_archive_size)
 	_start_archive_part()
+
+
+func _retry_current_part(reason: String) -> void:
+	if _part_in_flight:
+		_part_in_flight = false
+		_archive_request.cancel_request()
+	_archive_request.download_file = ""
+	if _retry_count < MAX_ARCHIVE_RETRIES:
+		_retry_count += 1
+		if FileAccess.file_exists(_active_part_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(_active_part_path))
+		push_warning("%s Повторная попытка %d/%d." % [reason, _retry_count, MAX_ARCHIVE_RETRIES])
+		_request_elapsed = 0.0
+		_stall_elapsed = 0.0
+		_last_downloaded_bytes = 0
+		call_deferred("_start_archive_part")
+		return
+	if FileAccess.file_exists(_active_part_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_active_part_path))
+	if FileAccess.file_exists(_active_zip_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_active_zip_path))
+	var map_id := str(_active_map.get("id", ""))
+	_active_map.clear()
+	_active_parts.clear()
+	_part_in_flight = false
+	operation_failed.emit("%s Не удалось скачать карту %s после %d попыток." % [reason, map_id, MAX_ARCHIVE_RETRIES + 1])
 
 
 func _finish_archive_download() -> void:
