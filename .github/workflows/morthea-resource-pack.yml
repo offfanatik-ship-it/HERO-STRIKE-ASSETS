@@ -25,19 +25,30 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 --retry-delay 3 --connect-timeout 30 --max-time 1800 "$DROPBOX_FOLDER_URL" -o Morthea_Pack_outer.zip
-          unzip -tq Morthea_Pack_outer.zip
-          mkdir -p outer original
-          unzip -q Morthea_Pack_outer.zip -d outer
-          echo "Outer archive entries:"
-          find outer -maxdepth 4 -type f -printf '%p (%s bytes)\\n' | head -80
-          INNER="$(find outer -type f -name 'Morthea_Pack.zip' -print -quit)"
-          if [ -z "$INNER" ]; then
-            echo "::error::Morthea_Pack.zip was not found inside the extracted Dropbox folder archive."
-            exit 1
-          fi
-          echo "Inner archive: $INNER"
-          unzip -tq "$INNER"
-          unzip -q "$INNER" -d original
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+          outer = "Morthea_Pack_outer.zip"
+          matches = []
+          with zipfile.ZipFile(outer) as archive:
+              bad = archive.testzip()
+              if bad:
+                  raise SystemExit(f"Outer ZIP CRC failure: {bad}")
+              for info in archive.infolist():
+                  if not info.is_dir() and PurePosixPath(info.filename.replace("\\\\", "/")).name == "Morthea_Pack.zip":
+                      matches.append(info)
+              if not matches:
+                  raise SystemExit("Morthea_Pack.zip not found inside Dropbox outer ZIP")
+              if len(matches) > 1:
+                  raise SystemExit("Multiple Morthea_Pack.zip entries found; refusing ambiguous extraction")
+              with archive.open(matches[0]) as src, open("Morthea_Pack.zip", "wb") as dst:
+                  while chunk := src.read(8 * 1024 * 1024):
+                      dst.write(chunk)
+          print("Extracted inner archive safely from:", matches[0].filename)
+          PY
+          mkdir -p original
+          unzip -tq Morthea_Pack.zip
+          unzip -q Morthea_Pack.zip -d original
           PROJECT="$(find original -type f -name project.godot -path '*/02_Demo_Godot/*' -print -quit)"
           test -n "$PROJECT"
           PROJECT_DIR="$(dirname "$PROJECT")"
