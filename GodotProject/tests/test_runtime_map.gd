@@ -12,16 +12,28 @@ func _run_runtime_map_test() -> void:
 		quit(1)
 		return
 	var mesh_instances := 0
+	var collision_shapes := 0
 	var stack: Array[Node] = [map_root]
 	while not stack.is_empty():
 		var current: Node = stack.pop_back()
 		if current is MeshInstance3D:
 			mesh_instances += 1
+		if current is CollisionShape3D:
+			collision_shapes += 1
+			if current.shape == null:
+				push_error("RUNTIME_MAP_NULL_COLLISION_SHAPE")
+				quit(1)
+				return
 		for child in current.get_children():
 			stack.append(child)
 	print("RUNTIME_MAP_LOAD_PASS")
 	print("RUNTIME_MAP_PLACEMENTS=", map_root.get_child_count())
 	print("RUNTIME_MAP_MESH_INSTANCES=", mesh_instances)
+	print("RUNTIME_MAP_COLLISION_SHAPES=", collision_shapes)
+	if collision_shapes == 0 or collision_shapes != int(map_root.get_meta("static_collision_shapes", -1)):
+		push_error("RUNTIME_MAP_COLLISION_VALIDATION_FAILED")
+		quit(1)
+		return
 	print("RUNTIME_MAP_MISSING_EXTERNAL_DEPENDENCIES=", map_root.get_meta("missing_external_dependencies", []).size())
 	root.add_child(map_root)
 	await process_frame
