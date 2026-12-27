@@ -9,6 +9,7 @@ on:
       - "tools/convert_warface_vox.py"
       - "tools/build_widestreet_godot.py"
       - "tools/resolve_external_assets.py"
+      - "tools/publish_widestreet_pages.py"
       - "tools/voxel_mesh_builder.cpp"
       - "tools/decimate_stage2_glb.py"
       - ".github/workflows/godot-validation.yml"
@@ -23,7 +24,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: godot-validation-stage2-${{ github.ref }}
@@ -512,5 +513,22 @@ jobs:
             /tmp/widestreet-stage2-external-assets.txt
             /tmp/widestreet-godot-runtime-test.log
           retention-days: 7
+
+      - name: Publish verified Widestreet package to GitHub Pages
+        if: github.ref == 'refs/heads/hero-strike-cloud-site'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/publish_widestreet_pages.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/manifest.json docs/maps/widestreet-warface-voxel
+          if git diff --cached --quiet; then
+            echo "PAGES_PACKAGE_UNCHANGED=true"
+            exit 0
+          fi
+          git commit -m "Publish validated Widestreet runtime package"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+          echo "PAGES_PACKAGE_PUBLISHED=true"
 
 # Re-trigger converter regression validation after RGBA palette fix.
