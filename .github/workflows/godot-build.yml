@@ -185,6 +185,20 @@ jobs:
               if camera == null:
                   _fail(11, "Original Morthéa CameraLibre is missing after PCK mount")
                   return
+              var player := scene.get_node_or_null("Player") as CharacterBody3D
+              var spawn := scene.get_node_or_null("PlayerSpawn") as Marker3D
+              if player == null or spawn == null or not bool(scene.get_meta("mobile_player_controls_installed", false)):
+                  _fail(13, "Morthéa mobile player or spawn marker was not installed")
+                  return
+              var player_camera := player.get_node_or_null("CameraPivot/PlayerCamera") as Camera3D
+              var joystick := player.get_node_or_null("TouchControls/TouchOverlay/MovementJoystick") as Control
+              if player_camera == null or not player_camera.current or joystick == null:
+                  _fail(14, "Player camera or left movement joystick is missing")
+                  return
+              if player.global_position.distance_to(spawn.global_position) > 0.05:
+                  _fail(15, "Player did not spawn at PlayerSpawn marker")
+                  return
+              print("MORTHEA_MOBILE_CONTROLS_PASS: player, spawn marker, active player camera and left joystick are present.")
               var positions: Array[Vector3] = [
                   Vector3(0.0, 15.0, 25.0),
                   Vector3(25.0, 13.0, 18.0),
