@@ -116,7 +116,7 @@ def convert(zip_path, map_xml, output):
         if not map_entry:
             raise FileNotFoundError(f"map XML not found: {map_xml}")
         root_dir = map_entry.rsplit("/", 1)[0]
-        models, placements, model_placements, unresolved, external_dependencies, unsupported = {}, [], [], [], [], Counter()
+        models, placements, model_placements, unresolved, external_dependencies, source_components, unsupported = {}, [], [], [], [], [], Counter()
 
         def local_transform(a):
             # Preserve source values exactly. Composition order is game-specific and
@@ -137,7 +137,9 @@ def convert(zip_path, map_xml, output):
             stack.add(entry)
             doc = normalize_xml(z.read(entry))
 
-            def walk(el, chain):
+            def walk(el, chain, parent_tags=None):
+                if parent_tags is None:
+                    parent_tags = []
                 tag = el.tag.casefold()
                 a = attrs(el)
                 local = local_transform(a)
@@ -186,9 +188,17 @@ def convert(zip_path, map_xml, output):
                     placements.append({"kind":tag,"attributes":a,"source":entry,"transform_chain":next_chain})
                 elif tag not in ("scene","group","parameters","compound","voxscript"):
                     unsupported[tag] += 1
+                    source_components.append({
+                        "kind": tag,
+                        "attributes": a,
+                        "source": entry,
+                        "parent_tags": parent_tags,
+                        "transform_chain": next_chain,
+                        "child_tags": [child.tag.casefold() for child in list(el)]
+                    })
 
                 for child in list(el):
-                    walk(child, next_chain)
+                    walk(child, next_chain, parent_tags + [tag])
 
             walk(doc, transform_chain)
 
@@ -200,6 +210,7 @@ def convert(zip_path, map_xml, output):
             "prefab_xml_count":sum(1 for p in placements if p.get("prefab_path","").casefold().endswith(".xml")),
             "placements":placements,
             "model_placements":model_placements,
+            "source_components":source_components,
             "models":{PurePosixPath(k).as_posix():v for k,v in models.items()},
             "unresolved":unresolved,
             "external_dependencies":external_dependencies,
@@ -207,6 +218,7 @@ def convert(zip_path, map_xml, output):
             "notes":[
                 "Prefab XML is expanded per instance; repeated prefab placements are retained.",
                 "Each VOX occurrence is associated with its source XML and full raw transform chain.",
+                "Unknown source components are retained with attributes, ancestry, child tags and raw transform chains.",
                 "Euler transform composition and source-game material semantics are not guessed; they require validation in the Godot adapter.",
                 "This output is not yet a playable Godot scene."
             ]
@@ -218,6 +230,7 @@ def convert(zip_path, map_xml, output):
             "models":len(models),
             "placements":len(placements),
             "model_placements":len(model_placements),
+            "preserved_source_components":len(source_components),
             "unresolved_internal_references":len(unresolved),
             "external_dependency_references":len(external_dependencies),
             "external_dependency_types":sorted({x["ref"] for x in external_dependencies}),
