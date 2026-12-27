@@ -119,8 +119,7 @@ func _ready() -> void:
 	CloudMapService.download_finished.connect(_on_cloud_download_finished)
 	CloudMapService.map_load_progress.connect(_on_map_load_progress)
 	CloudMapService.operation_failed.connect(_on_cloud_error)
-	_show_startup("Подключение к облаку и проверка ресурсов...")
-	CloudMapService.refresh_catalog()
+	_on_cloud_catalog_loaded(CloudMapService.catalog)
 
 
 func _build_artwork_canvas() -> void:
@@ -260,17 +259,6 @@ func _rebuild_map_buttons(content: VBoxContainer) -> void:
 func _on_cloud_catalog_loaded(maps: Array) -> void:
 	_cloud_status_label.text = "HERO STRIKE CLOUD: карт — %d\nХранилище приложения: %s" % [maps.size(), CloudMapService.get_map_storage_path()]
 	_rebuild_map_buttons(_maps_panel.get_child(0))
-	_startup_queue.clear()
-	_startup_index = 0
-	for map_info in maps:
-		if map_info is Dictionary and not CloudMapService.is_map_installed(map_info):
-			_startup_queue.append(map_info)
-	if _startup_queue.is_empty():
-		_finish_startup_preload()
-	else:
-		_startup_loading = true
-		_show_startup("Найдены новые или обновлённые ресурсы. Подготовка загрузки...")
-		_start_next_startup_download()
 
 func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 	var percent := 0
@@ -299,9 +287,6 @@ func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 func _on_cloud_download_finished(map_id: String, _install_path: String) -> void:
 	_cloud_status_label.text = "Ресурс %s скачан, SHA-256 проверен и установлен.\n%s" % [map_id, CloudMapService.get_map_storage_path()]
 	_rebuild_map_buttons(_maps_panel.get_child(0))
-	if _startup_loading:
-		_startup_index += 1
-		_start_next_startup_download()
 
 func _on_map_load_progress(map_id: String, completed: int, total: int) -> void:
 	var percent := 0
@@ -312,9 +297,7 @@ func _on_map_load_progress(map_id: String, completed: int, total: int) -> void:
 
 func _on_cloud_error(message: String) -> void:
 	_cloud_status_label.text = message
-	if _startup_loading:
-		_startup_status_label.text = message + "\nПроверьте интернет и нажмите «ПОВТОРИТЬ»."
-		_startup_retry_button.show()
+
 
 func _load_downloaded_maps() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
