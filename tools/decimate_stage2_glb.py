@@ -91,6 +91,25 @@ def write_glb(path: Path, vertices, normals, colors, faces):
         out.write(struct.pack("<II",len(binary),0x004E4942)); out.write(binary)
 
 
+def compute_vertex_normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    triangles = vertices[faces]
+    face_normals = np.cross(triangles[:, 1] - triangles[:, 0], triangles[:, 2] - triangles[:, 0])
+    count = len(vertices)
+    normals = np.zeros((count, 3), dtype=np.float64)
+    for axis in range(3):
+        weighted = face_normals[:, axis]
+        normals[:, axis] = (
+            np.bincount(faces[:, 0], weights=weighted, minlength=count)
+            + np.bincount(faces[:, 1], weights=weighted, minlength=count)
+            + np.bincount(faces[:, 2], weights=weighted, minlength=count)
+        )
+    lengths = np.linalg.norm(normals, axis=1)
+    valid = lengths > 1e-12
+    normals[valid] /= lengths[valid, None]
+    normals[~valid] = (0.0, 1.0, 0.0)
+    return normals.astype(np.float32)
+
+
 def reduce_mesh(path: Path, reduction: float) -> dict:
     positions, _normals, rgba, faces = read_glb(path)
     if len(faces) == 0:
@@ -100,7 +119,7 @@ def reduce_mesh(path: Path, reduction: float) -> dict:
     if not np.all(colors[faces] == face_colors[:, None, :]):
         raise RuntimeError(f"Non-uniform face colors cannot be safely reduced: {path}")
     unique_colors, group_ids = np.unique(face_colors, axis=0, return_inverse=True)
-    vertices_out, faces_out, colors_out = [], [], []
+    vertices_out, faces_out, colors_out, normals_out = [], [], [], []
     vertex_offset = 0
     before = len(faces)
     for group_index, color in enumerate(unique_colors):
@@ -125,26 +144,18 @@ def reduce_mesh(path: Path, reduction: float) -> dict:
             local_faces = np.asarray(local.faces, dtype=np.int64)
         if len(local_faces) == 0:
             continue
-        normal_mesh = trimesh.Trimesh(vertices=local_vertices, faces=local_faces, process=False)
-        local_normals = np.asarray(normal_mesh.vertex_normals, dtype=np.float32)
+        local_normals = compute_vertex_normals(local_vertices, local_faces)
         vertices_out.append(local_vertices.astype(np.float32))
         faces_out.append(local_faces + vertex_offset)
         colors_out.append(np.tile(color.astype(np.float32) / 255.0, (len(local_vertices), 1)))
-        # Normals are recomputed from the reduced topology.
+        normals_out.append(local_normals)
         vertex_offset += len(local_vertices)
     if not faces_out:
         raise RuntimeError(f"Color-aware reduction removed all faces: {path}")
     merged_vertices = np.vstack(vertices_out)
     merged_faces = np.vstack(faces_out)
     merged_colors = np.vstack(colors_out)
-    merged_normals = np.zeros_like(merged_vertices, dtype=np.float32)
-    # Calculate normals per color island, using each island's local face range.
-    offset = 0
-    for verts, tris in zip(vertices_out, faces_out):
-        local_faces = tris - offset
-        local = trimesh.Trimesh(vertices=verts, faces=local_faces, process=False)
-        merged_normals[offset:offset+len(verts)] = local.vertex_normals.astype(np.float32)
-        offset += len(verts)
+    merged_normals = np.vstack(normals_out)
     temp = path.with_suffix(".reduced.glb")
     write_glb(temp, merged_vertices, merged_normals, merged_colors, merged_faces)
     temp.replace(path)
