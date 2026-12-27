@@ -413,8 +413,17 @@ func launch_installed_map(map_id: String) -> bool:
 	if packed == null:
 		operation_failed.emit("Godot не смог загрузить сцену карты.")
 		return false
-	var error := get_tree().change_scene_to_packed(packed)
-	if error != OK:
-		operation_failed.emit("Не удалось открыть сцену карты: %s" % error)
+	var gameplay_scene := packed.instantiate()
+	if not gameplay_scene is Node3D:
+		gameplay_scene.free()
+		operation_failed.emit("Корень сцены карты должен быть Node3D для игрового управления.")
 		return false
+	var player := preload("res://PlayerController.gd").new() as CharacterBody3D
+	player.position = Vector3(0.0, 2.0, 0.0)
+	gameplay_scene.add_child(player)
+	var previous_scene := get_tree().current_scene
+	get_tree().root.add_child(gameplay_scene)
+	get_tree().current_scene = gameplay_scene
+	if previous_scene != null:
+		previous_scene.queue_free()
 	return true
