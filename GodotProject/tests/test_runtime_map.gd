@@ -30,7 +30,8 @@ func _run_runtime_map_test() -> void:
 	print("RUNTIME_MAP_PLACEMENTS=", map_root.get_child_count())
 	print("RUNTIME_MAP_MESH_INSTANCES=", mesh_instances)
 	print("RUNTIME_MAP_COLLISION_SHAPES=", collision_shapes)
-	if collision_shapes == 0 or collision_shapes != int(map_root.get_meta("static_collision_shapes", -1)):
+	var required_collision_shapes := int(map_root.get_meta("model_placement_count", 0))
+	if collision_shapes < required_collision_shapes or collision_shapes != int(map_root.get_meta("static_collision_shapes", -1)):
 		push_error("RUNTIME_MAP_COLLISION_VALIDATION_FAILED")
 		quit(1)
 		return
