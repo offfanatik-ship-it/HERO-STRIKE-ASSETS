@@ -1,4 +1,4 @@
-name: Godot 4.8 rendered main menu screenshot
+name: Godot real game and map screenshots
 
 on:
   push:
@@ -17,66 +17,66 @@ concurrency:
 
 jobs:
   capture:
-    name: Render and capture MainMenu.tscn
+    name: Render actual menu, map selection and 3D map
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
-      - name: Checkout repository and LFS assets
+      - name: Checkout project and LFS assets
         uses: actions/checkout@v4
         with:
           lfs: true
 
-      - name: Install Xvfb and OpenGL runtime libraries
+      - name: Install runtime dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y \
-            xvfb \
-            libgl1-mesa-dri \
-            libglu1-mesa \
-            libx11-6 \
-            libxcursor1 \
-            libxinerama1 \
-            libxi6 \
-            libxrandr2 \
-            libasound2t64 \
-            unzip \
-            curl
+          sudo apt-get install -y xvfb libgl1-mesa-dri libglu1-mesa libx11-6 libxcursor1 libxinerama1 libxi6 libxrandr2 libasound2t64 unzip curl
 
-      - name: Download official Godot 4.8 Linux x86_64
+      - name: Install Godot 4.8
         shell: bash
         run: |
           set -euo pipefail
-          sudo mkdir -p /opt/godot
-          curl --fail --location --retry 3 \
-            https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip \
-            --output /tmp/godot-4.8-linux.zip
-          unzip -o /tmp/godot-4.8-linux.zip -d /tmp/godot-4.8
-          GODOT_SOURCE="$(find /tmp/godot-4.8 -maxdepth 1 -type f -name 'Godot_v4.8-stable_linux.x86_64' -print -quit)"
-          test -n "$GODOT_SOURCE"
-          sudo install -m 0755 "$GODOT_SOURCE" /opt/godot/godot
-          /opt/godot/godot --version
+          curl --fail --location --retry 3 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -o /tmp/godot.zip -d /tmp/godot
+          sudo install -m 0755 /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          godot --version
+
+      - name: Download and verify published game map
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/hero-map
+          for part in 000 001 002; do
+            curl --fail --location --retry 3 "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/maps/widestreet-warface-voxel/part-${part}.bin" -o "/tmp/hero-map/part-${part}.bin"
+          done
+          cat /tmp/hero-map/part-000.bin /tmp/hero-map/part-001.bin /tmp/hero-map/part-002.bin > /tmp/hero-map/map.zip
+          echo "5faacee98baa95f0f4679b91a8868f0f70dbfd0e11e1de5a003c8660f74048c3  /tmp/hero-map/map.zip" | sha256sum --check
+          mkdir -p /tmp/hero-map/extracted
+          unzip -q /tmp/hero-map/map.zip -d /tmp/hero-map/extracted
+          MAP_JSON="$(find /tmp/hero-map/extracted -name map.json -print -quit)"
+          test -n "$MAP_JSON"
+          echo "MAP_DIR=$(dirname "$MAP_JSON")" >> "$GITHUB_ENV"
+          echo "Map archive verified and extracted: $(dirname "$MAP_JSON")"
 
       - name: Import project resources
-        run: /opt/godot/godot --headless --path GodotProject --editor --quit
+        run: godot --headless --path GodotProject --editor --quit
 
-      - name: Render menu and save screenshot (not headless)
+      - name: Render actual game scenes and map angles
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           set -euo pipefail
-          xvfb-run -a -s "-screen 0 1920x1080x24" \
-            /opt/godot/godot --path GodotProject \
-            --rendering-driver opengl3 \
-            --resolution 1920x1080 \
-            --script res://tools/capture_menu.gd
-          test -s screenshot.png
-          file screenshot.png
-          python3 -c 'import struct; p=open("screenshot.png","rb").read(24); assert p[:8].hex() == "89504e470d0a1a0a"; w,h=struct.unpack(">II",p[16:24]); print(f"{w}x{h}"); assert (w,h) == (1920,1080)'
+          xvfb-run -a -s "-screen 0 1920x1080x24" godot --path GodotProject --rendering-driver opengl3 --resolution 1920x1080 --script res://tools/capture_map_screenshots.gd
+          test -s GodotProject/screenshots/01-main-menu.png
+          test -s GodotProject/screenshots/02-map-selection.png
+          test -s GodotProject/screenshots/03-map-angle.png
+          test -s GodotProject/screenshots/04-map-angle.png
+          test -s GodotProject/screenshots/05-map-angle.png
+          file GodotProject/screenshots/*.png
 
-      - name: Upload real Godot screenshot
+      - name: Upload five real Godot screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: HERO-STRIKE-MainMenu-Screenshot
-          path: screenshot.png
+          name: HERO-STRIKE-REAL-MAP-SCREENSHOTS
+          path: GodotProject/screenshots/*.png
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
