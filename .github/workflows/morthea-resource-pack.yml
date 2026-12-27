@@ -26,9 +26,17 @@ jobs:
           set -euo pipefail
           curl --fail --location --retry 3 --retry-delay 3 --connect-timeout 30 --max-time 1800 "$DROPBOX_FOLDER_URL" -o Morthea_Pack_outer.zip
           unzip -tq Morthea_Pack_outer.zip
-          INNER="$(find . -maxdepth 2 -type f -name 'Morthea_Pack.zip' -print -quit)"
-          test -n "$INNER"
-          mkdir original
+          mkdir -p outer original
+          unzip -q Morthea_Pack_outer.zip -d outer
+          echo "Outer archive entries:"
+          find outer -maxdepth 4 -type f -printf '%p (%s bytes)\\n' | head -80
+          INNER="$(find outer -type f -name 'Morthea_Pack.zip' -print -quit)"
+          if [ -z "$INNER" ]; then
+            echo "::error::Morthea_Pack.zip was not found inside the extracted Dropbox folder archive."
+            exit 1
+          fi
+          echo "Inner archive: $INNER"
+          unzip -tq "$INNER"
           unzip -q "$INNER" -d original
           PROJECT="$(find original -type f -name project.godot -path '*/02_Demo_Godot/*' -print -quit)"
           test -n "$PROJECT"
