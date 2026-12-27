@@ -128,6 +128,21 @@ def decode_vox_node(cid, payload):
     cur.finish()
     return node
 
+def decode_vox_material(payload):
+    cur = VoxCursor(payload)
+    material_id = cur.i32()
+    properties = cur.dictionary()
+    cur.finish()
+    return {"material_id": material_id, "properties": properties, "raw_hex": payload.hex()}
+
+def decode_vox_layer(payload):
+    cur = VoxCursor(payload)
+    layer_id = cur.i32()
+    attributes = cur.dictionary()
+    reserved_id = cur.i32()
+    cur.finish()
+    return {"layer_id": layer_id, "attributes": attributes, "reserved_id": reserved_id, "raw_hex": payload.hex()}
+
 def parse_vox(data: bytes):
     if len(data) > MAX_VOX_BYTES or len(data) < 20 or data[:4] != b"VOX ":
         raise ValueError("invalid or oversized MagicaVoxel file")
@@ -136,7 +151,8 @@ def parse_vox(data: bytes):
     main = next((x for x in root if x[0] == "MAIN"), None)
     if main is None or main[2] is None:
         raise ValueError("MAIN chunk missing")
-    result = {"version": version, "models": [], "nodes": [], "materials": [], "layers": []}
+    result = {"version": version, "models": [], "nodes": [], "materials": [], "layers": [],
+              "render_objects": [], "cameras": [], "color_names": [], "index_map": None, "pack_model_count": None}
     palette = None
     result["palette_chunks"] = []
     result["warnings"] = []
@@ -173,9 +189,37 @@ def parse_vox(data: bytes):
                 node["children_bytes"] = child_range[1]-child_range[0] if child_range else 0
                 result["nodes"].append(node)
             elif cid == "MATL":
-                result["materials"].append(payload.hex())
+                result["materials"].append(decode_vox_material(payload))
             elif cid == "LAYR":
-                result["layers"].append(payload.hex())
+                result["layers"].append(decode_vox_layer(payload))
+            elif cid == "rOBJ":
+                cur = VoxCursor(payload)
+                result["render_objects"].append(cur.dictionary())
+                cur.finish()
+            elif cid == "rCAM":
+                cur = VoxCursor(payload)
+                camera_id = cur.i32()
+                result["cameras"].append({"camera_id": camera_id, "attributes": cur.dictionary()})
+                cur.finish()
+            elif cid == "NOTE":
+                cur = VoxCursor(payload)
+                count = cur.i32()
+                if count < 0 or count > 100_000:
+                    raise ValueError("invalid VOX NOTE color-name count")
+                result["color_names"].extend(cur.string() for _ in range(count))
+                cur.finish()
+            elif cid == "IMAP":
+                if len(payload) == 1024:
+                    result["index_map"] = list(struct.unpack("<256i", payload))
+                else:
+                    result["warnings"].append(f"Non-standard IMAP chunk length {len(payload)} bytes preserved raw.")
+                    result.setdefault("raw_optional_chunks", []).append({"type": cid, "raw_hex": payload.hex()})
+            elif cid == "PACK":
+                if len(payload) == 4:
+                    result["pack_model_count"] = struct.unpack("<i", payload)[0]
+                else:
+                    result["warnings"].append(f"Non-standard PACK chunk length {len(payload)} bytes preserved raw.")
+                    result.setdefault("raw_optional_chunks", []).append({"type": cid, "raw_hex": payload.hex()})
             if child_range:
                 walk(*child_range)
     walk(*main[2])
