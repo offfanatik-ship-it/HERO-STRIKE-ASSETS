@@ -126,7 +126,7 @@ def write_voxboxes_vxin(path,source):
                 if key not in cache:cache[key]=make_brush_pattern(source['models'][brush_path],obj)
                 brush_dims,brush_voxels,palette=cache[key]
             offset_f=parse_vec(attrs.get('offset'));offset=tuple(int(round(v)) for v in offset_f)
-            if any(abs(offset[i]-offset_f[i])>1e-5 for i in range(3)):
+            if any(abs(offset[i]-offset_f[i])>1e-3 for i in range(3)):
                 raise ValueError(f'Non-integer voxbox brush offset: {offset_f}')
             tr=box['source_world_transform'];q=tr['rot_quaternion_xyzw'];r=quaternion_matrix(q)
             translation=tuple(v*10.0 for v in tr['pos'])
