@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -76,7 +77,11 @@ int main(int argc,char**argv){try{
  if(P.empty())throw runtime_error("empty mesh output");
  ofstream out(argv[2],ios::binary);if(!out)throw runtime_error("cannot open output");
  out.write("HSM1",4);uint32_t pc=P.size(),ic=I.size();out.write((char*)&pc,4);out.write((char*)&ic,4);
+ array<float,3> bmin={numeric_limits<float>::max(),numeric_limits<float>::max(),numeric_limits<float>::max()};
+ array<float,3> bmax={numeric_limits<float>::lowest(),numeric_limits<float>::lowest(),numeric_limits<float>::lowest()};
+ for(auto p:P)for(int k=0;k<3;k++){bmin[k]=min(bmin[k],p[k]);bmax[k]=max(bmax[k],p[k]);}
+ for(float v:bmin)write_f32(out,v);for(float v:bmax)write_f32(out,v);
  for(auto x:P)for(float v:x)write_f32(out,v);for(auto x:N)for(float v:x)write_f32(out,v);for(auto x:C)for(float v:x)write_f32(out,v);out.write((char*)I.data(),I.size()*4);
- cerr<<"vertices="<<P.size()<<" triangles="<<I.size()/3<<" bytes="<<(12+P.size()*40+I.size()*4)<<"\n";
+ cerr<<"vertices="<<P.size()<<" triangles="<<I.size()/3<<" bytes="<<(36+P.size()*40+I.size()*4)<<"\n";
  return 0;
  }catch(const exception&e){cerr<<"ERROR: "<<e.what()<<"\n";return 1;}}
