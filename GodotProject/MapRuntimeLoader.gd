@@ -41,10 +41,11 @@ func build_map(map_directory: String) -> Node3D:
 	var boxes: Variant = parsed.get("boxes", [])
 	var source_placements: Variant = parsed.get("source_placements", [])
 	var source_components: Variant = parsed.get("source_components", [])
+	var external_dependency_records: Variant = parsed.get("external_dependency_records", [])
 	if not mesh_files is Dictionary or not placements is Array or mesh_files.is_empty() or placements.is_empty():
 		last_error = "В пакете карты нет моделей или размещений объектов."
 		return null
-	if not boxes is Array or not source_placements is Array or not source_components is Array:
+	if not boxes is Array or not source_placements is Array or not source_components is Array or not external_dependency_records is Array:
 		last_error = "Некорректные исходные данные компонентов карты."
 		return null
 
@@ -89,6 +90,10 @@ func build_map(map_directory: String) -> Node3D:
 	map_root.set_meta("source_placement_kind_counts", parsed.get("source_placement_kind_counts", {}))
 	map_root.set_meta("source_marker_count", 0)
 	map_root.set_meta("source_marker_warnings", 0)
+	map_root.set_meta("external_dependency_records", external_dependency_records)
+	map_root.set_meta("external_dependency_count", external_dependency_records.size())
+	map_root.set_meta("external_dependency_marker_count", 0)
+	map_root.set_meta("external_dependency_marker_warnings", 0)
 	map_root.set_meta("static_collision_shapes", 0)
 	map_root.set_meta("model_placement_count", placements.size())
 	var placement_positions: Array[Vector3] = []
@@ -168,6 +173,36 @@ func build_map(map_directory: String) -> Node3D:
 		source_marker_count += 1
 	map_root.set_meta("source_marker_count", source_marker_count)
 	map_root.set_meta("source_marker_warnings", source_marker_warnings)
+
+	# Missing built-in assets are explicitly marked at their source transforms.
+	# These markers do not fabricate replacement geometry.
+	var external_marker_count := 0
+	var external_marker_warnings := 0
+	for index in range(external_dependency_records.size()):
+		var dependency: Variant = external_dependency_records[index]
+		if not dependency is Dictionary:
+			external_marker_warnings += 1
+			continue
+		var dependency_transform: Variant = dependency.get("source_world_transform", {})
+		if not dependency_transform is Dictionary:
+			external_marker_warnings += 1
+			continue
+		var dependency_position: Variant = dependency_transform.get("pos", [])
+		var dependency_rotation: Variant = dependency_transform.get("rot_quaternion_xyzw", [])
+		if not dependency_position is Array or dependency_position.size() != 3 or not dependency_rotation is Array or dependency_rotation.size() != 4:
+			external_marker_warnings += 1
+			continue
+		var external_marker := Marker3D.new()
+		external_marker.name = "MissingExternal_%04d" % index
+		external_marker.position = Vector3(float(dependency_position[0]), float(dependency_position[1]), float(dependency_position[2]))
+		external_marker.quaternion = Quaternion(float(dependency_rotation[0]), float(dependency_rotation[1]), float(dependency_rotation[2]), float(dependency_rotation[3])).normalized()
+		external_marker.set_meta("external_ref", str(dependency.get("ref", "")))
+		external_marker.set_meta("source_xml", str(dependency.get("source", "")))
+		external_marker.set_meta("source_attributes", dependency.get("attributes", {}))
+		map_root.add_child(external_marker)
+		external_marker_count += 1
+	map_root.set_meta("external_dependency_marker_count", external_marker_count)
+	map_root.set_meta("external_dependency_marker_warnings", external_marker_warnings)
 
 	# The source GLB roots are only templates; all placements now own duplicates.
 	# Free the temporary roots explicitly while shared Mesh resources remain held by instances.
