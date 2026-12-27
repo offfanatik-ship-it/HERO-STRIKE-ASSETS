@@ -38,4 +38,9 @@ func _run_runtime_map_test() -> void:
 	print("RUNTIME_MAP_MISSING_EXTERNAL_DEPENDENCIES=", map_root.get_meta("missing_external_dependencies", []).size())
 	root.add_child(map_root)
 	await process_frame
+	root.remove_child(map_root)
+	map_root.free()
+	root.remove_child(loader)
+	loader.free()
+	await process_frame
 	quit(0)
