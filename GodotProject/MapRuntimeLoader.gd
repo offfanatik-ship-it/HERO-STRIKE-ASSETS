@@ -54,6 +54,7 @@ func build_map(map_directory: String) -> Node3D:
 	map_root.set_meta("map_id", str(parsed.get("id", "")))
 	map_root.set_meta("missing_external_dependencies", parsed.get("missing_external_dependencies", []))
 	map_root.set_meta("voxbox_holes", parsed.get("holes", []))
+	map_root.set_meta("unsupported_voxboxes", parsed.get("unsupported_voxboxes", []))
 	var placement_positions: Array[Vector3] = []
 	for index in range(placements.size()):
 		var placement: Variant = placements[index]
