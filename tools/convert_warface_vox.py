@@ -389,7 +389,7 @@ def convert(zip_path, map_xml, output):
                 if any(v is not None for v in local.values()):
                     next_chain = chain + [local]
 
-                if tag in ("vox", "voxbox"):
+                if tag == "vox":
                     ref = next((v for k,v in a.items() if k.casefold() in ("file","path","vox")), "")
                     if ref:
                         resolved = resolve(idx, root_dir, ref)
@@ -399,8 +399,6 @@ def convert(zip_path, map_xml, output):
                                 external_dependencies.append(record)
                             else:
                                 unresolved.append(record)
-                        elif tag == "voxbox":
-                            placements.append({"kind":"voxbox","attributes":a,"source":entry,"transform_chain":next_chain,"source_world_transform":compose_source_transform(next_chain)})
                         else:
                             if resolved not in models:
                                 models[resolved] = parse_vox(z.read(resolved))
@@ -415,6 +413,26 @@ def convert(zip_path, map_xml, output):
                                 "model_scale_raw": a.get("scale"),
                                 "via_instance": via_instance
                             })
+                elif tag == "voxbox":
+                    brush_ref = str(a.get("brush", ""))
+                    brush_path = resolve(idx, root_dir, brush_ref) if brush_ref else None
+                    if brush_ref and not brush_path:
+                        record = {"source":entry,"ref":brush_ref}
+                        if brush_ref.replace("\\", "/").casefold().startswith("built-in/"):
+                            external_dependencies.append(record)
+                        else:
+                            unresolved.append(record)
+                    elif brush_path and brush_path not in models:
+                        models[brush_path] = parse_vox(z.read(brush_path))
+                    placements.append({
+                        "kind":"voxbox",
+                        "attributes":a,
+                        "source":entry,
+                        "brush_ref":brush_ref,
+                        "brush_model_path":brush_path,
+                        "transform_chain":next_chain,
+                        "source_world_transform":compose_source_transform(next_chain)
+                    })
                 elif tag == "instance":
                     ref = next((v for k,v in a.items() if k.casefold()=="file"), "")
                     if ref:
