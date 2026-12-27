@@ -275,13 +275,11 @@ func build_map(map_directory: String) -> Node3D:
 			_set_visibility_range(lod_instance, lod_distance, 0.0, 10.0)
 			map_root.add_child(lod_instance)
 			# The simplified far mesh also supplies the static collision proxy.
-			collision_shape_count += _add_collision_shapes(lod_instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
 			map_root.set_meta("lod_placement_count", int(map_root.get_meta("lod_placement_count", 0)) + 1)
 		else:
 			map_root.add_child(instance)
-			collision_shape_count += _add_collision_shapes(instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
 		placement_positions.append(instance.position)
-		if index % 32 == 31:
+		if index % 8 == 7:
 			progress.emit(mesh_ids.size() + index + 1, mesh_ids.size() + placements.size() + voxbox_chunk_ids.size())
 			await get_tree().process_frame
 
