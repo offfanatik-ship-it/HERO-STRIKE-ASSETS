@@ -15,6 +15,7 @@ func _run_runtime_map_test() -> void:
 	var collision_shapes := 0
 	var active_cameras := 0
 	var directional_lights := 0
+	var source_markers := 0
 	var stack: Array[Node] = [map_root]
 	while not stack.is_empty():
 		var current: Node = stack.pop_back()
@@ -24,6 +25,8 @@ func _run_runtime_map_test() -> void:
 			active_cameras += 1
 		if current is DirectionalLight3D:
 			directional_lights += 1
+		if current is Marker3D and str(current.name).begins_with("Source_"):
+			source_markers += 1
 		if current is CollisionShape3D:
 			collision_shapes += 1
 			if current.shape == null:
@@ -37,8 +40,17 @@ func _run_runtime_map_test() -> void:
 	print("RUNTIME_MAP_COLLISION_SHAPES=", collision_shapes)
 	print("RUNTIME_MAP_ACTIVE_CAMERAS=", active_cameras)
 	print("RUNTIME_MAP_DIRECTIONAL_LIGHTS=", directional_lights)
+	print("RUNTIME_MAP_SOURCE_MARKERS=", source_markers)
 	if active_cameras != 1 or directional_lights < 1:
 		push_error("RUNTIME_MAP_CAMERA_LIGHT_VALIDATION_FAILED")
+		quit(1)
+		return
+	if source_markers != int(map_root.get_meta("source_marker_count", -1)) or int(map_root.get_meta("source_marker_warnings", -1)) != 0:
+		push_error("RUNTIME_MAP_SOURCE_MARKER_VALIDATION_FAILED")
+		quit(1)
+		return
+	if int(map_root.get_meta("source_placement_count", 0)) <= 0 or int(map_root.get_meta("source_component_count", 0)) <= 0:
+		push_error("RUNTIME_MAP_SOURCE_METADATA_MISSING")
 		quit(1)
 		return
 	var required_model_placements := int(map_root.get_meta("model_placement_count", 0))
