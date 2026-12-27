@@ -77,9 +77,9 @@ def build_variant_file(model_file,target_object,input_path,output_path,mesher):
     subprocess.run([mesher,input_path,output_path],check=True,capture_output=True,text=True)
 def write_glb_from_hsm(hsm_path,glb_path,mesh_name):
     with open(hsm_path,'rb') as f:
-        header=f.read(12)
-        if len(header)!=12 or header[:4]!=b'HSM1':raise ValueError('Bad HSM header')
-        vertex_count,index_count=struct.unpack('<II',header[4:]);raw=f.read()
+        header=f.read(36)
+        if len(header)!=36 or header[:4]!=b'HSM1':raise ValueError('Bad HSM header')
+        vertex_count,index_count=struct.unpack('<II',header[4:12]);bounds=struct.unpack('<6f',header[12:36]);raw=f.read()
     expected=vertex_count*40+index_count*4
     if len(raw)!=expected:raise ValueError(f'HSM byte length mismatch: {len(raw)} != {expected}')
     pos_len=vertex_count*12;normal_len=vertex_count*12;color_len=vertex_count*16;index_len=index_count*4
@@ -93,7 +93,7 @@ def write_glb_from_hsm(hsm_path,glb_path,mesh_name):
       'meshes':[{'name':mesh_name,'primitives':[{'attributes':{'POSITION':0,'NORMAL':1,'COLOR_0':2},'indices':3,'material':0,'mode':4}]}],
       'materials':[{'name':'VOX vertex colors','pbrMetallicRoughness':{'baseColorFactor':[1,1,1,1],'metallicFactor':0,'roughnessFactor':1}}],
       'buffers':[{'byteLength':len(raw)}],'bufferViews':views,
-      'accessors':[{'bufferView':0,'componentType':5126,'count':vertex_count,'type':'VEC3'},
+      'accessors':[{'bufferView':0,'componentType':5126,'count':vertex_count,'type':'VEC3','min':list(bounds[:3]),'max':list(bounds[3:])},
        {'bufferView':1,'componentType':5126,'count':vertex_count,'type':'VEC3'},
        {'bufferView':2,'componentType':5126,'count':vertex_count,'type':'VEC4'},
        {'bufferView':3,'componentType':5125,'count':index_count,'type':'SCALAR'}]}
