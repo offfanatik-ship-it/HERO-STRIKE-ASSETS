@@ -97,7 +97,10 @@ func is_map_installed(map_info: Dictionary) -> bool:
 	var local_manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
 	if not local_manifest is Dictionary or str(local_manifest.get("id", "")) != map_id:
 		return false
-	return FileAccess.file_exists(map_root.path_join("map.json")) or FileAccess.file_exists(map_root.path_join("map.tscn"))
+	var resource_pack := str(local_manifest.get("resource_pack", ""))
+	var entry_scene := str(local_manifest.get("entry_scene", ""))
+	var has_resource_pack := not resource_pack.is_empty() and not entry_scene.is_empty() and _safe_relative_path(resource_pack) and entry_scene.begins_with("res://") and not entry_scene.contains("..") and FileAccess.file_exists(map_root.path_join(resource_pack))
+	return has_resource_pack or FileAccess.file_exists(map_root.path_join("map.json")) or FileAccess.file_exists(map_root.path_join("map.tscn"))
 
 func download_map(map_id: String) -> void:
 	_active_map = {}
@@ -326,6 +329,15 @@ func _safe_zip_path(path: String) -> bool:
 	return true
 
 
+func _safe_relative_path(path: String) -> bool:
+	if path.is_empty() or path.begins_with("/") or path.begins_with("\\") or path.contains(":") or path.contains("\\\\"):
+		return false
+	for part in path.replace("\\\\", "/").split("/"):
+		if part == ".." or part == ".":
+			return false
+	return true
+
+
 func _valid_id(value: String) -> bool:
 	if value.is_empty() or value.length() > 64:
 		return false
@@ -376,6 +388,34 @@ func launch_installed_map(map_id: String) -> bool:
 	var manifest_path := map_root.path_join("manifest.json")
 	var scene_path := map_root.path_join("map.tscn")
 	var runtime_map_path := map_root.path_join("map.json")
+	var resource_pack := str(parsed.get("resource_pack", ""))
+	var entry_scene := str(parsed.get("entry_scene", ""))
+	if not resource_pack.is_empty() or not entry_scene.is_empty():
+		if resource_pack.is_empty() or entry_scene.is_empty() or not _safe_relative_path(resource_pack) or not entry_scene.begins_with("res://") or entry_scene.contains(".."):
+			operation_failed.emit("Параметры оригинального ресурсного пакета Morthéa некорректны.")
+			return false
+		var pack_path := map_root.path_join(resource_pack)
+		if not FileAccess.file_exists(pack_path):
+			operation_failed.emit("В установленном пакете отсутствует PCK-файл карты.")
+			return false
+		if not ProjectSettings.load_resource_pack(pack_path, true):
+			operation_failed.emit("Godot не смог подключить ресурсный пакет оригинальной карты.")
+			return false
+		var original_packed := ResourceLoader.load(entry_scene) as PackedScene
+		if original_packed == null:
+			operation_failed.emit("Оригинальная сцена не найдена внутри ресурсного пакета: " + entry_scene)
+			return false
+		var original_scene := original_packed.instantiate()
+		if not original_scene is Node3D:
+			original_scene.free()
+			operation_failed.emit("Корень оригинальной сцены Morthéa должен быть Node3D.")
+			return false
+		var previous_original_scene := get_tree().current_scene
+		get_tree().root.add_child(original_scene)
+		get_tree().current_scene = original_scene
+		if previous_original_scene != null:
+			previous_original_scene.queue_free()
+		return true
 	if not FileAccess.file_exists(manifest_path):
 		operation_failed.emit("У карты отсутствует локальный manifest.")
 		return false
