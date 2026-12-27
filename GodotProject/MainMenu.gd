@@ -87,6 +87,12 @@ var _maps_panel: PanelContainer
 var _notice_panel: PanelContainer
 var _notice_map_label: Label
 var _cloud_status_label: Label
+var _startup_panel: PanelContainer
+var _startup_status_label: Label
+var _startup_retry_button: Button
+var _startup_queue: Array[Dictionary] = []
+var _startup_index := 0
+var _startup_loading := true
 
 
 func _ready() -> void:
@@ -100,12 +106,13 @@ func _ready() -> void:
 	_build_settings_panel()
 	_build_maps_panel()
 	_build_notice_panel()
+	_build_startup_panel()
 	CloudMapService.catalog_loaded.connect(_on_cloud_catalog_loaded)
 	CloudMapService.download_progress.connect(_on_cloud_progress)
 	CloudMapService.download_finished.connect(_on_cloud_download_finished)
 	CloudMapService.map_load_progress.connect(_on_map_load_progress)
 	CloudMapService.operation_failed.connect(_on_cloud_error)
-	_show_main_menu()
+	_show_startup("Подключение к облаку и проверка ресурсов...")
 	CloudMapService.refresh_catalog()
 
 
@@ -252,19 +259,33 @@ func _rebuild_map_buttons(content: VBoxContainer) -> void:
 func _on_cloud_catalog_loaded(maps: Array) -> void:
 	_cloud_status_label.text = "HERO STRIKE CLOUD: карт — %d\nХранилище приложения: %s" % [maps.size(), CloudMapService.get_map_storage_path()]
 	_rebuild_map_buttons(_maps_panel.get_child(0))
-
+	_startup_queue.clear()
+	_startup_index = 0
+	for map_info in maps:
+		if map_info is Dictionary and not CloudMapService.is_map_installed(map_info):
+			_startup_queue.append(map_info)
+	if _startup_queue.is_empty():
+		_finish_startup_preload()
+	else:
+		_startup_loading = true
+		_show_startup("Найдены новые или обновлённые ресурсы. Подготовка загрузки...")
+		_start_next_startup_download()
 
 func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 	var percent := 0
 	if total > 0:
 		percent = int(float(downloaded) * 100.0 / float(total))
-	_cloud_status_label.text = "Загрузка %s: %d%% (%s / %s)" % [map_id, percent, String.humanize_size(downloaded), String.humanize_size(total)]
-
+	var message := "Загрузка %s: %d%% (%s / %s)" % [map_id, percent, String.humanize_size(downloaded), String.humanize_size(total)]
+	_cloud_status_label.text = message
+	if _startup_loading:
+		_startup_status_label.text = message
 
 func _on_cloud_download_finished(map_id: String, _install_path: String) -> void:
-	_cloud_status_label.text = "Карта %s скачана, SHA-256 проверен и распакована.\n%s" % [map_id, CloudMapService.get_map_storage_path()]
+	_cloud_status_label.text = "Ресурс %s скачан, SHA-256 проверен и установлен.\n%s" % [map_id, CloudMapService.get_map_storage_path()]
 	_rebuild_map_buttons(_maps_panel.get_child(0))
-
+	if _startup_loading:
+		_startup_index += 1
+		_start_next_startup_download()
 
 func _on_map_load_progress(map_id: String, completed: int, total: int) -> void:
 	var percent := 0
@@ -275,7 +296,9 @@ func _on_map_load_progress(map_id: String, completed: int, total: int) -> void:
 
 func _on_cloud_error(message: String) -> void:
 	_cloud_status_label.text = message
-
+	if _startup_loading:
+		_startup_status_label.text = message + "\nПроверьте интернет и нажмите «ПОВТОРИТЬ»."
+		_startup_retry_button.show()
 
 func _load_downloaded_maps() -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
@@ -293,6 +316,65 @@ func _load_downloaded_maps() -> Array[Dictionary]:
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return str(a.get("title", a.get("id", ""))) < str(b.get("title", b.get("id", ""))))
 	return found
+
+
+func _build_startup_panel() -> void:
+	_startup_panel = _make_panel("StartupResourcePreloader", Vector2(720, 340))
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 18)
+	_startup_panel.add_child(content)
+	content.add_child(_make_heading("ПОДГОТОВКА HERO STRIKE"))
+	_startup_status_label = _make_label("Проверка ресурсов...")
+	_startup_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(_startup_status_label)
+	_startup_retry_button = _make_panel_button("ПОВТОРИТЬ")
+	_startup_retry_button.pressed.connect(_retry_startup_preload)
+	content.add_child(_startup_retry_button)
+	_startup_retry_button.hide()
+	_startup_panel.hide()
+
+
+func _show_startup(message: String) -> void:
+	_startup_loading = true
+	_startup_status_label.text = message
+	_startup_retry_button.hide()
+	for button in _main_buttons:
+		button.hide()
+	_settings_panel.hide()
+	_maps_panel.hide()
+	_notice_panel.hide()
+	_startup_panel.show()
+
+
+func _start_next_startup_download() -> void:
+	if _startup_index >= _startup_queue.size():
+		_finish_startup_preload()
+		return
+	var map_info: Dictionary = _startup_queue[_startup_index]
+	var title := str(map_info.get("title", map_info.get("id", "ресурс")))
+	_show_startup("Автоматическая загрузка ресурсов\n%s\nПакет %d из %d" % [title, _startup_index + 1, _startup_queue.size()])
+	CloudMapService.download_map(str(map_info.get("id", "")))
+
+
+func _finish_startup_preload() -> void:
+	_startup_loading = false
+	_startup_panel.hide()
+	_show_main_menu()
+
+
+func _retry_startup_preload() -> void:
+	_startup_retry_button.hide()
+	if CloudMapService.catalog.is_empty():
+		_show_startup("Повторное подключение к облаку...")
+		CloudMapService.refresh_catalog()
+		return
+	if _startup_index >= _startup_queue.size():
+		_startup_queue.clear()
+		_startup_index = 0
+		for map_info in CloudMapService.catalog:
+			if not CloudMapService.is_map_installed(map_info):
+				_startup_queue.append(map_info)
+	_start_next_startup_download()
 
 
 func _build_notice_panel() -> void:
@@ -387,6 +469,7 @@ func _show_main_menu() -> void:
 	_settings_panel.hide()
 	_maps_panel.hide()
 	_notice_panel.hide()
+	_startup_panel.hide()
 
 
 func _show_settings() -> void:
@@ -395,6 +478,7 @@ func _show_settings() -> void:
 	_settings_panel.show()
 	_maps_panel.hide()
 	_notice_panel.hide()
+	_startup_panel.hide()
 
 
 func _show_maps() -> void:
@@ -403,6 +487,7 @@ func _show_maps() -> void:
 	_settings_panel.hide()
 	_maps_panel.show()
 	_notice_panel.hide()
+	_startup_panel.hide()
 
 
 func _on_quality_selected(index: int) -> void:
