@@ -99,19 +99,32 @@ def make_brush_pattern(model_file,target_object):
     return dims,normalized,palette_for(model_file)
 
 def write_voxboxes_vxin(path,source):
-    boxes=[x for x in source.get('placements',[]) if x.get('kind')=='voxbox' and x.get('brush_kind')!='hole'];cache={}
+    boxes=[x for x in source.get('placements',[]) if x.get('kind')=='voxbox' and x.get('brush_kind') in ('voxel_pattern','material')];cache={}
     with open(path,'wb') as f:
         f.write(struct.pack('<I',len(boxes)))
         for box in boxes:
             attrs=box['attributes'];size_f=parse_vec(attrs.get('size'));size=tuple(int(round(v)) for v in size_f)
             if any(v<=0 or v>2048 or abs(size[i]-size_f[i])>1e-5 for i,v in enumerate(size)):
                 raise ValueError(f'Invalid voxbox size: {size_f}')
-            brush_path=box.get('brush_model_path')
-            if not brush_path or brush_path not in source['models']:
-                raise ValueError(f'Voxbox brush is unavailable: {box.get("brush_ref")}')
-            obj=str(attrs.get('object') or '');key=(brush_path,obj)
-            if key not in cache:cache[key]=make_brush_pattern(source['models'][brush_path],obj)
-            brush_dims,brush_voxels,palette=cache[key]
+            brush_kind=box.get('brush_kind')
+            if brush_kind == 'material':
+                color_raw=attrs.get('color')
+                if color_raw:
+                    color_values=parse_vec(color_raw)
+                    color=[max(0,min(255,int(round(v*255)))) for v in color_values]+[255]
+                else:
+                    color=[128,128,128,255]
+                brush_dims=(1,1,1);brush_voxels=[(0,0,0,1)];palette=[color]
+                key=('material',attrs.get('material',''),tuple(color))
+                cache.setdefault(key,(brush_dims,brush_voxels,palette))
+                brush_dims,brush_voxels,palette=cache[key]
+            else:
+                brush_path=box.get('brush_model_path')
+                if not brush_path or brush_path not in source['models']:
+                    raise ValueError(f'Voxbox brush is unavailable: {box.get("brush_ref")}')
+                obj=str(attrs.get('object') or '');key=(brush_path,obj)
+                if key not in cache:cache[key]=make_brush_pattern(source['models'][brush_path],obj)
+                brush_dims,brush_voxels,palette=cache[key]
             offset_f=parse_vec(attrs.get('offset'));offset=tuple(int(round(v)) for v in offset_f)
             if any(abs(offset[i]-offset_f[i])>1e-5 for i in range(3)):
                 raise ValueError(f'Non-integer voxbox brush offset: {offset_f}')
@@ -183,7 +196,7 @@ def main():
         variants[(path,obj)]={'mesh_id':mesh_id,'file':'meshes/'+mesh_id+'.glb','vertices':vertex_count,'triangles':index_count//3,'source_model':path,'object':obj or None,'bytes':glb_path.stat().st_size}
         variant_report.append(variants[(path,obj)])
     boxes_source=[x for x in source.get('placements',[]) if x.get('kind')=='voxbox']
-    renderable_boxes=[x for x in boxes_source if x.get('brush_kind')!='hole']
+    renderable_boxes=[x for x in boxes_source if x.get('brush_kind') in ('voxel_pattern','material')]
     box_variant=None
     if renderable_boxes:
         box_input=out/'voxboxes.vxin';box_hsm=out/'voxboxes.hsm';box_glb=meshes_dir/'voxboxes.glb'
@@ -202,24 +215,25 @@ def main():
     map_boxes=[]
     for idx,box in enumerate(boxes_source):
         attrs=box.get('attributes',{})
-        map_boxes.append({'name':f'voxbox_{idx:04d}','brush_ref':box.get('brush_ref'),'brush_kind':box.get('brush_kind'),'object':attrs.get('object'),
+        map_boxes.append({'name':f'voxbox_{idx:04d}','brush_ref':box.get('brush_ref'),'brush_kind':box.get('brush_kind'),'object':attrs.get('object'),'source_material':attrs.get('material'),'source_color':attrs.get('color'),
           'size':parse_vec(attrs.get('size')),'offset':parse_vec(attrs.get('offset')),'source_xml':box.get('source'),
           'position':box['source_world_transform']['pos'],'rotation_xyzw':box['source_world_transform']['rot_quaternion_xyzw']})
     mesh_files={v['mesh_id']:v['file'] for v in variants.values()}
     if box_variant:mesh_files[box_variant['mesh_id']]=box_variant['file']
     holes=[x for x in map_boxes if x.get('brush_kind')=='hole']
+    unsupported_boxes=[x for x in map_boxes if x.get('brush_kind') in ('external','unsupported')]
     missing=collections.Counter(x['ref'] for x in source.get('external_dependencies',[]))
     map_data={'format':'hero-strike-runtime-map-v1','id':args.map_id,'title':'Widestreet — Warface Voxel',
       'coordinate_system':'Godot/Teardown: X right, Y up, forward -Z','voxel_size_m':0.1,
-      'mesh_files':mesh_files,'voxbox_mesh_id':box_variant['mesh_id'] if box_variant else '', 'placements':map_placements,'boxes':map_boxes,'holes':holes,
+      'mesh_files':mesh_files,'voxbox_mesh_id':box_variant['mesh_id'] if box_variant else '', 'placements':map_placements,'boxes':map_boxes,'holes':holes,'unsupported_voxboxes':unsupported_boxes,
       'missing_external_dependencies':[{'ref':k,'references':v} for k,v in sorted(missing.items())]}
     (out/'map.json').write_text(json.dumps(map_data,ensure_ascii=False,separators=(',',':')),encoding='utf-8')
     manifest={'schema_version':1,'id':args.map_id,'title':'Widestreet — Warface Voxel','version':'2.0.0-stage2',
       'format':'zip','map_format':'hero-strike-runtime-map-v1','map_file':'map.json','scene_file':'map.json',
-      'mesh_count':len(mesh_files),'placement_count':len(map_placements),'voxbox_count':len(map_boxes),'rendered_voxbox_count':len(renderable_boxes),'hole_markers':len(holes)}
+      'mesh_count':len(mesh_files),'placement_count':len(map_placements),'voxbox_count':len(map_boxes),'rendered_voxbox_count':len(renderable_boxes),'hole_markers':len(holes),'unsupported_voxboxes':len(unsupported_boxes)}
     (out/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding='utf-8')
     report={'status':'built','map_id':args.map_id,'unique_mesh_variants':len(variants),'placements':len(map_placements),
-      'voxbox_primitives':len(map_boxes),'rendered_voxboxes':len(renderable_boxes),'hole_markers':len(holes),'voxbox_mesh':box_variant,'vertices':sum(v['vertices'] for v in variant_report)+(box_variant['vertices'] if box_variant else 0),
+      'voxbox_primitives':len(map_boxes),'rendered_voxboxes':len(renderable_boxes),'hole_markers':len(holes),'unsupported_voxboxes':len(unsupported_boxes),'voxbox_mesh':box_variant,'vertices':sum(v['vertices'] for v in variant_report)+(box_variant['vertices'] if box_variant else 0),
       'triangles':sum(v['triangles'] for v in variant_report)+(box_variant['triangles'] if box_variant else 0),'mesh_bytes':sum(v['bytes'] for v in variant_report)+(box_variant['bytes'] if box_variant else 0),
       'external_dependencies':map_data['missing_external_dependencies'],'variants':variant_report}
     (out/'map-build-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
