@@ -388,6 +388,13 @@ func launch_installed_map(map_id: String) -> bool:
 	var manifest_path := map_root.path_join("manifest.json")
 	var scene_path := map_root.path_join("map.tscn")
 	var runtime_map_path := map_root.path_join("map.json")
+	if not FileAccess.file_exists(manifest_path):
+		operation_failed.emit("У карты отсутствует локальный manifest.")
+		return false
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+	if not parsed is Dictionary or str(parsed.get("id", "")) != map_id:
+		operation_failed.emit("Локальный manifest карты не прошёл проверку.")
+		return false
 	var resource_pack := str(parsed.get("resource_pack", ""))
 	var entry_scene := str(parsed.get("entry_scene", ""))
 	if not resource_pack.is_empty() or not entry_scene.is_empty():
@@ -416,13 +423,7 @@ func launch_installed_map(map_id: String) -> bool:
 		if previous_original_scene != null:
 			previous_original_scene.queue_free()
 		return true
-	if not FileAccess.file_exists(manifest_path):
-		operation_failed.emit("У карты отсутствует локальный manifest.")
-		return false
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
-	if not parsed is Dictionary or str(parsed.get("id", "")) != map_id:
-		operation_failed.emit("Локальный manifest карты не прошёл проверку.")
-		return false
+	if FileAccess.file_exists(runtime_map_path):
 	if FileAccess.file_exists(runtime_map_path):
 		var runtime_loader := preload("res://MapRuntimeLoader.gd").new()
 		get_tree().root.add_child(runtime_loader)
