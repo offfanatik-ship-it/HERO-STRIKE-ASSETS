@@ -74,12 +74,32 @@ class VoxCursor:
         if self.pos != len(self.data):
             raise ValueError(f"{len(self.data)-self.pos} trailing bytes in VOX scene node")
 
+def decode_vox_rotation(value):
+    packed = int(value)
+    if packed < 0 or packed > 255:
+        raise ValueError(f"invalid packed VOX rotation: {value!r}")
+    row0 = packed & 0x3
+    row1 = (packed >> 2) & 0x3
+    if row0 > 2 or row1 > 2 or row0 == row1:
+        raise ValueError(f"invalid VOX rotation axes: {value!r}")
+    row2 = next(axis for axis in range(3) if axis not in (row0, row1))
+    axes = (row0, row1, row2)
+    matrix = [[0, 0, 0] for _ in range(3)]
+    for row, axis_index in enumerate(axes):
+        sign = -1 if packed & (1 << (4 + row)) else 1
+        matrix[row][axis_index] = sign
+    return matrix
+
 def decode_vox_node(cid, payload):
     cur = VoxCursor(payload)
     node = {"type": cid, "raw_hex": payload.hex()}
     node["node_id"] = cur.i32()
     node["attributes"] = cur.dictionary()
     if cid == "nTRN":
+        if "_frm_t" in node["attributes"]:
+            node["base_translation"] = list(vec3(node["attributes"]["_frm_t"]))
+        if "_frm_r" in node["attributes"]:
+            node["base_rotation_matrix_3x3"] = decode_vox_rotation(node["attributes"]["_frm_r"])
         node["child_node_id"] = cur.i32()
         node["reserved_id"] = cur.i32()
         node["layer_id"] = cur.i32()
@@ -92,6 +112,7 @@ def decode_vox_node(cid, payload):
                 frame["translation"] = list(vec3(frame["_t"]))
             if "_r" in frame:
                 frame["rotation_code_raw"] = frame["_r"]
+                frame["rotation_matrix_3x3"] = decode_vox_rotation(frame["_r"])
     elif cid == "nGRP":
         count = cur.i32()
         if count < 0 or count > 100_000:
