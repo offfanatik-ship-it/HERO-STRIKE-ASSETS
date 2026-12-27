@@ -5,6 +5,7 @@ extends Node
 signal catalog_loaded(maps: Array)
 signal download_progress(map_id: String, downloaded: int, total: int)
 signal download_finished(map_id: String, install_path: String)
+signal map_load_progress(map_id: String, completed: int, total: int)
 signal operation_failed(message: String)
 
 const MANIFEST_URL := "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/manifest.json"
@@ -269,6 +270,10 @@ func _remove_tree(path: String) -> void:
 	DirAccess.remove_absolute(path)
 
 
+func _on_runtime_map_progress(completed: int, total: int, map_id: String) -> void:
+	map_load_progress.emit(map_id, completed, total)
+
+
 func launch_installed_map(map_id: String) -> bool:
 	if not _valid_id(map_id):
 		operation_failed.emit("Некорректный идентификатор карты.")
@@ -287,6 +292,7 @@ func launch_installed_map(map_id: String) -> bool:
 	if FileAccess.file_exists(runtime_map_path):
 		var runtime_loader := preload("res://MapRuntimeLoader.gd").new()
 		get_tree().root.add_child(runtime_loader)
+		runtime_loader.progress.connect(_on_runtime_map_progress.bind(map_id))
 		var runtime_scene: Node3D = await runtime_loader.build_map(map_root)
 		var load_error := runtime_loader.last_error
 		runtime_loader.queue_free()
