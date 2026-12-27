@@ -31,6 +31,18 @@ jobs:
       - name: Run static validator
         run: python3 tools/validate_godot_project.py
 
+      - name: Convert startup MP4 to Godot-compatible Ogg Theora
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE="GodotProject/assets/video/lv_0_20261227150754.mp4"
+          OUTPUT="GodotProject/assets/video/startup_logo.ogv"
+          test -s "$SOURCE"
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of csv=p=0 "$SOURCE" | grep -q .
+          ffmpeg -hide_banner -y -i "$SOURCE" -map 0:v:0 -map 0:a:0 -c:v libtheora -q:v 7 -pix_fmt yuv420p -c:a libvorbis -q:a 5 "$OUTPUT"
+          test -s "$OUTPUT"
+          ffprobe -v error -show_entries stream=codec_type,codec_name -of compact "$OUTPUT"
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:

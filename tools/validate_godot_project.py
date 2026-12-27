@@ -29,6 +29,9 @@ def read(path: Path) -> str:
 
 project_file = PROJECT / "project.godot"
 scene_file = PROJECT / "MainMenu.tscn"
+boot_scene_file = PROJECT / "BootLogo.tscn"
+boot_script_file = PROJECT / "BootLogo.gd"
+startup_video_file = PROJECT / "assets" / "video" / "lv_0_20261227150754.mp4"
 menu_script = PROJECT / "MainMenu.gd"
 settings_script = PROJECT / "Settings.gd"
 cloud_script = PROJECT / "CloudMapService.gd"
@@ -57,13 +60,16 @@ sync_text = read(sync_script)
 
 check("Godot project file exists", project_file.is_file())
 check("Main menu scene exists", scene_file.is_file())
+check("Boot logo scene and script exist", boot_scene_file.is_file() and boot_script_file.is_file())
+check("Original startup MP4 is present in the repository", startup_video_file.is_file())
 check("Main menu script exists", menu_script.is_file())
 check("Settings autoload script exists", settings_script.is_file())
 check("Cloud map service script exists", cloud_script.is_file())
 check("Runtime map loader script exists", runtime_loader_script.is_file())
 check("Raw background is retained", raw_background.is_file())
 check("Required final menu background exists", final_background.is_file())
-check('MainMenu is configured as startup scene', 'run/main_scene="res://MainMenu.tscn"' in project_text)
+check('BootLogo is configured as startup scene', 'run/main_scene="res://BootLogo.tscn"' in project_text)
+check("Android uses immersive fullscreen landscape mode", "screen/immersive_mode=true" in presets_text and "screen/orientation=0" in presets_text)
 check("Settings autoload is registered", 'Settings="*res://Settings.gd"' in project_text)
 check("Cloud map service autoload is registered", 'CloudMapService="*res://CloudMapService.gd"' in project_text)
 check("Cloud service fetches the published manifest", "HERO-STRIKE-ASSETS/manifest.json" in cloud_text)
@@ -75,8 +81,9 @@ check("ZIP extraction rejects unsafe paths", "_safe_zip_path" in cloud_text and 
 check("Map menu exposes cloud catalog and progress", "CloudMapService.catalog" in menu_text and "download_progress.connect" in menu_text and "СКАЧАТЬ:" in menu_text)
 check("Main menu scene references its script", 'path="res://MainMenu.gd"' in scene_text)
 check("Main menu uses the final reference artwork", 'res://UI/Backgrounds/menu_bg_final.png' in menu_text)
-check("Menu uses a 16:9 AspectRatioContainer with FIT", "AspectRatioContainer.new()" in menu_text and "aspect.ratio = 16.0 / 9.0" in menu_text and "AspectRatioContainer.STRETCH_FIT" in menu_text)
-check("Background artwork fills the aspect canvas", "background.texture = _artwork" in menu_text and "TextureRect.STRETCH_SCALE" in menu_text)
+check("Menu artwork fills the full viewport without letterbox containers", "background.texture = _artwork" in menu_text and "TextureRect.STRETCH_SCALE" in menu_text and "AspectRatioContainer.STRETCH_FIT" not in menu_text)
+check("Menu panels adapt to device viewport size", "get_viewport().size_changed.connect(_layout_panels)" in menu_text and "func _layout_panels()" in menu_text)
+check("Startup screen has a progress bar, speed and ETA", all(v in menu_text for v in ("ProgressBar.new()", "_startup_speed_label", "Осталось:")))
 check("Four polygon hit areas are created from the approved artwork", "class ArtworkHitButton extends Control:" in menu_text and all(f'_add_artwork_button("{key}"' in menu_text for key in ("play", "settings", "exit", "gear")))
 check("Menu buttons use normalized slanted polygon silhouettes", "BUTTON_POLYGONS" in menu_text and "Geometry2D.is_point_in_polygon(point / size, hit_polygon)" in menu_text)
 check("All four polygon hit shapes are defined", all(f'"{key}": PackedVector2Array' in menu_text for key in ("play", "settings", "exit", "gear")))
@@ -91,6 +98,8 @@ check("Notice has understood and back actions", '"ПОНЯТНО"' in menu_text 
 check("Settings manager persists to user://settings.cfg", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text)
 check("Android ETC2/ASTC texture import is enabled", "textures/vram_compression/import_etc2_astc=true" in project_text)
 check("Android and Web export presets exist", 'name="Android"' in presets_text and 'name="Web"' in presets_text and 'platform="Android"' in presets_text and 'platform="Web"' in presets_text)
+check("Build workflow converts startup MP4 to Ogg before Godot import", "libtheora" in build_text and "libvorbis" in build_text and "startup_logo.ogv" in build_text)
+check("Boot logo plays fullscreen video before opening the menu", 'res://assets/video/startup_logo.ogv' in read(boot_script_file) and 'res://MainMenu.tscn' in read(boot_script_file))
 check("Android build workflow exports APK", build_workflow.is_file() and '--export-debug "Android" build/HeroStrike-debug.apk' in build_text and "upload-artifact@v4" in build_text)
 check("Web build workflow exports Web build", '--export-release "Web" build/web/index.html' in build_text and "HERO-STRIKE-Web" in build_text)
 check("Godot validation workflow runs static validator", validation_workflow.is_file() and "validate_godot_project.py" in validation_text)

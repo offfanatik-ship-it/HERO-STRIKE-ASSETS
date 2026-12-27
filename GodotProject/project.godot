@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Hero Strike 5V5"
-run/main_scene="res://MainMenu.tscn"
+run/main_scene="res://BootLogo.tscn"
 
 [autoload]
 

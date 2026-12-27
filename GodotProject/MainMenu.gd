@@ -90,6 +90,11 @@ var _cloud_status_label: Label
 var _startup_panel: PanelContainer
 var _startup_status_label: Label
 var _startup_retry_button: Button
+var _startup_progress_bar: ProgressBar
+var _startup_speed_label: Label
+var _last_progress_bytes := 0
+var _last_progress_msec := 0
+var _current_speed := 0.0
 var _startup_queue: Array[Dictionary] = []
 var _startup_index := 0
 var _startup_loading := true
@@ -107,6 +112,8 @@ func _ready() -> void:
 	_build_maps_panel()
 	_build_notice_panel()
 	_build_startup_panel()
+	get_viewport().size_changed.connect(_layout_panels)
+	_layout_panels()
 	CloudMapService.catalog_loaded.connect(_on_cloud_catalog_loaded)
 	CloudMapService.download_progress.connect(_on_cloud_progress)
 	CloudMapService.download_finished.connect(_on_cloud_download_finished)
@@ -117,19 +124,13 @@ func _ready() -> void:
 
 
 func _build_artwork_canvas() -> void:
-	var aspect := AspectRatioContainer.new()
-	aspect.name = "MenuArtworkAspect"
-	aspect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	aspect.ratio = 16.0 / 9.0
-	aspect.stretch_mode = AspectRatioContainer.STRETCH_FIT
-	aspect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(aspect)
-
+	# Full-viewport artwork: no FIT container, therefore no letterbox bars.
+	# The complete approved composition remains visible on every aspect ratio.
 	_artwork_area = Control.new()
 	_artwork_area.name = "ArtworkCoordinateSpace"
 	_artwork_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_artwork_area.mouse_filter = Control.MOUSE_FILTER_PASS
-	aspect.add_child(_artwork_area)
+	add_child(_artwork_area)
 
 	var background := TextureRect.new()
 	background.name = "FinalMenuBackground"
@@ -275,10 +276,25 @@ func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 	var percent := 0
 	if total > 0:
 		percent = int(float(downloaded) * 100.0 / float(total))
+	var now_msec := Time.get_ticks_msec()
+	if _last_progress_msec > 0 and now_msec > _last_progress_msec and downloaded >= _last_progress_bytes:
+		var elapsed_seconds := float(now_msec - _last_progress_msec) / 1000.0
+		if elapsed_seconds > 0.0:
+			_current_speed = float(downloaded - _last_progress_bytes) / elapsed_seconds
+	_last_progress_msec = now_msec
+	_last_progress_bytes = downloaded
 	var message := "Загрузка %s: %d%% (%s / %s)" % [map_id, percent, String.humanize_size(downloaded), String.humanize_size(total)]
 	_cloud_status_label.text = message
 	if _startup_loading:
 		_startup_status_label.text = message
+		_startup_progress_bar.value = percent
+		var speed_text := "Скорость: рассчитывается..."
+		if _current_speed > 1.0:
+			speed_text = "Скорость: %s/с" % String.humanize_size(int(_current_speed))
+			if total > downloaded:
+				var eta_seconds := int(ceil(float(total - downloaded) / _current_speed))
+				speed_text += " • Осталось: %02d:%02d" % [eta_seconds / 60, eta_seconds % 60]
+		_startup_speed_label.text = speed_text
 
 func _on_cloud_download_finished(map_id: String, _install_path: String) -> void:
 	_cloud_status_label.text = "Ресурс %s скачан, SHA-256 проверен и установлен.\n%s" % [map_id, CloudMapService.get_map_storage_path()]
@@ -319,7 +335,7 @@ func _load_downloaded_maps() -> Array[Dictionary]:
 
 
 func _build_startup_panel() -> void:
-	_startup_panel = _make_panel("StartupResourcePreloader", Vector2(720, 340))
+	_startup_panel = _make_panel("StartupResourcePreloader", Vector2(720, 380))
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 18)
 	_startup_panel.add_child(content)
@@ -327,6 +343,18 @@ func _build_startup_panel() -> void:
 	_startup_status_label = _make_label("Проверка ресурсов...")
 	_startup_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(_startup_status_label)
+	_startup_progress_bar = ProgressBar.new()
+	_startup_progress_bar.name = "ResourceDownloadProgress"
+	_startup_progress_bar.min_value = 0
+	_startup_progress_bar.max_value = 100
+	_startup_progress_bar.value = 0
+	_startup_progress_bar.show_percentage = true
+	_startup_progress_bar.custom_minimum_size = Vector2(0, 28)
+	_startup_progress_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.add_child(_startup_progress_bar)
+	_startup_speed_label = _make_label("Скорость: рассчитывается...")
+	_startup_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	content.add_child(_startup_speed_label)
 	_startup_retry_button = _make_panel_button("ПОВТОРИТЬ")
 	_startup_retry_button.pressed.connect(_retry_startup_preload)
 	content.add_child(_startup_retry_button)
@@ -352,6 +380,11 @@ func _start_next_startup_download() -> void:
 		return
 	var map_info: Dictionary = _startup_queue[_startup_index]
 	var title := str(map_info.get("title", map_info.get("id", "ресурс")))
+	_last_progress_bytes = 0
+	_last_progress_msec = 0
+	_current_speed = 0.0
+	_startup_progress_bar.value = 0
+	_startup_speed_label.text = "Скорость: рассчитывается..."
 	_show_startup("Автоматическая загрузка ресурсов\n%s\nПакет %d из %d" % [title, _startup_index + 1, _startup_queue.size()])
 	CloudMapService.download_map(str(map_info.get("id", "")))
 
@@ -405,9 +438,27 @@ func _make_panel(node_name: String, panel_size: Vector2) -> PanelContainer:
 	panel.offset_right = panel_size.x * 0.5
 	panel.offset_top = -panel_size.y * 0.5
 	panel.offset_bottom = panel_size.y * 0.5
+	panel.pivot_offset = panel_size * 0.5
 	panel.add_theme_stylebox_override("panel", _panel_style())
 	add_child(panel)
 	return panel
+
+
+func _layout_panels() -> void:
+	var viewport_size := get_viewport_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return
+	var panels: Array[Control] = [_settings_panel, _maps_panel, _notice_panel, _startup_panel]
+	for panel in panels:
+		if not is_instance_valid(panel):
+			continue
+		var base_size := panel.custom_minimum_size
+		if base_size.x <= 0.0 or base_size.y <= 0.0:
+			continue
+		var available_width := maxf(1.0, viewport_size.x - 24.0)
+		var available_height := maxf(1.0, viewport_size.y - 24.0)
+		var scale_factor := minf(1.0, minf(available_width / base_size.x, available_height / base_size.y))
+		panel.scale = Vector2.ONE * scale_factor
 
 
 func _panel_style() -> StyleBoxFlat:
