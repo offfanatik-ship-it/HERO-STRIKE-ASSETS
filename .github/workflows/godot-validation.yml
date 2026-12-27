@@ -387,7 +387,8 @@ jobs:
           report=json.load(open(root+'/map-build-report.json',encoding='utf-8'))
           assert d['format']=='hero-strike-runtime-map-v1'
           assert len(d['placements'])==1200, f"unexpected model placements: {len(d['placements'])}"
-          assert len(d['mesh_files'])==160, f"unexpected mesh variants: {len(d['mesh_files'])}"
+          assert len(d['mesh_files'])==160 + (1 if len(d.get('boxes',[])) else 0), f"unexpected mesh variants: {len(d['mesh_files'])}"
+          assert d.get('voxbox_mesh_id','') == ('__voxboxes__' if expected_boxes else '')
           source=json.load(open('/tmp/widestreet-intermediate.json',encoding='utf-8'))
           expected_boxes=sum(1 for x in source['placements'] if x.get('kind')=='voxbox')
           assert len(d.get('boxes',[]))==expected_boxes, (len(d.get('boxes',[])),expected_boxes)
@@ -418,6 +419,7 @@ jobs:
           print('STAGE2_GLBS=',len(d['mesh_files']))
           print('STAGE2_MODEL_PLACEMENTS=',len(d['placements']))
           print('STAGE2_VOXBOX_PRIMITIVES=',len(d.get('boxes',[])))
+          print('STAGE2_VOXBOX_MESH_ID=',d.get('voxbox_mesh_id',''))
           print('STAGE2_TRIANGLES=',total_triangles)
           print('STAGE2_EXTERNAL_DEPENDENCIES=',d.get('missing_external_dependencies',[]))
           print('STAGE2_ZIP_BYTES=',os.path.getsize(zip_path))
