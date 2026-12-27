@@ -33,7 +33,12 @@ func install(scene: Node3D) -> bool:
 	player.name = "Player"
 	player.position = spawn_position
 	scene.add_child(player)
-	await get_tree().process_frame
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	# CharacterBody3D resolves its capsule against the terrain during physics.
+	# Store the settled body origin as the canonical spawn marker, not the pre-physics ray point.
+	marker.global_position = player.global_position
+	spawn_position = player.global_position
 	var camera := player.get_node_or_null("CameraPivot/PlayerCamera") as Camera3D
 	if camera == null or not camera.current:
 		push_error("MORTHEA_PLAYER_SETUP: player camera did not become active")
@@ -41,7 +46,7 @@ func install(scene: Node3D) -> bool:
 		marker.queue_free()
 		return false
 	scene.set_meta("mobile_player_controls_installed", true)
-	scene.set_meta("player_spawn_position", spawn_position)
+	scene.set_meta("player_spawn_position", player.global_position)
 	print("MORTHEA_PLAYER_SETUP_OK: spawn=", spawn_position, " camera=", camera.name)
 	return true
 
