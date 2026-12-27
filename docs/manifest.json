@@ -4,12 +4,29 @@
   "maps": [
     {
       "id": "widestreet-warface-voxel",
-      "title": "Widestreet — Warface Voxel",
-      "version": "1.0.0",
+      "title": "Widestreet — Warface (Godot runtime)",
+      "version": "1.0.1",
       "format": "zip",
-      "archive_url": "https://www.dropbox.com/scl/fi/xwftwyg5vb4i80jm52efh/fanatik-Off-Warface.zip?rlkey=3wkz876eg175tbn7165583n48&dl=1",
-      "sha256": "4847fd5aa44e1359596ca8804f437b78da0347d8b5a8a91d1cee5690efa996ad",
-      "size": 160876855
+      "description": "Проверенный runtime-пакет Godot: 207 GLB, 1 200 размещений моделей, voxel-чанки, LOD и 32 CC0-замены внешних объектов.",
+      "archive_parts": [
+        {
+          "url": "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/maps/widestreet-warface-voxel/part-000.bin",
+          "size": 41943040,
+          "sha256": "80e01914b197ff7c64456533e436b3697b08470f1b42ccca917ea2bec298c04f"
+        },
+        {
+          "url": "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/maps/widestreet-warface-voxel/part-001.bin",
+          "size": 41943040,
+          "sha256": "37a9b0d2bbc403b0908f9075f040f67be5db80e80109a7883979ca8a33719236"
+        },
+        {
+          "url": "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/maps/widestreet-warface-voxel/part-002.bin",
+          "size": 18773547,
+          "sha256": "f957b0c5a6e34b61700ac9c444d0cac9b9f022120bfc4d0ec10ebcfd87b4c6f2"
+        }
+      ],
+      "sha256": "6aad839e7a411bbba8c20f26810bf74a1b4c0c874ed73368dc27d0273b0783b4",
+      "size": 102659627
     }
   ]
 }
