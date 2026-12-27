@@ -121,9 +121,10 @@ jobs:
           texture_format/etc=false
           texture_format/etc2=true
           EOF
-          mkdir -p build
-          "$GODOT_BIN" --headless --path "$MORTHEA_PROJECT" --export-pack "Linux/X11" build/Morthea-Original.pck
-          test -s build/Morthea-Original.pck
+          mkdir -p "$MORTHEA_PROJECT/build" build
+          "$GODOT_BIN" --headless --path "$MORTHEA_PROJECT" --export-pack "Linux/X11" "$MORTHEA_PROJECT/build/Morthea-Original.pck"
+          test -s "$MORTHEA_PROJECT/build/Morthea-Original.pck"
+          cp "$MORTHEA_PROJECT/build/Morthea-Original.pck" build/
           sha256sum build/Morthea-Original.pck | tee build/Morthea-Original.pck.sha256
           stat -c 'pck_bytes=%s' build/Morthea-Original.pck | tee build/Morthea-Original.pck.size
           strings build/Morthea-Original.pck | grep -F 'scenes/maps/Morthea.tscn'
