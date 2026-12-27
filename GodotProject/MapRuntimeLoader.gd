@@ -37,6 +37,114 @@ func _set_visibility_range(node: Node, begin_distance: float, end_distance: floa
 	for child in node.get_children():
 		_set_visibility_range(child, begin_distance, end_distance, margin)
 
+
+func _prop_material(color: Color, roughness: float = 0.82, metallic: float = 0.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = metallic
+	return material
+
+func _add_box_prop(parent: Node3D, node_name: String, size: Vector3, offset: Vector3, material: Material) -> void:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = offset
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_instance.mesh = mesh
+	mesh_instance.material_override = material
+	body.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	parent.add_child(body)
+
+func _add_cylinder_prop(parent: Node3D, node_name: String, radius: float, height: float, offset: Vector3, material: Material) -> void:
+	var body := StaticBody3D.new()
+	body.name = node_name
+	body.position = offset
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = 12
+	mesh_instance.mesh = mesh
+	mesh_instance.material_override = material
+	body.add_child(mesh_instance)
+	var collision := CollisionShape3D.new()
+	var shape := CylinderShape3D.new()
+	shape.radius = radius
+	shape.height = height
+	collision.shape = shape
+	body.add_child(collision)
+	parent.add_child(body)
+
+func _build_external_fallback(parent: Node3D, asset_ref: String) -> String:
+	var ref := asset_ref.to_lower()
+	var wood := _prop_material(Color(0.25, 0.13, 0.075))
+	var dark_wood := _prop_material(Color(0.105, 0.065, 0.04))
+	var fabric := _prop_material(Color(0.34, 0.29, 0.22))
+	var fabric_light := _prop_material(Color(0.58, 0.49, 0.36))
+	var metal := _prop_material(Color(0.12, 0.14, 0.16), 0.42, 0.72)
+	var shade := _prop_material(Color(0.16, 0.18, 0.19), 0.5, 0.45)
+	if ref.contains("bedroom_oldie_set"):
+		# Original-style low-poly bedroom set: timber bed, mattress, pillows and nightstands.
+		var mattress := _prop_material(Color(0.68, 0.64, 0.55))
+		var linen := _prop_material(Color(0.78, 0.75, 0.67))
+		_add_box_prop(parent, "Bed_Frame", Vector3(1.75, 0.22, 2.05), Vector3(0, 0.42, 0), wood)
+		_add_box_prop(parent, "Mattress", Vector3(1.62, 0.22, 1.9), Vector3(0, 0.63, -0.02), mattress)
+		_add_box_prop(parent, "Bed_Headboard", Vector3(1.8, 0.95, 0.12), Vector3(0, 0.88, -0.98), dark_wood)
+		_add_box_prop(parent, "Pillow_Left", Vector3(0.62, 0.13, 0.38), Vector3(-0.43, 0.79, -0.63), linen)
+		_add_box_prop(parent, "Pillow_Right", Vector3(0.62, 0.13, 0.38), Vector3(0.43, 0.79, -0.63), linen)
+		for side in [-1.0, 1.0]:
+			_add_box_prop(parent, "Nightstand_%s" % str(side), Vector3(0.48, 0.62, 0.48), Vector3(side * 1.18, 0.31, -0.68), wood)
+			_add_box_prop(parent, "Nightstand_Top_%s" % str(side), Vector3(0.54, 0.07, 0.54), Vector3(side * 1.18, 0.66, -0.68), dark_wood)
+		return "procedural_bedroom_furniture"
+	if ref.contains("livingroom_oldie_set"):
+		# Sofa, cushions, coffee table and a compact media cabinet.
+		var sofa_fabric := _prop_material(Color(0.28, 0.24, 0.19))
+		var cushion := _prop_material(Color(0.46, 0.39, 0.29))
+		_add_box_prop(parent, "Sofa_Base", Vector3(2.15, 0.42, 0.88), Vector3(0, 0.36, 0), sofa_fabric)
+		_add_box_prop(parent, "Sofa_Back", Vector3(2.15, 0.82, 0.2), Vector3(0, 0.91, -0.34), sofa_fabric)
+		_add_box_prop(parent, "Sofa_Arm_Left", Vector3(0.22, 0.72, 0.88), Vector3(-0.97, 0.72, 0), wood)
+		_add_box_prop(parent, "Sofa_Arm_Right", Vector3(0.22, 0.72, 0.88), Vector3(0.97, 0.72, 0), wood)
+		for side in [-1.0, 0.0, 1.0]:
+			_add_box_prop(parent, "Sofa_Cushion_%s" % str(side), Vector3(0.62, 0.14, 0.65), Vector3(side * 0.62, 0.66, 0.02), cushion)
+		_add_box_prop(parent, "Coffee_Table_Top", Vector3(1.15, 0.12, 0.68), Vector3(0, 0.48, 1.05), wood)
+		for x in [-0.46, 0.46]:
+			for z in [0.82, 1.28]:
+				_add_box_prop(parent, "Coffee_Table_Leg", Vector3(0.08, 0.42, 0.08), Vector3(x, 0.21, z), dark_wood)
+		_add_box_prop(parent, "Media_Cabinet", Vector3(1.55, 0.62, 0.42), Vector3(0, 0.31, -1.35), dark_wood)
+		_add_box_prop(parent, "Media_Cabinet_Top", Vector3(1.62, 0.08, 0.48), Vector3(0, 0.66, -1.35), wood)
+		return "procedural_livingroom_furniture"
+	if ref.contains("floor_lamp_parking_lot_single"):
+		# Industrial outdoor lamp with steel pole, wide base, housing and warm emissive lens.
+		var base_mat := _prop_material(Color(0.075, 0.085, 0.09), 0.48, 0.8)
+		var pole_mat := _prop_material(Color(0.19, 0.21, 0.22), 0.4, 0.78)
+		var lens := StandardMaterial3D.new()
+		lens.albedo_color = Color(1.0, 0.78, 0.42)
+		lens.emission_enabled = true
+		lens.emission = Color(1.0, 0.62, 0.22)
+		lens.emission_energy_multiplier = 1.8
+		_add_cylinder_prop(parent, "Lamp_Base", 0.24, 0.12, Vector3(0, 0.06, 0), base_mat)
+		_add_cylinder_prop(parent, "Lamp_Pole", 0.065, 4.8, Vector3(0, 2.46, 0), pole_mat)
+		_add_box_prop(parent, "Lamp_Arm", Vector3(0.85, 0.07, 0.08), Vector3(0.36, 4.78, 0), pole_mat)
+		_add_box_prop(parent, "Lamp_Housing", Vector3(0.62, 0.16, 0.34), Vector3(0.68, 4.68, 0), base_mat)
+		_add_box_prop(parent, "Lamp_Lens", Vector3(0.48, 0.025, 0.24), Vector3(0.68, 4.585, 0), lens)
+		var light := OmniLight3D.new()
+		light.name = "Lamp_Warm_Light"
+		light.position = Vector3(0.68, 4.48, 0)
+		light.light_color = Color(1.0, 0.76, 0.48)
+		light.light_energy = 1.1
+		light.omni_range = 10.0
+		parent.add_child(light)
+		return "procedural_parking_lamp"
+	return ""
+
 func build_map(map_directory: String) -> Node3D:
 	last_error = ""
 	var map_json_path := map_directory.path_join("map.json")
@@ -228,6 +336,7 @@ func build_map(map_directory: String) -> Node3D:
 	# These markers do not fabricate replacement geometry.
 	var external_marker_count := 0
 	var external_marker_warnings := 0
+	var generated_external_replacement_count := 0
 	for index in range(external_dependency_records.size()):
 		var dependency: Variant = external_dependency_records[index]
 		if not dependency is Dictionary:
@@ -249,9 +358,14 @@ func build_map(map_directory: String) -> Node3D:
 		external_marker.set_meta("external_ref", str(dependency.get("ref", "")))
 		external_marker.set_meta("source_xml", str(dependency.get("source", "")))
 		external_marker.set_meta("source_attributes", dependency.get("attributes", {}))
+		var replacement_kind := _build_external_fallback(external_marker, str(dependency.get("ref", "")))
+		external_marker.set_meta("replacement_kind", replacement_kind)
+		if not replacement_kind.is_empty():
+			generated_external_replacement_count += 1
 		map_root.add_child(external_marker)
 		external_marker_count += 1
 	map_root.set_meta("external_dependency_marker_count", external_marker_count)
+	map_root.set_meta("generated_external_replacement_count", generated_external_replacement_count)
 	map_root.set_meta("external_dependency_marker_warnings", external_marker_warnings)
 
 	# The source GLB roots are only templates; all placements now own duplicates.
