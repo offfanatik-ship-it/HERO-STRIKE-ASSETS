@@ -292,7 +292,7 @@ func _on_play_selected_map() -> void:
 
 func _on_cloud_catalog_loaded(maps: Array) -> void:
 	_cloud_status_label.text = "Установлено: %d  •  Доступно в облаке: %d" % [_load_downloaded_maps().size(), maps.size()]
-	_rebuild_map_buttons(_maps_panel.get_node("MapListScroll/MapList"))
+	_rebuild_map_buttons(_maps_panel.get_node("VBoxContainer/MapListScroll/MapList"))
 
 func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 	var percent := 0
@@ -320,7 +320,7 @@ func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 
 func _on_cloud_download_finished(map_id: String, _install_path: String) -> void:
 	_cloud_status_label.text = "Карта %s установлена. Нажмите «ВЫБРАТЬ», чтобы запустить её." % map_id
-	_rebuild_map_buttons(_maps_panel.get_node("MapListScroll/MapList"))
+	_rebuild_map_buttons(_maps_panel.get_node("VBoxContainer/MapListScroll/MapList"))
 
 func _on_map_load_progress(map_id: String, completed: int, total: int) -> void:
 	var percent := 0
