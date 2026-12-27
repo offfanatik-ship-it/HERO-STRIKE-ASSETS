@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Color-aware mobile mesh reduction for generated Widestreet GLB files."""
 from __future__ import annotations
-import argparse, json, struct, zipfile
+import argparse, json, shutil, struct, zipfile
 from pathlib import Path
 import numpy as np
 import trimesh
@@ -124,7 +124,7 @@ def compute_vertex_normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarra
     return normals.astype(np.float32)
 
 
-def reduce_mesh(path: Path, reduction: float) -> dict:
+def reduce_mesh(path: Path, reduction: float, preserve_border: bool = True) -> dict:
     positions, _normals, rgba, faces = read_glb(path)
     if len(faces) == 0:
         raise RuntimeError(f"Empty GLB mesh: {path}")
@@ -149,7 +149,7 @@ def reduce_mesh(path: Path, reduction: float) -> dict:
                 np.asarray(local.vertices, dtype=np.float64),
                 np.asarray(local.faces, dtype=np.int32),
                 target_reduction=reduction,
-                preserve_border=True,
+                preserve_border=preserve_border,
             )
             local_vertices = np.asarray(points, dtype=np.float64)
             local_faces = np.asarray(triangles, dtype=np.int64)
@@ -194,11 +194,46 @@ def main():
     total_bytes = sum(x["bytes"] for x in results)
     report["triangles_before_mobile_reduction"] = total_before
     report["triangles"] = total_after
-    report["mesh_bytes"] = total_bytes
-    report["vertices"] = sum(x["vertices_after"] for x in results)
+    report["lod_meshes"] = lod_results
+    report["lod_mesh_count"] = len(lod_results)
+    report["lod_placement_count"] = lod_placement_count
+    report["lod_total_triangles"] = lod_triangles
+    report["lod_total_bytes"] = lod_bytes
+    report["mesh_bytes"] = total_bytes + lod_bytes
+    report["vertices"] = sum(x["vertices_after"] for x in results) + sum(x["vertices_after"] for x in lod_results)
     report["mobile_reduction"] = {"target_reduction": args.target_reduction,
-        "actual_reduction": round(1.0-total_after/max(1,total_before),5), "mesh_count":len(results), "meshes":results}
+        "actual_reduction": round(1.0-total_after/max(1,total_before),5), "mesh_count":len(results), "meshes":results,
+        "lod_target_reduction":0.8,"lod_mesh_count":len(lod_results),"lod_actual_reduction":round(1.0-lod_triangles/max(1,sum(x["triangles_before"] for x in lod_results)),5) if lod_results else 0.0}
     by_name = {x["file"]:x for x in results}
+    map_path = root / "map.json"
+    map_data = json.loads(map_path.read_text(encoding="utf-8"))
+    lod_results = []
+    lod_placement_count = 0
+    for variant in report.get("variants", []):
+        if int(variant.get("triangles", 0)) < 500_000:
+            continue
+        source_mesh = root / variant["file"]
+        lod_name = source_mesh.stem + "_lod.glb"
+        lod_path = source_mesh.with_name(lod_name)
+        shutil.copyfile(source_mesh, lod_path)
+        lod_result = reduce_mesh(lod_path, 0.8, preserve_border=False)
+        lod_mesh_id = str(variant["mesh_id"]) + "_lod"
+        lod_result["mesh_id"] = lod_mesh_id
+        lod_result["source_mesh_id"] = variant["mesh_id"]
+        lod_results.append(lod_result)
+        map_data["mesh_files"][lod_mesh_id] = "meshes/" + lod_name
+        for placement in map_data.get("placements", []):
+            if placement.get("mesh_id") == variant["mesh_id"]:
+                placement["lod_mesh_id"] = lod_mesh_id
+                placement["lod_distance_m"] = 100.0
+                placement["lod_scale"] = 1.0
+                lod_placement_count += 1
+    map_data["lod_mesh_count"] = len(lod_results)
+    map_data["lod_placement_count"] = lod_placement_count
+    map_data["lod_distance_m"] = 100.0
+    map_path.write_text(json.dumps(map_data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    lod_triangles = sum(x["triangles_after"] for x in lod_results)
+    lod_bytes = sum(x["bytes"] for x in lod_results)
     for item in report.get("variants", []):
         match = by_name.get(Path(item["file"]).name)
         if match:
@@ -211,9 +246,18 @@ def main():
             chunk["triangles_before_mobile_reduction"] = chunk["triangles"]
             chunk["triangles"] = match["triangles_after"]
             chunk["bytes"] = match["bytes"]
+    manifest_path = root / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["mesh_count"] = len(map_data["mesh_files"])
+    manifest["lod_mesh_count"] = len(lod_results)
+    manifest["lod_placement_count"] = lod_placement_count
+    manifest["lod_distance_m"] = 100.0
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"mesh_count":len(results),"triangles_before":total_before,"triangles_after":total_after,
-        "actual_reduction":report["mobile_reduction"]["actual_reduction"],"mesh_bytes":total_bytes}, ensure_ascii=False))
+    print(json.dumps({"mesh_count":len(map_data["mesh_files"]),"triangles_before":total_before,"triangles_after":total_after,
+        "actual_reduction":report["mobile_reduction"]["actual_reduction"],"lod_mesh_count":len(lod_results),
+        "lod_placement_count":lod_placement_count,"lod_triangles":lod_triangles,"lod_bytes":lod_bytes,
+        "mesh_bytes":total_bytes+lod_bytes}, ensure_ascii=False))
     zip_path = root.parent / "widestreet-godot-stage2.zip"
     with zipfile.ZipFile(zip_path,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
         for file in sorted(root.rglob("*")):
