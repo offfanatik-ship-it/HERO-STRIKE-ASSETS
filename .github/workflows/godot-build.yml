@@ -31,6 +31,11 @@ jobs:
       - name: Run static validator
         run: python3 tools/validate_godot_project.py
 
+      - name: Install FFmpeg tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
       - name: Convert startup MP4 to Godot-compatible Ogg Theora
         shell: bash
         run: |
