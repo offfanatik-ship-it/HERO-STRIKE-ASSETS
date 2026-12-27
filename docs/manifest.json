@@ -1,5 +1,25 @@
 {
   "schema_version": 1,
   "project": "HERO STRIKE 5V5",
-  "maps": []
+  "maps": [
+    {
+      "id": "morthea",
+      "title": "Morthéa Gothic Village",
+      "description": "Оригинальная ночная готическая деревня Morthéa: исходные здания, стены, ворота, деревья, фиолетовое освещение, туман и три светящихся водоёма.",
+      "version": "1.0.0",
+      "size": 75383922,
+      "sha256": "dbe1f8f680a997c9af31350887fb8dcee81060a31bb03a4e6aca5df1ec948e37",
+      "archive_url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-original-v1/Morthea-Original.zip",
+      "resource_pack": "Morthea-Original.pck",
+      "entry_scene": "res://scenes/maps/Morthea.tscn",
+      "files": [
+        {
+          "variant": "high",
+          "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-original-v1/Morthea-Original.zip",
+          "size": 75383922,
+          "sha256": "dbe1f8f680a997c9af31350887fb8dcee81060a31bb03a4e6aca5df1ec948e37"
+        }
+      ]
+    }
+  ]
 }
