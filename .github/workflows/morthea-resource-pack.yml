@@ -29,26 +29,40 @@ jobs:
           import zipfile
           from pathlib import PurePosixPath
           outer = "Morthea_Pack_outer.zip"
-          matches = []
+          root = "original"
           with zipfile.ZipFile(outer) as archive:
               bad = archive.testzip()
               if bad:
                   raise SystemExit(f"Outer ZIP CRC failure: {bad}")
-              for info in archive.infolist():
-                  if not info.is_dir() and PurePosixPath(info.filename.replace("\\\\", "/")).name == "Morthea_Pack.zip":
-                      matches.append(info)
-              if not matches:
-                  raise SystemExit("Morthea_Pack.zip not found inside Dropbox outer ZIP")
-              if len(matches) > 1:
-                  raise SystemExit("Multiple Morthea_Pack.zip entries found; refusing ambiguous extraction")
-              with archive.open(matches[0]) as src, open("Morthea_Pack.zip", "wb") as dst:
-                  while chunk := src.read(8 * 1024 * 1024):
-                      dst.write(chunk)
-          print("Extracted inner archive safely from:", matches[0].filename)
+              entries = archive.infolist()
+              print("Outer archive entries (first 60):")
+              for item in entries[:60]:
+                  print(repr(item.filename), item.file_size)
+              for item in entries:
+                  name = item.filename.replace("\\", "/").lstrip("/")
+                  path = PurePosixPath(name)
+                  if not name or path.is_absolute() or ".." in path.parts:
+                      continue
+                  target = __import__("os").path.join(root, *path.parts)
+                  if item.is_dir():
+                      __import__("os").makedirs(target, exist_ok=True)
+                      continue
+                  __import__("os").makedirs(__import__("os").path.dirname(target), exist_ok=True)
+                  with archive.open(item) as src, open(target, "wb") as dst:
+                      while chunk := src.read(8 * 1024 * 1024):
+                          dst.write(chunk)
           PY
-          mkdir -p original
-          unzip -tq Morthea_Pack.zip
-          unzip -q Morthea_Pack.zip -d original
+          INNER="$(find original -type f -iname '*morthea*pack*.zip' -print -quit)"
+          if [ -n "$INNER" ]; then
+            echo "Found nested pack: $INNER"
+            unzip -tq "$INNER"
+            mkdir -p extracted_pack
+            unzip -q "$INNER" -d extracted_pack
+            cp -a extracted_pack/. original/
+          else
+            echo "No nested Morthea pack ZIP; checking whether Dropbox archive already contains project files."
+          fi
+          find original -type f -name project.godot -print | head -20
           PROJECT="$(find original -type f -name project.godot -path '*/02_Demo_Godot/*' -print -quit)"
           test -n "$PROJECT"
           PROJECT_DIR="$(dirname "$PROJECT")"
