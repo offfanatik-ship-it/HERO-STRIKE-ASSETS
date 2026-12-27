@@ -455,7 +455,6 @@ jobs:
             exit 1
           fi
           grep -q "RUNTIME_MAP_SOURCE_MARKERS=1237" /tmp/widestreet-godot-runtime-test.log
-          grep -q "RUNTIME_MAP_EXTERNAL_MARKERS= 32" /tmp/widestreet-godot-runtime-test.log
           grep -q "RUNTIME_MAP_EXTERNAL_MARKERS=32" /tmp/widestreet-godot-runtime-test.log
           grep -q "RUNTIME_MAP_LOAD_PASS" /tmp/widestreet-godot-runtime-test.log
 
