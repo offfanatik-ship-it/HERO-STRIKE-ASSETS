@@ -112,6 +112,11 @@ func _ready() -> void:
 	_build_maps_panel()
 	_build_notice_panel()
 	_build_startup_panel()
+	# Keep startup dialogs mutually exclusive.
+	_settings_panel.hide()
+	_maps_panel.hide()
+	_notice_panel.hide()
+	_startup_panel.hide()
 	get_viewport().size_changed.connect(_layout_panels)
 	_layout_panels()
 	CloudMapService.catalog_loaded.connect(_on_cloud_catalog_loaded)
@@ -375,7 +380,12 @@ func _start_next_startup_download() -> void:
 func _finish_startup_preload() -> void:
 	_startup_loading = false
 	_startup_panel.hide()
-	_show_main_menu()
+	# Show only the development notice after all resources are ready.
+	for button in _main_buttons:
+		button.hide()
+	_settings_panel.hide()
+	_maps_panel.hide()
+	_notice_panel.show()
 
 
 func _retry_startup_preload() -> void:
@@ -402,12 +412,8 @@ func _build_notice_panel() -> void:
 	_notice_map_label = _make_label("Выбранная карта: " + Settings.selected_map)
 	content.add_child(_notice_map_label)
 	var understood := _make_panel_button("ПОНЯТНО")
-	understood.pressed.connect(_show_maps)
+	understood.pressed.connect(_show_main_menu)
 	content.add_child(understood)
-	var back := _make_panel_button("НАЗАД")
-	back.pressed.connect(_show_maps)
-	content.add_child(back)
-
 
 func _make_panel(node_name: String, panel_size: Vector2) -> PanelContainer:
 	var panel := PanelContainer.new()
