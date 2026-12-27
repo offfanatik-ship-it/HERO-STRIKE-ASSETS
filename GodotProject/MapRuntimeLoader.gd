@@ -131,7 +131,7 @@ func build_map(map_directory: String) -> Node3D:
 		collision_shape_count += _add_collision_shapes(instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
 		placement_positions.append(instance.position)
 		if index % 32 == 31:
-			progress.emit(mesh_ids.size() + index + 1, mesh_ids.size() + placements.size() + boxes.size())
+			progress.emit(mesh_ids.size() + index + 1, mesh_ids.size() + placements.size() + voxbox_chunk_ids.size())
 			await get_tree().process_frame
 
 	if not voxbox_chunk_ids.is_empty():
@@ -146,7 +146,7 @@ func build_map(map_directory: String) -> Node3D:
 			map_root.add_child(chunk_instance)
 			collision_shape_count += _add_collision_shapes(chunk_instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
 			if chunk_index % 4 == 3:
-				progress.emit(mesh_ids.size() + placements.size() + chunk_index + 1, mesh_ids.size() + placements.size() + boxes.size() + voxbox_chunk_ids.size())
+				progress.emit(mesh_ids.size() + placements.size() + chunk_index + 1, mesh_ids.size() + placements.size() + voxbox_chunk_ids.size())
 				await get_tree().process_frame
 	else:
 		var voxbox_mesh_id := str(parsed.get("voxbox_mesh_id", ""))
