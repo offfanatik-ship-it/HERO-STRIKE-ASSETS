@@ -340,6 +340,27 @@ func build_map(map_directory: String) -> Node3D:
 		map_root.add_child(source_marker)
 		source_marker_count += 1
 	map_root.set_meta("source_marker_count", source_marker_count)
+
+	var player_spawn_data: Variant = parsed.get("player_spawn", {})
+	if not player_spawn_data is Dictionary or player_spawn_data.is_empty():
+		last_error = "В карте не определена безопасная точка PlayerSpawn."
+		map_root.free()
+		return null
+	var player_spawn_position: Variant = player_spawn_data.get("position", [])
+	var player_spawn_rotation: Variant = player_spawn_data.get("rotation_xyzw", [])
+	if not player_spawn_position is Array or player_spawn_position.size() != 3 or not player_spawn_rotation is Array or player_spawn_rotation.size() != 4:
+		last_error = "Трансформация PlayerSpawn некорректна."
+		map_root.free()
+		return null
+	var player_spawn := Marker3D.new()
+	player_spawn.name = "PlayerSpawn"
+	player_spawn.position = Vector3(float(player_spawn_position[0]), float(player_spawn_position[1]), float(player_spawn_position[2]))
+	player_spawn.quaternion = Quaternion(float(player_spawn_rotation[0]), float(player_spawn_rotation[1]), float(player_spawn_rotation[2]), float(player_spawn_rotation[3])).normalized()
+	player_spawn.set_meta("source", str(player_spawn_data.get("source", "")))
+	player_spawn.set_meta("selection_rule", str(player_spawn_data.get("selection_rule", "")))
+	map_root.add_child(player_spawn)
+	map_root.set_meta("player_spawn_count", 1)
+	map_root.set_meta("player_spawn_source", str(player_spawn_data.get("source", "")))
 	map_root.set_meta("source_marker_warnings", source_marker_warnings)
 
 	# Missing built-in assets are explicitly marked at their source transforms.
