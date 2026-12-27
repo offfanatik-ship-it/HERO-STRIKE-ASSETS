@@ -16,13 +16,13 @@ def read_glb(path: Path):
     if magic != 0x46546C67 or version != 2 or total != len(data):
         raise RuntimeError(f"Invalid GLB header: {path}")
     json_len, json_type = struct.unpack_from("<II", data, 12)
-    if json_type != 0x4E4F534A:
-        raise RuntimeError(f"Missing GLB JSON chunk: {path}")
-    doc = json.loads(data[20:20+json_len].decode("utf-8").rstrip(" \0"))
+    if json_type != 0x4E4F534A or json_len % 4 or 20 + json_len + 8 > len(data):
+        raise RuntimeError(f"Invalid GLB JSON chunk header: {path}")
+    doc = json.loads(data[20:20+json_len].decode("utf-8").rstrip(" \\0"))
     bin_header = 20 + json_len
     bin_len, bin_type = struct.unpack_from("<II", data, bin_header)
-    if bin_type != 0x004E4942:
-        raise RuntimeError(f"Missing GLB BIN chunk: {path}")
+    if bin_type != 0x004E4942 or bin_header + 8 + bin_len != len(data):
+        raise RuntimeError(f"Invalid GLB BIN chunk header or length: {path}")
     binary = memoryview(data)[bin_header+8:bin_header+8+bin_len]
     primitive = doc["meshes"][0]["primitives"][0]
     accessors = doc["accessors"]
@@ -35,14 +35,28 @@ def read_glb(path: Path):
         start = int(v.get("byteOffset", 0)) + int(a.get("byteOffset", 0))
         count = int(a["count"])
         return np.frombuffer(binary[start:start+count*width*np.dtype(dtype).itemsize], dtype=dtype).reshape((count, width)).copy()
+    position_accessor = accessors[primitive["attributes"]["POSITION"]]
+    normal_accessor = accessors[primitive["attributes"]["NORMAL"]]
+    color_accessor = accessors[primitive["attributes"]["COLOR_0"]]
+    if any(a.get("componentType") != 5126 for a in (position_accessor, normal_accessor, color_accessor)):
+        raise RuntimeError(f"GLB vertex attributes are not FLOAT: {path}")
     pos = accessor(primitive["attributes"]["POSITION"], np.float32, 3)
     normals = accessor(primitive["attributes"]["NORMAL"], np.float32, 3)
     colors = accessor(primitive["attributes"]["COLOR_0"], np.float32, 4)
+    if len(normals) != len(pos) or len(colors) != len(pos):
+        raise RuntimeError(f"GLB vertex attribute counts differ: {path}")
     ia = accessors[primitive["indices"]]
+    if ia.get("componentType") != 5125 or ia.get("type") != "SCALAR" or int(ia["count"]) % 3:
+        raise RuntimeError(f"GLB indices are not uint32 triangles: {path}")
     iv = views[ia["bufferView"]]
     istart = int(iv.get("byteOffset", 0)) + int(ia.get("byteOffset", 0))
     indices = np.frombuffer(binary[istart:istart+int(ia["count"])*4], dtype=np.uint32).copy()
-    return pos, normals, colors, indices.reshape((-1, 3))
+    faces = indices.reshape((-1, 3))
+    if len(faces) and int(faces.max()) >= len(pos):
+        raise RuntimeError(f"GLB index references a missing vertex: {path}")
+    if not np.isfinite(pos).all() or not np.isfinite(colors).all():
+        raise RuntimeError(f"GLB contains non-finite vertex data: {path}")
+    return pos, normals, colors, faces
 
 
 def write_glb(path: Path, vertices, normals, colors, faces):
