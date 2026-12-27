@@ -422,6 +422,13 @@ func launch_installed_map(map_id: String) -> bool:
 		get_tree().current_scene = original_scene
 		if previous_original_scene != null:
 			previous_original_scene.queue_free()
+		var mobile_setup := preload("res://MortheaMobilePlayer.gd").new()
+		mobile_setup.name = "MortheaMobilePlayerSetup"
+		original_scene.add_child(mobile_setup)
+		var player_ready: bool = await mobile_setup.install(original_scene)
+		if not player_ready:
+			operation_failed.emit("Оригинальная Morthéa открылась, но не удалось установить игрока и точку спавна.")
+			return false
 		return true
 	if FileAccess.file_exists(runtime_map_path):
 		var runtime_loader := preload("res://MapRuntimeLoader.gd").new()
