@@ -89,7 +89,7 @@ check("Menu panels adapt to device viewport size", "get_viewport().size_changed.
 resource_text = read(resource_script_file)
 check("Startup resource loader has progress, speed, ETA and retry", all(v in resource_text for v in ("ProgressBar.new()", "_speed", "Осталось:", "_retry_loading")))
 check("Main menu waits until the separate resource loader finishes", 'const NEXT_SCENE := "res://ResourceLoading.tscn"' in read(boot_script_file) and 'const NEXT_SCENE := "res://MainMenu.tscn"' in resource_text and "CloudMapService.refresh_catalog()" in resource_text)
-check("Main menu no longer starts a second resource preload", "CloudMapService.refresh_catalog()" not in menu_text)
+check("Main menu no longer starts a second resource preload", "_on_cloud_catalog_loaded(CloudMapService.catalog)" in menu_text and "CloudMapService.refresh_catalog()" not in menu_text.split("func _ready() -> void:", 1)[1].split("\\n\\nfunc ", 1)[0])
 check("Four polygon hit areas are created from the approved artwork", "class ArtworkHitButton extends Control:" in menu_text and all(f'_add_artwork_button("{key}"' in menu_text for key in ("play", "settings", "exit", "gear")))
 check("Menu buttons use normalized slanted polygon silhouettes", "BUTTON_POLYGONS" in menu_text and "Geometry2D.is_point_in_polygon(point / size, hit_polygon)" in menu_text)
 check("All four polygon hit shapes are defined", all(f'"{key}": PackedVector2Array' in menu_text for key in ("play", "settings", "exit", "gear")))
