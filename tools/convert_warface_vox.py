@@ -394,7 +394,9 @@ def convert(zip_path, map_xml, output):
                     if ref:
                         resolved = resolve(idx, root_dir, ref)
                         if not resolved:
-                            record = {"source":entry,"ref":ref,"tag":tag,"attributes":a,"parent_tags":parent_tags}
+                            record = {"source":entry,"ref":ref,"tag":tag,"attributes":a,"parent_tags":parent_tags,
+                                      "transform_chain":next_chain,"source_world_transform":compose_source_transform(next_chain),
+                                      "via_instance":via_instance}
                             if ref.replace("\\", "/").casefold().startswith("built-in/"):
                                 external_dependencies.append(record)
                             else:
@@ -419,7 +421,9 @@ def convert(zip_path, map_xml, output):
                         brush_kind = "hole"
                     elif brush_ref.replace("\\", "/").casefold().startswith("built-in/"):
                         brush_kind = "external"
-                        external_dependencies.append({"source":entry,"ref":brush_ref,"tag":tag,"attributes":a,"parent_tags":parent_tags})
+                        external_dependencies.append({"source":entry,"ref":brush_ref,"tag":tag,"attributes":a,"parent_tags":parent_tags,
+                                                      "transform_chain":next_chain,"source_world_transform":compose_source_transform(next_chain),
+                                                      "via_instance":via_instance})
                     elif brush_ref:
                         brush_kind = "voxel_pattern"
                     elif a.get("material"):
