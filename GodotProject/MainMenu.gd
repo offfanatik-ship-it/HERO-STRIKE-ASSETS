@@ -241,9 +241,9 @@ func _rebuild_map_buttons(content: VBoxContainer) -> void:
 		content.add_child(empty_label)
 	for map_info in installed:
 		var local_id := str(map_info.get("id", ""))
-		var local_button := _make_panel_button("ЗАПУСТИТЬ: " + str(map_info.get("title", local_id)))
+		var local_button := _make_panel_button("ВЫБРАТЬ: " + str(map_info.get("title", local_id)))
 		local_button.name = "LocalMap_" + local_id
-		local_button.pressed.connect(CloudMapService.launch_installed_map.bind(local_id))
+		local_button.pressed.connect(_on_map_selected.bind(local_id))
 		content.add_child(local_button)
 	for map_info in CloudMapService.catalog:
 		var map_id := str(map_info.get("id", ""))
@@ -298,6 +298,9 @@ func _on_map_load_progress(map_id: String, completed: int, total: int) -> void:
 	if total > 0:
 		percent = int(float(completed) * 100.0 / float(total))
 	_cloud_status_label.text = "Подготовка %s: %d%% (%d / %d)" % [map_id, percent, completed, total]
+	if _startup_panel.visible:
+		_startup_status_label.text = "Загрузка игровой карты: %s" % map_id
+		_startup_progress_bar.value = percent
 
 
 func _on_cloud_error(message: String) -> void:
@@ -541,12 +544,16 @@ func _on_fps_selected(index: int, option: OptionButton) -> void:
 
 func _on_map_selected(map_id: String) -> void:
 	Settings.set_selected_map(map_id)
-	_notice_map_label.text = "Выбранная карта: " + map_id
-	for button in _main_buttons:
-		button.hide()
 	_maps_panel.hide()
 	_settings_panel.hide()
-	_notice_panel.show()
+	_notice_panel.hide()
+	_startup_progress_bar.value = 0
+	_show_startup("Загрузка выбранной карты: %s" % map_id)
+	var launched: bool = await CloudMapService.launch_installed_map(map_id)
+	if not launched:
+		_startup_panel.hide()
+		_maps_panel.show()
+		_cloud_status_label.text = "Не удалось запустить карту. Проверьте сообщение об ошибке и повторите выбор."
 
 
 func _on_exit_pressed() -> void:
