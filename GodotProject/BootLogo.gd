@@ -3,13 +3,14 @@ extends Control
 ## by CI so Godot's built-in VideoStreamPlayer can play video and audio.
 
 const STARTUP_VIDEO := "res://assets/video/startup_logo.ogv"
-const NEXT_SCENE := "res://MainMenu.tscn"
+const NEXT_SCENE := "res://ResourceLoading.tscn"
 
 var _player: VideoStreamPlayer
 var _transition_started := false
 
 
 func _ready() -> void:
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	_player = VideoStreamPlayer.new()
 	_player.name = "StartupVideo"
 	_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -21,12 +22,12 @@ func _ready() -> void:
 	_player.finished.connect(_on_video_finished)
 
 	if not FileAccess.file_exists(STARTUP_VIDEO):
-		push_warning("Startup video is not imported in this editor session; continuing to resource loading.")
+		push_warning("Startup video is not imported in this editor session; opening resource loader.")
 		_open_main_menu()
 		return
 	var stream := load(STARTUP_VIDEO) as VideoStream
 	if stream == null:
-		push_warning("Startup video could not be decoded; continuing to resource loading.")
+		push_warning("Startup video could not be decoded; opening resource loader.")
 		_open_main_menu()
 		return
 	_player.stream = stream
