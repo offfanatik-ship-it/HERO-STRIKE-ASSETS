@@ -394,7 +394,7 @@ def convert(zip_path, map_xml, output):
                     if ref:
                         resolved = resolve(idx, root_dir, ref)
                         if not resolved:
-                            record = {"source":entry,"ref":ref}
+                            record = {"source":entry,"ref":ref,"tag":tag,"attributes":a,"parent_tags":parent_tags}
                             if ref.replace("\\", "/").casefold().startswith("built-in/"):
                                 external_dependencies.append(record)
                             else:
@@ -417,7 +417,7 @@ def convert(zip_path, map_xml, output):
                     brush_ref = str(a.get("brush", ""))
                     brush_path = resolve(idx, root_dir, brush_ref) if brush_ref else None
                     if brush_ref and not brush_path:
-                        record = {"source":entry,"ref":brush_ref}
+                        record = {"source":entry,"ref":brush_ref,"tag":tag,"attributes":a,"parent_tags":parent_tags}
                         if brush_ref.replace("\\", "/").casefold().startswith("built-in/"):
                             external_dependencies.append(record)
                         else:
