@@ -5,7 +5,7 @@ extends Control
 const FINAL_BACKGROUND := "res://UI/Backgrounds/menu_bg_final.png"
 # Hit polygons follow the slanted artwork silhouettes in the approved 1648x928 menu.
 # These are normalized to the full background, not rectangular button bounds.
-const BUTTON_POLYGONS := {
+var BUTTON_POLYGONS := {
 	"play": PackedVector2Array([
 		Vector2(1123.0 / 1648.0, 452.0 / 928.0),
 		Vector2(1155.0 / 1648.0, 395.0 / 928.0),
