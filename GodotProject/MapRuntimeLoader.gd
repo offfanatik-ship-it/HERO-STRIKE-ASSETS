@@ -418,12 +418,12 @@ func build_map(map_directory: String) -> Node3D:
 	for position in placement_positions:
 		center += position
 	center /= maxf(1.0, float(placement_positions.size()))
-	var camera := Camera3D.new()
-	camera.name = "Stage2PreviewCamera"
-	camera.position = center + Vector3(0.0, 45.0, 65.0)
-	camera.look_at_from_position(camera.position, center, Vector3.UP)
-	camera.current = true
-	map_root.add_child(camera)
+	# Spawn a controllable player instead of the old static preview camera.
+	var player := preload("res://PlayerController.gd").new() as CharacterBody3D
+	player.name = "Player"
+	player.position = player_spawn.position
+	player.quaternion = player_spawn.quaternion
+	map_root.add_child(player)
 	var base_collision_shapes := int(map_root.get_meta("model_placement_count", 0)) + int(map_root.get_meta("voxbox_chunk_count", 0))
 	map_root.set_meta("external_fallback_collision_shapes", maxi(0, collision_shape_count - base_collision_shapes))
 	map_root.set_meta("static_collision_shapes", collision_shape_count)
