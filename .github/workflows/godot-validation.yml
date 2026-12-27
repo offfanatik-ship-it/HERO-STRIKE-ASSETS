@@ -314,6 +314,12 @@ jobs:
           graph_errors=sum(len(model['node_graph_diagnostics']['duplicate_node_ids']) + len(model['node_graph_diagnostics']['missing_node_references']) + len(model['node_graph_diagnostics']['missing_model_references']) for model in d['models'].values())
           print('DECODED_VOX_SCENE_NODES=', len(vox_nodes))
           print('VOX_NODE_GRAPH_ERRORS=', graph_errors)
+          material_count=sum(len(model['materials']) for model in d['models'].values())
+          layer_count=sum(len(model['layers']) for model in d['models'].values())
+          print('DECODED_VOX_MATERIALS=', material_count)
+          print('DECODED_VOX_LAYERS=', layer_count)
+          assert all('properties' in material and 'material_id' in material for model in d['models'].values() for material in model['materials']), 'Undecoded VOX material'
+          assert all('attributes' in layer and 'layer_id' in layer for model in d['models'].values() for layer in model['layers']), 'Undecoded VOX layer'
           assert all('node_id' in n and 'attributes' in n for n in vox_nodes), 'Undecoded VOX scene node'
           assert all('rotation_matrix_3x3' in frame for n in vox_nodes if n['type']=='nTRN' for frame in n.get('frames',[]) if '_r' in frame), 'Undecoded VOX node rotation'
           assert graph_errors == 0, 'VOX scene graph references are inconsistent'
@@ -326,6 +332,7 @@ jobs:
           assert len(d['unresolved']) == 0, 'Unresolved references inside the supplied archive remain'
           assert len(d['source_components']) == sum(d['unsupported_xml_tags'].values()), 'Some unsupported source components were not preserved'
           assert all('source_world_transform' in x for x in d['model_placements']), 'Missing composed model transform'
+          assert all(x['model_scale'] is not None for x in d['model_placements'] if x['model_scale_raw'] is not None), 'Invalid numeric voxel scale'
           assert all('source_world_transform' in x for x in d['source_components']), 'Missing composed source component transform'
           assert all('source_world_transform' in x for x in d['placements']), 'Missing composed placement transform'
           assert all(x['ref'].replace('\\\\', '/').casefold().startswith('built-in/') for x in d['external_dependencies']), 'Unexpected unresolved external dependency type'
