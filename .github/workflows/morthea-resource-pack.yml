@@ -88,7 +88,7 @@ jobs:
       - name: Import original project resources
         run: |
           set -euo pipefail
-          "$GODOT_BIN" --headless --editor --path "$MORTHEA_PROJECT" --import
+          "$GODOT_BIN" --headless --rendering-method gl_compatibility --editor --path "$MORTHEA_PROJECT" --import
           test -d "$MORTHEA_PROJECT/.godot/imported"
 
       - name: Export a standalone PCK preserving original res paths
@@ -117,7 +117,7 @@ jobs:
           binary_format/64_bits=true
           binary_format/embed_pck=false
           texture_format/bptc=false
-          texture_format/s3tc=true
+          texture_format/s3tc=false
           texture_format/etc=false
           texture_format/etc2=true
           EOF
@@ -208,11 +208,11 @@ jobs:
       - name: Publish permanent Morthéa cloud archive
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: morthea-original-v1
-          name: Morthéa Original Godot Resource Pack v1
+          tag_name: morthea-original-v1-mobile
+          name: Morthéa Original Godot Resource Pack v1 — Android ETC2
           body: |
-            Original Morthéa Godot demo resource pack.
-            The ZIP contains the original PCK with original res:// paths.
+            Original Morthéa Godot demo resource pack, imported for Godot GL Compatibility / Android.
+            The ZIP contains the original PCK with original res:// paths and ETC2-compatible texture import.
             SHA-256 and exact byte size are published beside the archive.
           files: |
             build/Morthea-Original.zip
