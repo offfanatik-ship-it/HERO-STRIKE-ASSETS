@@ -205,12 +205,12 @@ def main():
             item["triangles_before_mobile_reduction"] = item["triangles"]
             item["triangles"] = match["triangles_after"]
             item["bytes"] = match["bytes"]
-    if report.get("voxbox_mesh"):
-        match = by_name.get(Path(report["voxbox_mesh"]["file"]).name)
+    for chunk in report.get("voxbox_chunks", []):
+        match = by_name.get(Path(chunk["file"]).name)
         if match:
-            report["voxbox_mesh"]["triangles_before_mobile_reduction"] = report["voxbox_mesh"]["triangles"]
-            report["voxbox_mesh"]["triangles"] = match["triangles_after"]
-            report["voxbox_mesh"]["bytes"] = match["bytes"]
+            chunk["triangles_before_mobile_reduction"] = chunk["triangles"]
+            chunk["triangles"] = match["triangles_after"]
+            chunk["bytes"] = match["bytes"]
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps({"mesh_count":len(results),"triangles_before":total_before,"triangles_after":total_after,
         "actual_reduction":report["mobile_reduction"]["actual_reduction"],"mesh_bytes":total_bytes}, ensure_ascii=False))
