@@ -214,56 +214,56 @@ func _build_settings_panel() -> void:
 
 
 func _build_maps_panel() -> void:
-	_maps_panel = _make_panel("MapSelectionPanel", Vector2(700, 500))
+	_maps_panel = _make_panel("NewMapSelectionPanel", Vector2(700, 560))
 	var content := VBoxContainer.new()
-	content.add_theme_constant_override("separation", 12)
+	content.add_theme_constant_override("separation", 14)
 	_maps_panel.add_child(content)
 	content.add_child(_make_heading("ВЫБОР КАРТЫ"))
-	_cloud_status_label = _make_label("Подключение к HERO STRIKE CLOUD...")
+	_cloud_status_label = _make_label("Установленные карты")
 	content.add_child(_cloud_status_label)
-	var refresh := _make_panel_button("ОБНОВИТЬ КАТАЛОГ")
-	refresh.pressed.connect(CloudMapService.refresh_catalog)
-	content.add_child(refresh)
-	_rebuild_map_buttons(content)
+	var scroll := ScrollContainer.new()
+	scroll.name = "MapListScroll"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	content.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.name = "MapList"
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(list)
 	var back := _make_panel_button("НАЗАД")
 	back.pressed.connect(_show_main_menu)
 	content.add_child(back)
-
+	_rebuild_map_buttons(list)
 
 func _rebuild_map_buttons(content: VBoxContainer) -> void:
 	for child in content.get_children():
-		if child.name.begins_with("CloudMap_") or child.name.begins_with("LocalMap_") or child.name == "NoMapsLabel":
-			child.queue_free()
+		content.remove_child(child)
+		child.queue_free()
 	var installed := _load_downloaded_maps()
-	if installed.is_empty() and CloudMapService.catalog.is_empty():
-		var empty_label := _make_label("В облачном каталоге пока нет опубликованных карт.")
-		empty_label.name = "NoMapsLabel"
-		content.add_child(empty_label)
+	var seen := {}
 	for map_info in installed:
 		var local_id := str(map_info.get("id", ""))
-		var local_button := _make_panel_button("ВЫБРАТЬ: " + str(map_info.get("title", local_id)))
-		local_button.name = "LocalMap_" + local_id
-		local_button.pressed.connect(_on_map_selected.bind(local_id))
-		content.add_child(local_button)
+		if local_id.is_empty() or seen.has(local_id):
+			continue
+		seen[local_id] = true
+		var select_button := _make_panel_button("ВЫБРАТЬ  •  " + str(map_info.get("title", local_id)))
+		select_button.name = "InstalledMap_" + local_id
+		select_button.pressed.connect(_on_map_selected.bind(local_id))
+		content.add_child(select_button)
 	for map_info in CloudMapService.catalog:
 		var map_id := str(map_info.get("id", ""))
-		var already_installed := false
-		for local_map in installed:
-			if str(local_map.get("id", "")) == map_id:
-				already_installed = true
-				break
-		if already_installed:
+		if map_id.is_empty() or seen.has(map_id):
 			continue
-		var title := str(map_info.get("title", map_id))
-		var download_button := _make_panel_button("СКАЧАТЬ: " + title)
-		download_button.name = "CloudMap_" + map_id
+		var download_button := _make_panel_button("СКАЧАТЬ  •  " + str(map_info.get("title", map_id)))
+		download_button.name = "DownloadMap_" + map_id
 		download_button.pressed.connect(CloudMapService.download_map.bind(map_id))
 		content.add_child(download_button)
-
+	if content.get_child_count() == 0:
+		content.add_child(_make_label("Карты пока не установлены. Подключитесь к сети, чтобы получить каталог."))
 
 func _on_cloud_catalog_loaded(maps: Array) -> void:
-	_cloud_status_label.text = "HERO STRIKE CLOUD: карт — %d\nХранилище приложения: %s" % [maps.size(), CloudMapService.get_map_storage_path()]
-	_rebuild_map_buttons(_maps_panel.get_child(0))
+	_cloud_status_label.text = "Установлено: %d  •  Доступно в облаке: %d" % [_load_downloaded_maps().size(), maps.size()]
+	_rebuild_map_buttons(_maps_panel.get_node("MapList"))
 
 func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 	var percent := 0
@@ -290,8 +290,8 @@ func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 		_startup_speed_label.text = speed_text
 
 func _on_cloud_download_finished(map_id: String, _install_path: String) -> void:
-	_cloud_status_label.text = "Ресурс %s скачан, SHA-256 проверен и установлен.\n%s" % [map_id, CloudMapService.get_map_storage_path()]
-	_rebuild_map_buttons(_maps_panel.get_child(0))
+	_cloud_status_label.text = "Карта %s установлена. Нажмите «ВЫБРАТЬ», чтобы запустить её." % map_id
+	_rebuild_map_buttons(_maps_panel.get_node("MapList"))
 
 func _on_map_load_progress(map_id: String, completed: int, total: int) -> void:
 	var percent := 0
