@@ -60,6 +60,20 @@ def main():
         dep["replacement_asset"]=ASSETS[key][2]
         dep["replacement_license"]="CC0 1.0"
         resolved.append({"source_ref":dep.get("ref"),"source_object":obj,"mesh_id":mesh_id,"asset":ASSETS[key][2],"license":"CC0 1.0"})
+    spawnpoints=[x for x in data.get("source_placements",[]) if x.get("kind")=="spawnpoint"]
+    eligible=[]
+    for item in spawnpoints:
+        attrs=item.get("attributes",{})
+        tags=(str(attrs.get("tags",""))+" "+str(attrs.get("name",""))).lower()
+        if "nocull" not in tags:
+            eligible.append(item)
+    if not eligible:
+        raise RuntimeError("No non-nocull PlayerSpawn source exists; refusing to invent spawn coordinates")
+    selected_spawn=eligible[0]
+    spawn_transform=selected_spawn.get("source_world_transform",{})
+    if len(spawn_transform.get("pos",[]))!=3 or len(spawn_transform.get("rot_quaternion_xyzw",[]))!=4:
+        raise RuntimeError("Selected PlayerSpawn has an invalid world transform")
+    data["player_spawn"]={"position":spawn_transform["pos"],"rotation_xyzw":spawn_transform["rot_quaternion_xyzw"],"source":selected_spawn.get("source",""),"attributes":selected_spawn.get("attributes",{}),"selection_rule":"first source spawnpoint not tagged nocull","candidate_count":len(spawnpoints)}
     data["external_model_placements"]=placements
     data["missing_external_dependencies_source"]=data.get("missing_external_dependencies",[])
     data["missing_external_dependencies"]=[]
