@@ -31,6 +31,8 @@ project_file = PROJECT / "project.godot"
 scene_file = PROJECT / "MainMenu.tscn"
 boot_scene_file = PROJECT / "BootLogo.tscn"
 boot_script_file = PROJECT / "BootLogo.gd"
+resource_scene_file = PROJECT / "ResourceLoading.tscn"
+resource_script_file = PROJECT / "ResourceLoading.gd"
 startup_video_file = PROJECT / "assets" / "video" / "lv_0_20261227150754.mp4"
 menu_script = PROJECT / "MainMenu.gd"
 settings_script = PROJECT / "Settings.gd"
@@ -61,6 +63,7 @@ sync_text = read(sync_script)
 check("Godot project file exists", project_file.is_file())
 check("Main menu scene exists", scene_file.is_file())
 check("Boot logo scene and script exist", boot_scene_file.is_file() and boot_script_file.is_file())
+check("Dedicated startup resource loading scene and script exist", resource_scene_file.is_file() and resource_script_file.is_file())
 check("Original startup MP4 is present in the repository", startup_video_file.is_file())
 check("Main menu script exists", menu_script.is_file())
 check("Settings autoload script exists", settings_script.is_file())
@@ -83,7 +86,10 @@ check("Main menu scene references its script", 'path="res://MainMenu.gd"' in sce
 check("Main menu uses the final reference artwork", 'res://UI/Backgrounds/menu_bg_final.png' in menu_text)
 check("Menu artwork fills the full viewport without letterbox containers", "background.texture = _artwork" in menu_text and "TextureRect.STRETCH_SCALE" in menu_text and "AspectRatioContainer.STRETCH_FIT" not in menu_text)
 check("Menu panels adapt to device viewport size", "get_viewport().size_changed.connect(_layout_panels)" in menu_text and "func _layout_panels()" in menu_text)
-check("Startup screen has a progress bar, speed and ETA", all(v in menu_text for v in ("ProgressBar.new()", "_startup_speed_label", "Осталось:")))
+resource_text = read(resource_script_file)
+check("Startup resource loader has progress, speed, ETA and retry", all(v in resource_text for v in ("ProgressBar.new()", "_speed", "Осталось:", "_retry_loading")))
+check("Main menu waits until the separate resource loader finishes", 'const NEXT_SCENE := "res://ResourceLoading.tscn"' in read(boot_script_file) and 'const NEXT_SCENE := "res://MainMenu.tscn"' in resource_text and "CloudMapService.refresh_catalog()" in resource_text)
+check("Main menu no longer starts a second resource preload", "CloudMapService.refresh_catalog()" not in menu_text)
 check("Four polygon hit areas are created from the approved artwork", "class ArtworkHitButton extends Control:" in menu_text and all(f'_add_artwork_button("{key}"' in menu_text for key in ("play", "settings", "exit", "gear")))
 check("Menu buttons use normalized slanted polygon silhouettes", "BUTTON_POLYGONS" in menu_text and "Geometry2D.is_point_in_polygon(point / size, hit_polygon)" in menu_text)
 check("All four polygon hit shapes are defined", all(f'"{key}": PackedVector2Array' in menu_text for key in ("play", "settings", "exit", "gear")))
@@ -98,8 +104,9 @@ check("Notice has understood and back actions", '"ПОНЯТНО"' in menu_text 
 check("Settings manager persists to user://settings.cfg", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text)
 check("Android ETC2/ASTC texture import is enabled", "textures/vram_compression/import_etc2_astc=true" in project_text)
 check("Android and Web export presets exist", 'name="Android"' in presets_text and 'name="Web"' in presets_text and 'platform="Android"' in presets_text and 'platform="Web"' in presets_text)
-check("Build workflow installs FFmpeg and converts startup MP4 to mobile-friendly 720p30 Ogg with audio", "apt-get install -y ffmpeg" in build_text and "scale=-1:720,fps=30" in build_text and "libtheora" in build_text and "libvorbis" in build_text and "startup_logo.ogv" in build_text)
-check("Boot logo plays fullscreen video and safely falls back if the generated stream is absent", 'res://assets/video/startup_logo.ogv' in read(boot_script_file) and 'res://MainMenu.tscn' in read(boot_script_file) and 'FileAccess.file_exists(STARTUP_VIDEO)' in read(boot_script_file))
+check("Build workflow converts startup MP4 to 1080p30 Ogg with audio", "apt-get install -y ffmpeg" in build_text and "scale=1920:-2,fps=30" in build_text and "-q:v 8" in build_text and "libtheora" in build_text and "libvorbis" in build_text and "startup_logo.ogv" in build_text)
+check("Boot logo plays fullscreen video and routes to resource loading", 'res://assets/video/startup_logo.ogv' in read(boot_script_file) and 'res://ResourceLoading.tscn' in read(boot_script_file) and 'FileAccess.file_exists(STARTUP_VIDEO)' in read(boot_script_file))
+check("Default Godot splash artwork is hidden before the custom video", "boot_splash/show_image=false" in project_text)
 check("Android build workflow exports APK", build_workflow.is_file() and '--export-debug "Android" build/HeroStrike-debug.apk' in build_text and "upload-artifact@v4" in build_text)
 check("Web build workflow exports Web build", '--export-release "Web" build/web/index.html' in build_text and "HERO-STRIKE-Web" in build_text)
 check("Godot validation workflow runs static validator", validation_workflow.is_file() and "validate_godot_project.py" in validation_text)
