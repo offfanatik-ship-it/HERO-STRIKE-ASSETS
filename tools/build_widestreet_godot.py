@@ -98,12 +98,13 @@ def make_brush_pattern(model_file,target_object):
     normalized=[(p[0]-mins[0],p[1]-mins[1],p[2]-mins[2],color) for p,color in voxels.items()]
     return dims,normalized,palette_for(model_file)
 
-def write_voxboxes_vxin(path,source,boxes=None):
+def write_voxboxes_vxin(path,source,boxes=None,cache=None):
     if boxes is None:
         boxes=[x for x in source.get('placements',[]) if x.get('kind')=='voxbox' and x.get('brush_kind') in ('voxel_pattern','material')]
     else:
         boxes=list(boxes)
-    cache={}
+    if cache is None:cache={}
+    used_brush_variants=set()
     with open(path,'wb') as f:
         f.write(struct.pack('<I',len(boxes)))
         for box in boxes:
@@ -120,6 +121,7 @@ def write_voxboxes_vxin(path,source,boxes=None):
                     color=[128,128,128,255]
                 brush_dims=(1,1,1);brush_voxels=[(0,0,0,1)];palette=[color]
                 key=('material',attrs.get('material',''),tuple(color))
+                used_brush_variants.add(key)
                 cache.setdefault(key,(brush_dims,brush_voxels,palette))
                 brush_dims,brush_voxels,palette=cache[key]
             else:
@@ -127,6 +129,7 @@ def write_voxboxes_vxin(path,source,boxes=None):
                 if not brush_path or brush_path not in source['models']:
                     raise ValueError(f'Voxbox brush is unavailable: {box.get("brush_ref")}')
                 obj=str(attrs.get('object') or '');key=(brush_path,obj)
+                used_brush_variants.add(key)
                 if key not in cache:cache[key]=make_brush_pattern(source['models'][brush_path],obj)
                 brush_dims,brush_voxels,palette=cache[key]
             offset_f=parse_vec(attrs.get('offset'));offset=tuple(int(round(v)) for v in offset_f)
@@ -142,7 +145,7 @@ def write_voxboxes_vxin(path,source,boxes=None):
             f.write(struct.pack('<I',1))
             f.write(struct.pack('<3I3iI',*brush_dims,*offset,len(brush_voxels)))
             for voxel in brush_voxels:f.write(struct.pack('<4B',*voxel))
-    return len(boxes),len(cache)
+    return len(boxes),len(used_brush_variants)
 
 def build_variant_file(model_file,target_object,input_path,output_path,mesher):
     write_vxin(input_path,model_file,target_object)
@@ -210,11 +213,12 @@ def main():
         chunk_key=(math.floor(float(p[0])/chunk_size_m),math.floor(float(p[2])/chunk_size_m))
         chunk_groups[chunk_key].append(box)
     voxbox_chunks=[]
+    brush_pattern_cache={}
     for (chunk_x,chunk_z),chunk_boxes in sorted(chunk_groups.items()):
         chunk_id=f'__voxboxes_{chunk_x}_{chunk_z}__'
         chunk_input=out/(chunk_id+'.vxin');chunk_hsm=out/(chunk_id+'.hsm')
         chunk_glb=meshes_dir/(chunk_id+'.glb')
-        box_count,brush_variant_count=write_voxboxes_vxin(chunk_input,source,chunk_boxes)
+        box_count,brush_variant_count=write_voxboxes_vxin(chunk_input,source,chunk_boxes,brush_pattern_cache)
         subprocess.run([args.mesher,str(chunk_input),str(chunk_hsm)],check=True,capture_output=True,text=True)
         chunk_vertices,chunk_indices=write_glb_from_hsm(chunk_hsm,chunk_glb,clean_name(chunk_id))
         chunk_input.unlink(missing_ok=True);chunk_hsm.unlink(missing_ok=True)
