@@ -133,6 +133,30 @@ jobs:
           strings build/Morthea-Original.pck | grep -F 'Morthea_Ville.glb'
           strings build/Morthea-Original.pck | grep -F 'morthea_nuit_violette.tres'
 
+      - name: Render real Morthéa demo frames
+        run: |
+          set -euo pipefail
+          mkdir -p build/screenshots
+          command -v xvfb-run
+          command -v ffmpeg
+          xvfb-run -a "$GODOT_BIN" --path "$MORTHEA_PROJECT" --write-movie "$RUNNER_TEMP/Morthea-Demo.avi" --fixed-fps 30 --quit-after 90
+          test -s "$RUNNER_TEMP/Morthea-Demo.avi"
+          ffmpeg -hide_banner -loglevel error -ss 0.8 -i "$RUNNER_TEMP/Morthea-Demo.avi" -frames:v 1 -update 1 build/screenshots/Morthea-01.png
+          ffmpeg -hide_banner -loglevel error -ss 1.8 -i "$RUNNER_TEMP/Morthea-Demo.avi" -frames:v 1 -update 1 build/screenshots/Morthea-02.png
+          ffmpeg -hide_banner -loglevel error -ss 2.8 -i "$RUNNER_TEMP/Morthea-Demo.avi" -frames:v 1 -update 1 build/screenshots/Morthea-03.png
+          file build/screenshots/*.png
+          test -s build/screenshots/Morthea-01.png
+          test -s build/screenshots/Morthea-02.png
+          test -s build/screenshots/Morthea-03.png
+
+      - name: Upload real Morthéa screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: MORTHEA-REAL-GAME-SCREENSHOTS
+          path: build/screenshots/*.png
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload original resource pack artifact
         uses: actions/upload-artifact@v4
         with:
