@@ -20,8 +20,13 @@ func _ready() -> void:
 	add_child(_player)
 	_player.finished.connect(_on_video_finished)
 
+	if not FileAccess.file_exists(STARTUP_VIDEO):
+		push_warning("Startup video is not imported in this editor session; continuing to resource loading.")
+		_open_main_menu()
+		return
 	var stream := load(STARTUP_VIDEO) as VideoStream
 	if stream == null:
+		push_warning("Startup video could not be decoded; continuing to resource loading.")
 		_open_main_menu()
 		return
 	_player.stream = stream
