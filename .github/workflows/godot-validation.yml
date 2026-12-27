@@ -308,6 +308,13 @@ jobs:
           print('EXTERNAL_DEPENDENCY_REFERENCES=', len(d['external_dependencies']))
           print('EXTERNAL_DEPENDENCY_TYPES=', sorted({x['ref'] for x in d['external_dependencies']}))
           print('PRESERVED_SOURCE_COMPONENTS=', len(d['source_components']))
+          vox_nodes=[n for model in d['models'].values() for n in model['nodes']]
+          graph_errors=sum(len(model['node_graph_diagnostics']['duplicate_node_ids']) + len(model['node_graph_diagnostics']['missing_node_references']) + len(model['node_graph_diagnostics']['missing_model_references']) for model in d['models'].values())
+          print('DECODED_VOX_SCENE_NODES=', len(vox_nodes))
+          print('VOX_NODE_GRAPH_ERRORS=', graph_errors)
+          assert all('node_id' in n and 'attributes' in n for n in vox_nodes), 'Undecoded VOX scene node'
+          assert all('rotation_matrix_3x3' in frame for n in vox_nodes if n['type']=='nTRN' for frame in n.get('frames',[]) if '_r' in frame), 'Undecoded VOX node rotation'
+          assert graph_errors == 0, 'VOX scene graph references are inconsistent'
           print('COMPOSED_MODEL_TRANSFORMS=', sum('source_world_transform' in x for x in d['model_placements']))
           print('COMPOSED_COMPONENT_TRANSFORMS=', sum('source_world_transform' in x for x in d['source_components']))
           print('COMPOSED_PLACEMENT_TRANSFORMS=', sum('source_world_transform' in x for x in d['placements']))
