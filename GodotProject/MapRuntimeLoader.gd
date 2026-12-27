@@ -26,6 +26,17 @@ func _add_collision_shapes(node: Node, parent_transform: Transform3D, collision_
 		added += _add_collision_shapes(child, accumulated, collision_body, shape_cache)
 	return added
 
+func _set_visibility_range(node: Node, begin_distance: float, end_distance: float, margin: float) -> void:
+	if node is GeometryInstance3D:
+		var geometry := node as GeometryInstance3D
+		geometry.visibility_range_begin = begin_distance
+		geometry.visibility_range_end = end_distance
+		geometry.visibility_range_begin_margin = margin
+		geometry.visibility_range_end_margin = margin
+		geometry.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	for child in node.get_children():
+		_set_visibility_range(child, begin_distance, end_distance, margin)
+
 func build_map(map_directory: String) -> Node3D:
 	last_error = ""
 	var map_json_path := map_directory.path_join("map.json")
@@ -98,6 +109,8 @@ func build_map(map_directory: String) -> Node3D:
 	map_root.set_meta("external_dependency_marker_warnings", 0)
 	map_root.set_meta("static_collision_shapes", 0)
 	map_root.set_meta("model_placement_count", placements.size())
+	map_root.set_meta("lod_placement_count", 0)
+	map_root.set_meta("lod_distance_m", float(parsed.get("lod_distance_m", 100.0)))
 	var placement_positions: Array[Vector3] = []
 	var collision_body := StaticBody3D.new()
 	collision_body.name = "Widestreet_Static_Collision"
@@ -127,8 +140,28 @@ func build_map(map_directory: String) -> Node3D:
 		instance.quaternion = Quaternion(float(rotation_data[0]), float(rotation_data[1]), float(rotation_data[2]), float(rotation_data[3])).normalized()
 		var object_scale := float(placement.get("scale", 1.0))
 		instance.scale = Vector3.ONE * object_scale
-		map_root.add_child(instance)
-		collision_shape_count += _add_collision_shapes(instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
+		var lod_mesh_id := str(placement.get("lod_mesh_id", ""))
+		if not lod_mesh_id.is_empty():
+			if not mesh_cache.has(lod_mesh_id):
+				last_error = "Не загружена LOD-модель: " + lod_mesh_id
+				map_root.free()
+				return null
+			var lod_distance := float(placement.get("lod_distance_m", parsed.get("lod_distance_m", 100.0)))
+			_set_visibility_range(instance, 0.0, lod_distance, 10.0)
+			map_root.add_child(instance)
+			var lod_instance := (mesh_cache[lod_mesh_id] as Node3D).duplicate() as Node3D
+			lod_instance.name = str(placement.get("name", "Object_%d" % index)) + "_LOD"
+			lod_instance.position = instance.position
+			lod_instance.quaternion = instance.quaternion
+			lod_instance.scale = Vector3.ONE * object_scale * float(placement.get("lod_scale", 1.0))
+			_set_visibility_range(lod_instance, lod_distance, 0.0, 10.0)
+			map_root.add_child(lod_instance)
+			# The simplified far mesh also supplies the static collision proxy.
+			collision_shape_count += _add_collision_shapes(lod_instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
+			map_root.set_meta("lod_placement_count", int(map_root.get_meta("lod_placement_count", 0)) + 1)
+		else:
+			map_root.add_child(instance)
+			collision_shape_count += _add_collision_shapes(instance, Transform3D.IDENTITY, collision_body, collision_shape_cache)
 		placement_positions.append(instance.position)
 		if index % 32 == 31:
 			progress.emit(mesh_ids.size() + index + 1, mesh_ids.size() + placements.size() + voxbox_chunk_ids.size())
