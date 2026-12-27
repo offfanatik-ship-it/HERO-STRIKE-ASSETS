@@ -447,9 +447,22 @@ jobs:
                   bhead=f.read(8)
                   blen,btype=struct.unpack('<II',bhead)
                   assert btype==0x004E4942 and 20+jlen+8+blen==size
-                  assert doc['accessors'][0].get('min') is not None and doc['accessors'][0].get('max') is not None
-                  assert doc['accessors'][3]['count']%3==0
-                  total_triangles+=doc['accessors'][3]['count']//3
+                  assert doc.get('meshes'), f"GLB has no meshes: {rel}"
+                  primitive_count=0
+                  for mesh in doc['meshes']:
+                      for primitive in mesh.get('primitives',[]):
+                          primitive_count+=1
+                          position_accessor=doc['accessors'][primitive['attributes']['POSITION']]
+                          assert position_accessor.get('min') is not None and position_accessor.get('max') is not None, f"Missing POSITION bounds: {rel}"
+                          if 'indices' in primitive:
+                              index_count=doc['accessors'][primitive['indices']]['count']
+                              assert index_count%3==0, f"Triangle index count is not divisible by three: {rel}"
+                              total_triangles+=index_count//3
+                          else:
+                              vertex_count=position_accessor['count']
+                              assert vertex_count%3==0, f"Non-indexed triangle vertex count is invalid: {rel}"
+                              total_triangles+=vertex_count//3
+                  assert primitive_count>0, f"GLB has no mesh primitives: {rel}"
           zip_path='/tmp/widestreet-godot-stage2.zip'
           with zipfile.ZipFile(zip_path) as z:
               assert z.testzip() is None
