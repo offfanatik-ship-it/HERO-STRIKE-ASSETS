@@ -2,7 +2,7 @@ name: Godot Android APK and Web build (1080p startup — validation fix)
 
 on:
   push:
-    branches: [main, hero-strike-cloud-site, control-point-3-player-controls, cloud-loader-timeout-retry-137]
+    branches: [main, hero-strike-cloud-site, control-point-3-player-controls, cloud-loader-timeout-retry-137, fix-morthea-player-spawn-140]
     paths:
       - "GodotProject/**"
       - "tools/validate_godot_project.py"
