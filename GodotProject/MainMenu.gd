@@ -34,6 +34,7 @@ func _ready() -> void:
 	CloudMapService.catalog_loaded.connect(_on_cloud_catalog_loaded)
 	CloudMapService.download_progress.connect(_on_cloud_progress)
 	CloudMapService.download_finished.connect(_on_cloud_download_finished)
+	CloudMapService.map_load_progress.connect(_on_map_load_progress)
 	CloudMapService.operation_failed.connect(_on_cloud_error)
 	_show_main_menu()
 	CloudMapService.refresh_catalog()
@@ -255,6 +256,13 @@ func _on_cloud_progress(map_id: String, downloaded: int, total: int) -> void:
 func _on_cloud_download_finished(map_id: String, _install_path: String) -> void:
 	_cloud_status_label.text = "Карта %s скачана, SHA-256 проверен и распакована.\n%s" % [map_id, CloudMapService.get_map_storage_path()]
 	_rebuild_map_buttons(_maps_panel.get_child(0))
+
+
+func _on_map_load_progress(map_id: String, completed: int, total: int) -> void:
+	var percent := 0
+	if total > 0:
+		percent = int(float(completed) * 100.0 / float(total))
+	_cloud_status_label.text = "Подготовка %s: %d%% (%d / %d)" % [map_id, percent, completed, total]
 
 
 func _on_cloud_error(message: String) -> void:
