@@ -405,7 +405,11 @@ jobs:
           assert d.get('source_placement_kind_counts')==expected_kind_counts, "source placement kind counts differ"
           assert report['source_placements']==len(expected_source_placements)
           assert report['source_components']==len(source.get('source_components',[]))
-          assert d.get('external_dependency_records')==source.get('external_dependencies',[]), "external dependency records or transforms were lost"
+          # The resolver annotates each preserved source dependency with replacement metadata.
+          # Compare the original source fields/transforms while allowing these build-only annotations.
+          def source_dependency_view(item):
+              return {k:v for k,v in item.items() if k not in ('replacement_mesh_id','replacement_asset','replacement_license')}
+          assert [source_dependency_view(x) for x in d.get('external_dependency_records',[])]==source.get('external_dependencies',[]), "external dependency source records or transforms were lost"
           assert len(d['external_dependency_records'])==32, f"unexpected external dependency records: {len(d['external_dependency_records'])}"
           assert all(len(x.get('source_world_transform',{}).get('pos',[]))==3 and len(x.get('source_world_transform',{}).get('rot_quaternion_xyzw',[]))==4 for x in d['external_dependency_records']), "external dependency transform missing"
           assert report['external_dependency_records']==len(d['external_dependency_records'])
