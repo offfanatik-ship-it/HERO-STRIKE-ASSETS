@@ -307,10 +307,13 @@ jobs:
           print('UNRESOLVED_INTERNAL_REFERENCES=', len(d['unresolved']))
           print('EXTERNAL_DEPENDENCY_REFERENCES=', len(d['external_dependencies']))
           print('EXTERNAL_DEPENDENCY_TYPES=', sorted({x['ref'] for x in d['external_dependencies']}))
+          print('PRESERVED_SOURCE_COMPONENTS=', len(d['source_components']))
           print('UNSUPPORTED_TAGS=', d['unsupported_xml_tags'])
           assert len(d['models']) > 0
           assert len(d['placements']) > 0
           assert len(d['unresolved']) == 0, 'Unresolved references inside the supplied archive remain'
+          assert len(d['source_components']) == sum(d['unsupported_xml_tags'].values()), 'Some unsupported source components were not preserved'
+          assert all(x['ref'].replace('\\\\', '/').casefold().startswith('built-in/') for x in d['external_dependencies']), 'Unexpected unresolved external dependency type'
           PY
       - name: Upload Widestreet intermediate scene
         uses: actions/upload-artifact@v4
