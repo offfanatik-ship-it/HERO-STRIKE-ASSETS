@@ -83,6 +83,12 @@ func _add_cylinder_prop(parent: Node3D, node_name: String, radius: float, height
 	body.add_child(collision)
 	parent.add_child(body)
 
+func _count_collision_shapes(node: Node) -> int:
+	var count := 1 if node is CollisionShape3D else 0
+	for child in node.get_children():
+		count += _count_collision_shapes(child)
+	return count
+
 func _build_external_fallback(parent: Node3D, asset_ref: String) -> String:
 	var ref := asset_ref.to_lower()
 	var wood := _prop_material(Color(0.25, 0.13, 0.075))
@@ -359,6 +365,9 @@ func build_map(map_directory: String) -> Node3D:
 		external_marker.set_meta("source_xml", str(dependency.get("source", "")))
 		external_marker.set_meta("source_attributes", dependency.get("attributes", {}))
 		var replacement_kind := _build_external_fallback(external_marker, str(dependency.get("ref", "")))
+		# Procedural fallback props own their StaticBody3D collision shapes;
+		# include them in the map-wide collision validation metadata.
+		collision_shape_count += _count_collision_shapes(external_marker)
 		external_marker.set_meta("replacement_kind", replacement_kind)
 		if not replacement_kind.is_empty():
 			generated_external_replacement_count += 1
