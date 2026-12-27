@@ -304,10 +304,13 @@ jobs:
           print('SOURCE_MAP=', d['source_map'])
           print('VOX_MODELS=', len(d['models']))
           print('PLACEMENTS=', len(d['placements']))
-          print('UNRESOLVED=', len(d['unresolved']))
+          print('UNRESOLVED_INTERNAL_REFERENCES=', len(d['unresolved']))
+          print('EXTERNAL_DEPENDENCY_REFERENCES=', len(d['external_dependencies']))
+          print('EXTERNAL_DEPENDENCY_TYPES=', sorted({x['ref'] for x in d['external_dependencies']}))
           print('UNSUPPORTED_TAGS=', d['unsupported_xml_tags'])
           assert len(d['models']) > 0
           assert len(d['placements']) > 0
+          assert len(d['unresolved']) == 0, 'Unresolved references inside the supplied archive remain'
           PY
       - name: Upload Widestreet intermediate scene
         uses: actions/upload-artifact@v4
