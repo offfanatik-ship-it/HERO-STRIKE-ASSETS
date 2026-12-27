@@ -106,6 +106,69 @@ def resolve(zindex, map_root, ref):
     matches = [v for k, v in zindex.items() if k.endswith(suffix)]
     return matches[0] if len(matches) == 1 else None
 
+def vec3(value):
+    if not value:
+        return (0.0, 0.0, 0.0)
+    parts = [float(x) for x in value.replace(",", " ").split()]
+    if len(parts) != 3 or not all(math.isfinite(x) for x in parts):
+        raise ValueError(f"invalid 3D vector: {value!r}")
+    return tuple(parts)
+
+def quat_mul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (
+        aw*bx + ax*bw + ay*bz - az*by,
+        aw*by - ax*bz + ay*bw + az*bx,
+        aw*bz + ax*by - ay*bx + az*bw,
+        aw*bw - ax*bx - ay*by - az*bz,
+    )
+
+def quat_rotate(q, v):
+    qv = (q[0], q[1], q[2])
+    # q * (v, 0) * conjugate(q), expanded without temporary allocations.
+    tx = 2.0 * (qv[1]*v[2] - qv[2]*v[1])
+    ty = 2.0 * (qv[2]*v[0] - qv[0]*v[2])
+    tz = 2.0 * (qv[0]*v[1] - qv[1]*v[0])
+    return (
+        v[0] + q[3]*tx + qv[1]*tz - qv[2]*ty,
+        v[1] + q[3]*ty + qv[2]*tx - qv[0]*tz,
+        v[2] + q[3]*tz + qv[0]*ty - qv[1]*tx,
+    )
+
+def quat_euler_teardown(value):
+    x, y, z = vec3(value)
+    def axis(axis_index, degrees):
+        half = math.radians(degrees) * 0.5
+        s, co = math.sin(half), math.cos(half)
+        q = [0.0, 0.0, 0.0, co]
+        q[axis_index] = s
+        return tuple(q)
+    # Teardown's documented NASA order: Y (yaw), then Z (pitch), then X (roll).
+    q = quat_mul(quat_mul(axis(1, y), axis(2, z)), axis(0, x))
+    length = math.sqrt(sum(v*v for v in q))
+    return tuple(v/length for v in q)
+
+def compose_source_transform(chain):
+    pos = (0.0, 0.0, 0.0)
+    rot = (0.0, 0.0, 0.0, 1.0)
+    scale_chain = []
+    for local in chain:
+        local_pos = vec3(local.get("pos"))
+        local_rot = quat_euler_teardown(local.get("rot"))
+        rotated = quat_rotate(rot, local_pos)
+        pos = tuple(pos[i] + rotated[i] for i in range(3))
+        rot = quat_mul(rot, local_rot)
+        scale = local.get("scale")
+        if scale is not None:
+            scale_chain.append(scale)
+    return {
+        "pos": [round(v, 9) for v in pos],
+        "rot_quaternion_xyzw": [round(v, 12) for v in rot],
+        "scale_chain_raw": scale_chain,
+        "scale_composition_supported": not scale_chain,
+    }
+
 def attrs(el):
     return {k: v for k, v in el.attrib.items()}
 
@@ -166,6 +229,7 @@ def convert(zip_path, map_xml, output):
                                 "source_tag": tag,
                                 "attributes": a,
                                 "transform_chain": next_chain,
+                                "source_world_transform": compose_source_transform(next_chain),
                                 "via_instance": via_instance
                             })
                 elif tag == "instance":
@@ -217,6 +281,8 @@ def convert(zip_path, map_xml, output):
             "unsupported_xml_tags":dict(unsupported),
             "notes":[
                 "Prefab XML is expanded per instance; repeated prefab placements are retained.",
+                "Source world transforms are composed from parent-to-child XML transforms using Teardown's documented Y-Z-X Euler convention and parent-transform multiplication.",
+                "Non-unit scale chains are preserved raw and flagged; no unverified scale composition is applied.",
                 "Each VOX occurrence is associated with its source XML and full raw transform chain.",
                 "Unknown source components are retained with attributes, ancestry, child tags and raw transform chains.",
                 "Euler transform composition and source-game material semantics are not guessed; they require validation in the Godot adapter.",
