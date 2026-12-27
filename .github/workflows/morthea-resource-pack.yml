@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: morthea-resource-pack
@@ -133,6 +133,18 @@ jobs:
           strings build/Morthea-Original.pck | grep -F 'Morthea_Ville.glb'
           strings build/Morthea-Original.pck | grep -F 'morthea_nuit_violette.tres'
 
+      - name: Create cloud-download ZIP and checksums
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile("build/Morthea-Original.zip", "w", compression=zipfile.ZIP_STORED) as archive:
+              archive.write("build/Morthea-Original.pck", "Morthea-Original.pck")
+          PY
+          sha256sum build/Morthea-Original.zip | tee build/Morthea-Original.zip.sha256
+          stat -c 'zip_bytes=%s' build/Morthea-Original.zip | tee build/Morthea-Original.zip.size
+          unzip -tq build/Morthea-Original.zip
+
       - name: Render real Morthéa camera views
         run: |
           set -euo pipefail
@@ -192,6 +204,22 @@ jobs:
           path: build/screenshots/*.png
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish permanent Morthéa cloud archive
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: morthea-original-v1
+          name: Morthéa Original Godot Resource Pack v1
+          body: |
+            Original Morthéa Godot demo resource pack.
+            The ZIP contains the original PCK with original res:// paths.
+            SHA-256 and exact byte size are published beside the archive.
+          files: |
+            build/Morthea-Original.zip
+            build/Morthea-Original.zip.sha256
+            build/Morthea-Original.zip.size
+          fail_on_unmatched_files: true
+          make_latest: false
 
       - name: Upload original resource pack artifact
         uses: actions/upload-artifact@v4
