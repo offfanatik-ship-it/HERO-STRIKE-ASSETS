@@ -1,4 +1,4 @@
-name: Godot Android APK and Web build
+name: Godot Android APK and Web build (1080p startup)
 
 on:
   push:
