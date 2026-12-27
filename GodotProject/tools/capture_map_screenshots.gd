@@ -9,6 +9,13 @@ func _initialize() -> void:
     call_deferred("_run_capture")
 
 func _run_capture() -> void:
+    var output_path := ProjectSettings.globalize_path("res://" + OUTPUT_DIR)
+    var output_error := DirAccess.make_dir_recursive_absolute(output_path)
+    if output_error != OK:
+        push_error("Cannot create screenshot output directory: " + error_string(output_error))
+        quit(10)
+        return
+    print("CAPTURE_STAGE=output_directory_ready path=", output_path)
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://resources/" + MAP_ID))
     var manifest := {"id": MAP_ID, "title": MAP_TITLE, "version": "1.0.1"}
     var mf := FileAccess.open("user://resources/" + MAP_ID + "/manifest.json", FileAccess.WRITE)
@@ -20,27 +27,31 @@ func _run_capture() -> void:
         push_error("MainMenu.tscn missing")
         quit(1)
         return
+    print("CAPTURE_STAGE=main_menu_scene_loaded")
     var menu := menu_scene.instantiate()
     root.add_child(menu)
     await process_frame
     await process_frame
     _save_viewport("01-main-menu.png")
+    print("CAPTURE_STAGE=main_menu_saved")
     menu.call("_show_maps")
     await process_frame
     await process_frame
     _save_viewport("02-map-selection.png")
+    print("CAPTURE_STAGE=map_selection_saved")
     menu.queue_free()
     await process_frame
 
-    DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://" + OUTPUT_DIR))
     var map_dir := OS.get_environment("MAP_DIR")
     if map_dir.is_empty() or not FileAccess.file_exists(map_dir.path_join("map.json")):
         push_error("MAP_DIR/map.json missing")
         quit(2)
         return
+    print("CAPTURE_STAGE=map_loader_start directory=", map_dir)
     loader = load("res://MapRuntimeLoader.gd").new()
     root.add_child(loader)
     var map_root: Node3D = await loader.build_map(map_dir)
+    print("CAPTURE_STAGE=map_loader_finished")
     if map_root == null:
         push_error("Map build failed: " + str(loader.last_error))
         quit(3)
@@ -86,6 +97,7 @@ func _run_capture() -> void:
         await process_frame
         RenderingServer.force_draw(false)
         _save_viewport("0%d-map-angle.png" % (i + 3))
+        print("CAPTURE_STAGE=map_angle_saved index=", i + 1)
     quit(0)
 
 func _find_bounds(node: Node) -> AABB:
