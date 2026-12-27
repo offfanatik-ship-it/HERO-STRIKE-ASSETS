@@ -1,33 +1,113 @@
 #!/usr/bin/env python3
 """Color-aware mobile mesh reduction for generated Widestreet GLB files."""
 from __future__ import annotations
-import argparse, json, zipfile
+import argparse, json, struct, zipfile
 from pathlib import Path
 import numpy as np
 import trimesh
 import fast_simplification
 
 
+def read_glb(path: Path):
+    data = path.read_bytes()
+    if len(data) < 20:
+        raise RuntimeError(f"Truncated GLB: {path}")
+    magic, version, total = struct.unpack_from("<III", data, 0)
+    if magic != 0x46546C67 or version != 2 or total != len(data):
+        raise RuntimeError(f"Invalid GLB header: {path}")
+    json_len, json_type = struct.unpack_from("<II", data, 12)
+    if json_type != 0x4E4F534A:
+        raise RuntimeError(f"Missing GLB JSON chunk: {path}")
+    doc = json.loads(data[20:20+json_len].decode("utf-8").rstrip(" \0"))
+    bin_header = 20 + json_len
+    bin_len, bin_type = struct.unpack_from("<II", data, bin_header)
+    if bin_type != 0x004E4942:
+        raise RuntimeError(f"Missing GLB BIN chunk: {path}")
+    binary = memoryview(data)[bin_header+8:bin_header+8+bin_len]
+    primitive = doc["meshes"][0]["primitives"][0]
+    accessors = doc["accessors"]
+    views = doc["bufferViews"]
+    if not all(k in primitive["attributes"] for k in ("POSITION", "NORMAL", "COLOR_0")):
+        raise RuntimeError(f"GLB lacks required vertex attributes: {path}")
+    def accessor(index, dtype, width):
+        a = accessors[index]
+        v = views[a["bufferView"]]
+        start = int(v.get("byteOffset", 0)) + int(a.get("byteOffset", 0))
+        count = int(a["count"])
+        return np.frombuffer(binary[start:start+count*width*np.dtype(dtype).itemsize], dtype=dtype).reshape((count, width)).copy()
+    pos = accessor(primitive["attributes"]["POSITION"], np.float32, 3)
+    normals = accessor(primitive["attributes"]["NORMAL"], np.float32, 3)
+    colors = accessor(primitive["attributes"]["COLOR_0"], np.float32, 4)
+    ia = accessors[primitive["indices"]]
+    iv = views[ia["bufferView"]]
+    istart = int(iv.get("byteOffset", 0)) + int(ia.get("byteOffset", 0))
+    indices = np.frombuffer(binary[istart:istart+int(ia["count"])*4], dtype=np.uint32).copy()
+    return pos, normals, colors, indices.reshape((-1, 3))
+
+
+def write_glb(path: Path, vertices, normals, colors, faces):
+    vertices = np.asarray(vertices, dtype=np.float32)
+    normals = np.asarray(normals, dtype=np.float32)
+    colors = np.asarray(colors, dtype=np.float32)
+    indices = np.asarray(faces, dtype=np.uint32).reshape(-1)
+    arrays = [vertices.tobytes(), normals.tobytes(), colors.tobytes(), indices.tobytes()]
+    offsets, cursor = [], 0
+    for payload in arrays:
+        offsets.append(cursor)
+        cursor += len(payload)
+    binary = b"".join(arrays)
+    doc = {
+        "asset": {"version": "2.0", "generator": "HERO STRIKE Widestreet color-aware mobile decimator"},
+        "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"name": path.stem, "mesh": 0}],
+        "meshes": [{"name": path.stem, "primitives": [{
+            "attributes": {"POSITION": 0, "NORMAL": 1, "COLOR_0": 2},
+            "indices": 3, "material": 0, "mode": 4
+        }]}],
+        "materials": [{"name": "VOX vertex colors", "pbrMetallicRoughness": {
+            "baseColorFactor": [1,1,1,1], "metallicFactor": 0, "roughnessFactor": 1
+        }}],
+        "buffers": [{"byteLength": len(binary)}],
+        "bufferViews": [
+            {"buffer":0,"byteOffset":offsets[0],"byteLength":len(arrays[0]),"target":34962},
+            {"buffer":0,"byteOffset":offsets[1],"byteLength":len(arrays[1]),"target":34962},
+            {"buffer":0,"byteOffset":offsets[2],"byteLength":len(arrays[2]),"target":34962},
+            {"buffer":0,"byteOffset":offsets[3],"byteLength":len(arrays[3]),"target":34963}
+        ],
+        "accessors": [
+            {"bufferView":0,"componentType":5126,"count":len(vertices),"type":"VEC3",
+             "min":vertices.min(axis=0).tolist(),"max":vertices.max(axis=0).tolist()},
+            {"bufferView":1,"componentType":5126,"count":len(normals),"type":"VEC3"},
+            {"bufferView":2,"componentType":5126,"count":len(colors),"type":"VEC4"},
+            {"bufferView":3,"componentType":5125,"count":len(indices),"type":"SCALAR"}
+        ]
+    }
+    js = json.dumps(doc, separators=(",",":")).encode("utf-8")
+    js += b" " * ((4-len(js)%4)%4)
+    binary += b"\0" * ((4-len(binary)%4)%4)
+    total = 12 + 8 + len(js) + 8 + len(binary)
+    with path.open("wb") as out:
+        out.write(struct.pack("<III",0x46546C67,2,total))
+        out.write(struct.pack("<II",len(js),0x4E4F534A)); out.write(js)
+        out.write(struct.pack("<II",len(binary),0x004E4942)); out.write(binary)
+
+
 def reduce_mesh(path: Path, reduction: float) -> dict:
-    mesh = trimesh.load(str(path), force="mesh", process=False)
-    if not isinstance(mesh, trimesh.Trimesh) or len(mesh.faces) == 0:
-        raise RuntimeError(f"Empty or unsupported GLB mesh: {path}")
-    colors = np.asarray(mesh.visual.vertex_colors, dtype=np.uint8)
-    if colors.shape != (len(mesh.vertices), 4):
-        raise RuntimeError(f"Missing RGBA vertex colors: {path}")
-    face_colors = colors[mesh.faces[:, 0]]
-    if not np.all(colors[mesh.faces] == face_colors[:, None, :]):
+    positions, _normals, rgba, faces = read_glb(path)
+    if len(faces) == 0:
+        raise RuntimeError(f"Empty GLB mesh: {path}")
+    colors = np.clip(np.rint(rgba * 255.0), 0, 255).astype(np.uint8)
+    face_colors = colors[faces[:, 0]]
+    if not np.all(colors[faces] == face_colors[:, None, :]):
         raise RuntimeError(f"Non-uniform face colors cannot be safely reduced: {path}")
     unique_colors, group_ids = np.unique(face_colors, axis=0, return_inverse=True)
     vertices_out, faces_out, colors_out = [], [], []
     vertex_offset = 0
-    before = len(mesh.faces)
+    before = len(faces)
     for group_index, color in enumerate(unique_colors):
-        group_faces = mesh.faces[group_ids == group_index]
+        group_faces = faces[group_ids == group_index]
         used_vertices, inverse = np.unique(group_faces.reshape(-1), return_inverse=True)
-        local_vertices = np.asarray(mesh.vertices[used_vertices], dtype=np.float64)
-        local_faces = inverse.reshape((-1, 3)).astype(np.int64)
-        local = trimesh.Trimesh(vertices=local_vertices, faces=local_faces, process=True)
+        local = trimesh.Trimesh(vertices=positions[used_vertices],
+                                faces=inverse.reshape((-1, 3)), process=True)
         if len(local.faces):
             local.update_faces(local.unique_faces())
             local.remove_unreferenced_vertices()
@@ -38,8 +118,6 @@ def reduce_mesh(path: Path, reduction: float) -> dict:
                 target_reduction=reduction,
                 preserve_border=True,
             )
-            if len(triangles) == 0:
-                raise RuntimeError(f"Decimator returned an empty mesh: {path} color={color.tolist()}")
             local_vertices = np.asarray(points, dtype=np.float64)
             local_faces = np.asarray(triangles, dtype=np.int64)
         else:
@@ -47,24 +125,32 @@ def reduce_mesh(path: Path, reduction: float) -> dict:
             local_faces = np.asarray(local.faces, dtype=np.int64)
         if len(local_faces) == 0:
             continue
-        vertices_out.append(local_vertices)
+        normal_mesh = trimesh.Trimesh(vertices=local_vertices, faces=local_faces, process=False)
+        local_normals = np.asarray(normal_mesh.vertex_normals, dtype=np.float32)
+        vertices_out.append(local_vertices.astype(np.float32))
         faces_out.append(local_faces + vertex_offset)
-        colors_out.append(np.tile(color, (len(local_vertices), 1)))
+        colors_out.append(np.tile(color.astype(np.float32) / 255.0, (len(local_vertices), 1)))
+        # Normals are recomputed from the reduced topology.
         vertex_offset += len(local_vertices)
     if not faces_out:
         raise RuntimeError(f"Color-aware reduction removed all faces: {path}")
-    result = trimesh.Trimesh(
-        vertices=np.vstack(vertices_out),
-        faces=np.vstack(faces_out),
-        visual=trimesh.visual.ColorVisuals(vertex_colors=np.vstack(colors_out).astype(np.uint8)),
-        process=False,
-    )
+    merged_vertices = np.vstack(vertices_out)
+    merged_faces = np.vstack(faces_out)
+    merged_colors = np.vstack(colors_out)
+    merged_normals = np.zeros_like(merged_vertices, dtype=np.float32)
+    # Calculate normals per color island, using each island's local face range.
+    offset = 0
+    for verts, tris in zip(vertices_out, faces_out):
+        local_faces = tris - offset
+        local = trimesh.Trimesh(vertices=verts, faces=local_faces, process=False)
+        merged_normals[offset:offset+len(verts)] = local.vertex_normals.astype(np.float32)
+        offset += len(verts)
     temp = path.with_suffix(".reduced.glb")
-    result.export(str(temp))
+    write_glb(temp, merged_vertices, merged_normals, merged_colors, merged_faces)
     temp.replace(path)
-    return {"file": str(path.name), "triangles_before": before, "triangles_after": len(result.faces),
-            "reduction": round(1.0 - len(result.faces) / before, 5), "bytes": path.stat().st_size,
-            "color_groups": len(unique_colors)}
+    return {"file": path.name, "triangles_before": before, "triangles_after": len(merged_faces),
+            "reduction": round(1.0-len(merged_faces)/before,5), "vertices_after": len(merged_vertices),
+            "bytes": path.stat().st_size, "color_groups": len(unique_colors)}
 
 
 def main():
@@ -77,41 +163,38 @@ def main():
     root = Path(args.map_directory)
     report_path = root / "map-build-report.json"
     report = json.loads(report_path.read_text(encoding="utf-8"))
-    results = []
-    for mesh in sorted((root / "meshes").glob("*.glb")):
-        results.append(reduce_mesh(mesh, args.target_reduction))
+    results = [reduce_mesh(mesh, args.target_reduction) for mesh in sorted((root/"meshes").glob("*.glb"))]
     total_before = sum(x["triangles_before"] for x in results)
     total_after = sum(x["triangles_after"] for x in results)
     total_bytes = sum(x["bytes"] for x in results)
     report["triangles_before_mobile_reduction"] = total_before
     report["triangles"] = total_after
     report["mesh_bytes"] = total_bytes
-    report["vertices"] = sum(len(trimesh.load(str(root / "meshes" / x["file"]), force="mesh", process=False).vertices) for x in results)
+    report["vertices"] = sum(x["vertices_after"] for x in results)
     report["mobile_reduction"] = {"target_reduction": args.target_reduction,
-                                  "actual_reduction": round(1.0-total_after/max(1,total_before),5),
-                                  "mesh_count": len(results), "meshes": results}
+        "actual_reduction": round(1.0-total_after/max(1,total_before),5), "mesh_count":len(results), "meshes":results}
+    by_name = {x["file"]:x for x in results}
     for item in report.get("variants", []):
-        match = next((x for x in results if x["file"] == Path(item["file"]).name), None)
+        match = by_name.get(Path(item["file"]).name)
         if match:
             item["triangles_before_mobile_reduction"] = item["triangles"]
             item["triangles"] = match["triangles_after"]
             item["bytes"] = match["bytes"]
     if report.get("voxbox_mesh"):
-        match = next((x for x in results if x["file"] == Path(report["voxbox_mesh"]["file"]).name), None)
+        match = by_name.get(Path(report["voxbox_mesh"]["file"]).name)
         if match:
             report["voxbox_mesh"]["triangles_before_mobile_reduction"] = report["voxbox_mesh"]["triangles"]
             report["voxbox_mesh"]["triangles"] = match["triangles_after"]
             report["voxbox_mesh"]["bytes"] = match["bytes"]
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(json.dumps({"mesh_count": len(results), "triangles_before": total_before,
-                      "triangles_after": total_after, "actual_reduction": report["mobile_reduction"]["actual_reduction"],
-                      "mesh_bytes": total_bytes}, ensure_ascii=False))
+    print(json.dumps({"mesh_count":len(results),"triangles_before":total_before,"triangles_after":total_after,
+        "actual_reduction":report["mobile_reduction"]["actual_reduction"],"mesh_bytes":total_bytes}, ensure_ascii=False))
     zip_path = root.parent / "widestreet-godot-stage2.zip"
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+    with zipfile.ZipFile(zip_path,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as archive:
         for file in sorted(root.rglob("*")):
             if file.is_file():
-                archive.write(file, file.relative_to(root).as_posix())
-    print("OPTIMIZED_PACKAGE_BYTES=", zip_path.stat().st_size)
+                archive.write(file,file.relative_to(root).as_posix())
+    print("OPTIMIZED_PACKAGE_BYTES=",zip_path.stat().st_size)
 
 
 if __name__ == "__main__":
