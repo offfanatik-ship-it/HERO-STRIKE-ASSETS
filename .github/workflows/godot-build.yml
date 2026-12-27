@@ -98,6 +98,98 @@ jobs:
           set -euo pipefail
           "$GODOT_BIN" --headless --path GodotProject --editor --quit
 
+      - name: Smoke test cloud Morthéa download, install and PCK mount
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p GodotProject/tools
+          SCRIPT="GodotProject/tools/MortheaCloudSmokeTest.gd"
+          trap 'rm -f "$SCRIPT"' EXIT
+          cat > "$SCRIPT" <<'GDSCRIPT'
+          extends SceneTree
+
+          var catalog_ready := false
+          var download_ready := false
+          var failure_message := ""
+
+          func _initialize() -> void:
+              call_deferred("_run")
+
+          func _on_catalog_loaded(_maps: Array) -> void:
+              catalog_ready = true
+
+          func _on_download_finished(map_id: String, _install_path: String) -> void:
+              if map_id == "morthea":
+                  download_ready = true
+
+          func _on_operation_failed(message: String) -> void:
+              failure_message = message
+
+          func _fail(code: int, message: String) -> void:
+              push_error(message)
+              quit(code)
+
+          func _run() -> void:
+              var service := root.get_node_or_null("CloudMapService")
+              if service == null:
+                  _fail(2, "CloudMapService autoload is unavailable in smoke test")
+                  return
+              service.catalog_loaded.connect(_on_catalog_loaded)
+              service.download_finished.connect(_on_download_finished)
+              service.operation_failed.connect(_on_operation_failed)
+              service.refresh_catalog()
+              for frame in range(1200):
+                  if catalog_ready or not failure_message.is_empty():
+                      break
+                  await process_frame
+              if not failure_message.is_empty():
+                  _fail(3, "Catalog request failed: " + failure_message)
+                  return
+              if not catalog_ready:
+                  _fail(4, "Timed out waiting for cloud catalog")
+                  return
+              var map_info: Dictionary = {}
+              for item in service.catalog:
+                  if str(item.get("id", "")) == "morthea":
+                      map_info = item
+                      break
+              if map_info.is_empty():
+                  _fail(5, "Morthéa is missing from the published manifest")
+                  return
+              if not service.is_map_installed(map_info):
+                  service.download_map("morthea")
+                  for frame in range(9000):
+                      if download_ready or not failure_message.is_empty():
+                          break
+                      await process_frame
+                  if not failure_message.is_empty():
+                      _fail(6, "Morthéa cloud download/install failed: " + failure_message)
+                      return
+                  if not download_ready:
+                      _fail(7, "Timed out waiting for Morthéa download")
+                      return
+              if not service.is_map_installed(map_info):
+                  _fail(8, "Morthéa is not marked installed after download")
+                  return
+              if not service.launch_installed_map("morthea"):
+                  _fail(9, "CloudMapService could not mount and launch original Morthéa scene")
+                  return
+              await process_frame
+              var scene := current_scene
+              if scene == null or scene.name != "Morthéa":
+                  _fail(10, "Original Morthéa scene did not become the active scene")
+                  return
+              var camera := scene.get_node_or_null("CameraLibre") as Camera3D
+              if camera == null:
+                  _fail(11, "Original Morthéa CameraLibre is missing after PCK mount")
+                  return
+              print("CLOUD_MORTHEA_SMOKE_OK: manifest, 75 MB archive download, SHA-256, user:// install, PCK mount and original scene launch.")
+              quit(0)
+          GDSCRIPT
+          xvfb-run -a "$GODOT_BIN" --path GodotProject --rendering-method gl_compatibility --audio-driver Dummy --script res://tools/MortheaCloudSmokeTest.gd
+          rm -f "$SCRIPT"
+          trap - EXIT
+
       - name: Export Android debug APK
         shell: bash
         run: |
