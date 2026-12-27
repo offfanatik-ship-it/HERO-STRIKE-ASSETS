@@ -32,6 +32,7 @@ scene_file = PROJECT / "MainMenu.tscn"
 menu_script = PROJECT / "MainMenu.gd"
 settings_script = PROJECT / "Settings.gd"
 cloud_script = PROJECT / "CloudMapService.gd"
+runtime_loader_script = PROJECT / "MapRuntimeLoader.gd"
 raw_background = PROJECT / "UI" / "Backgrounds" / "menu_bg_raw.png"
 final_background = PROJECT / "UI" / "Backgrounds" / "menu_bg_final.png"
 presets_file = PROJECT / "export_presets.cfg"
@@ -46,6 +47,7 @@ scene_text = read(scene_file)
 menu_text = read(menu_script)
 settings_text = read(settings_script)
 cloud_text = read(cloud_script)
+runtime_loader_text = read(runtime_loader_script)
 presets_text = read(presets_file)
 validation_text = read(validation_workflow)
 build_text = read(build_workflow)
@@ -58,12 +60,16 @@ check("Main menu scene exists", scene_file.is_file())
 check("Main menu script exists", menu_script.is_file())
 check("Settings autoload script exists", settings_script.is_file())
 check("Cloud map service script exists", cloud_script.is_file())
+check("Runtime map loader script exists", runtime_loader_script.is_file())
 check("Raw background is retained", raw_background.is_file())
 check("Required final menu background exists", final_background.is_file())
 check('MainMenu is configured as startup scene', 'run/main_scene="res://MainMenu.tscn"' in project_text)
 check("Settings autoload is registered", 'Settings="*res://Settings.gd"' in project_text)
 check("Cloud map service autoload is registered", 'CloudMapService="*res://CloudMapService.gd"' in project_text)
 check("Cloud service fetches the published manifest", "HERO-STRIKE-ASSETS/manifest.json" in cloud_text)
+check("Cloud service supports runtime map.json packages", "runtime_map_path" in cloud_text and "MapRuntimeLoader.gd" in cloud_text)
+check("Runtime loader uses GLTFDocument for downloaded GLB assets", "GLTFDocument.new()" in runtime_loader_text and "append_from_file" in runtime_loader_text and "generate_scene" in runtime_loader_text)
+check("Runtime loader validates model paths and placement transforms", "relative_path.contains(\"..\")" in runtime_loader_text and "rotation_xyzw" in runtime_loader_text)
 check("Cloud downloads validate HTTPS, size and SHA-256", 'begins_with("https://")' in cloud_text and "_sha256_file" in cloud_text and "expected_size" in cloud_text)
 check("ZIP extraction rejects unsafe paths", "_safe_zip_path" in cloud_text and "rename_absolute" in cloud_text)
 check("Map menu exposes cloud catalog and progress", "CloudMapService.catalog" in menu_text and "download_progress.connect" in menu_text and "СКАЧАТЬ:" in menu_text)
@@ -103,6 +109,9 @@ check("No Unity project files in repository", not unity_files, ", ".join(unity_f
 
 # Regression target: converter v2 must retain per-instance voxel model placement records. Fixed unresolved-reference accumulator regression.
 converter_path = ROOT / "tools" / "convert_warface_vox.py"
+stage2_builder_path = ROOT / "tools" / "build_widestreet_godot.py"
+voxel_mesher_path = ROOT / "tools" / "voxel_mesh_builder.cpp"
+runtime_test_path = PROJECT / "tests" / "test_runtime_map.gd"
 try:
     ast.parse(converter_path.read_text(encoding="utf-8"))
     converter_ok = True
@@ -110,6 +119,15 @@ except Exception as exc:
     converter_ok = False
     print(f"Converter syntax error: {exc}")
 check("Warface VOX/XML intermediate converter parses", converter_ok and converter_path.is_file())
+try:
+    ast.parse(stage2_builder_path.read_text(encoding="utf-8"))
+    stage2_builder_ok = True
+except Exception as exc:
+    stage2_builder_ok = False
+    print(f"Stage-2 builder syntax error: {exc}")
+check("Godot stage-2 map builder parses", stage2_builder_ok and stage2_builder_path.is_file())
+check("Native greedy voxel mesher source exists", voxel_mesher_path.is_file())
+check("Runtime GLB map smoke test exists", runtime_test_path.is_file())
 
 for label, passed, detail in CHECKS:
     status = "PASS" if passed else "FAIL"
