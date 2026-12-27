@@ -394,6 +394,8 @@ func build_map(map_directory: String) -> Node3D:
 	camera.look_at_from_position(camera.position, center, Vector3.UP)
 	camera.current = true
 	map_root.add_child(camera)
+	var base_collision_shapes := int(map_root.get_meta("model_placement_count", 0)) + int(map_root.get_meta("voxbox_chunk_count", 0))
+	map_root.set_meta("external_fallback_collision_shapes", maxi(0, collision_shape_count - base_collision_shapes))
 	map_root.set_meta("static_collision_shapes", collision_shape_count)
 	map_root.set_meta("collision_shape_cache_entries", collision_shape_cache.size())
 	var light := DirectionalLight3D.new()
