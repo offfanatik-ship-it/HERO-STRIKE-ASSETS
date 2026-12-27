@@ -40,6 +40,73 @@ def chunks(buf: bytes, start: int, end: int):
     if pos != end:
         raise ValueError(f"{end-pos} trailing bytes in chunk stream")
 
+class VoxCursor:
+    def __init__(self, data):
+        self.data = data
+        self.pos = 0
+
+    def i32(self):
+        if self.pos + 4 > len(self.data):
+            raise ValueError("truncated VOX scene node integer")
+        value = struct.unpack_from("<i", self.data, self.pos)[0]
+        self.pos += 4
+        return value
+
+    def string(self):
+        size = self.i32()
+        if size < 0 or self.pos + size > len(self.data):
+            raise ValueError("invalid VOX scene node string length")
+        value = self.data[self.pos:self.pos+size].decode("utf-8", errors="strict")
+        self.pos += size
+        return value
+
+    def dictionary(self):
+        count = self.i32()
+        if count < 0 or count > 100_000:
+            raise ValueError("invalid VOX scene node dictionary size")
+        result = {}
+        for _ in range(count):
+            key, value = self.string(), self.string()
+            result[key] = value
+        return result
+
+    def finish(self):
+        if self.pos != len(self.data):
+            raise ValueError(f"{len(self.data)-self.pos} trailing bytes in VOX scene node")
+
+def decode_vox_node(cid, payload):
+    cur = VoxCursor(payload)
+    node = {"type": cid, "raw_hex": payload.hex()}
+    node["node_id"] = cur.i32()
+    node["attributes"] = cur.dictionary()
+    if cid == "nTRN":
+        node["child_node_id"] = cur.i32()
+        node["reserved_id"] = cur.i32()
+        node["layer_id"] = cur.i32()
+        frame_count = cur.i32()
+        if frame_count < 0 or frame_count > 100_000:
+            raise ValueError("invalid nTRN frame count")
+        node["frames"] = [cur.dictionary() for _ in range(frame_count)]
+        for frame in node["frames"]:
+            if "_t" in frame:
+                frame["translation"] = list(vec3(frame["_t"]))
+            if "_r" in frame:
+                frame["rotation_code_raw"] = frame["_r"]
+    elif cid == "nGRP":
+        count = cur.i32()
+        if count < 0 or count > 100_000:
+            raise ValueError("invalid nGRP child count")
+        node["child_node_ids"] = [cur.i32() for _ in range(count)]
+    elif cid == "nSHP":
+        count = cur.i32()
+        if count < 0 or count > 100_000:
+            raise ValueError("invalid nSHP model count")
+        node["models"] = []
+        for _ in range(count):
+            node["models"].append({"model_id": cur.i32(), "attributes": cur.dictionary()})
+    cur.finish()
+    return node
+
 def parse_vox(data: bytes):
     if len(data) > MAX_VOX_BYTES or len(data) < 20 or data[:4] != b"VOX ":
         raise ValueError("invalid or oversized MagicaVoxel file")
@@ -81,7 +148,9 @@ def parse_vox(data: bytes):
                 else:
                     result["warnings"].append(f"Non-standard RGBA chunk length {len(payload)} bytes preserved raw; palette decoding skipped.")
             elif cid in ("nTRN", "nGRP", "nSHP"):
-                result["nodes"].append({"type": cid, "raw_hex": payload.hex(), "children_bytes": child_range[1]-child_range[0] if child_range else 0})
+                node = decode_vox_node(cid, payload)
+                node["children_bytes"] = child_range[1]-child_range[0] if child_range else 0
+                result["nodes"].append(node)
             elif cid == "MATL":
                 result["materials"].append(payload.hex())
             elif cid == "LAYR":
@@ -89,6 +158,23 @@ def parse_vox(data: bytes):
             if child_range:
                 walk(*child_range)
     walk(*main[2])
+    node_ids = [n["node_id"] for n in result["nodes"]]
+    known_node_ids = set(node_ids)
+    missing_node_refs = []
+    missing_model_refs = []
+    for node in result["nodes"]:
+        refs = ([node["child_node_id"]] if node["type"] == "nTRN" else
+                node.get("child_node_ids", []) if node["type"] == "nGRP" else [])
+        missing_node_refs.extend({"node_id": node["node_id"], "ref": ref} for ref in refs if ref not in known_node_ids)
+        if node["type"] == "nSHP":
+            missing_model_refs.extend({"node_id": node["node_id"], "model_id": item["model_id"]}
+                                      for item in node["models"] if item["model_id"] < 0 or item["model_id"] >= len(result["models"]))
+    result["node_graph_diagnostics"] = {
+        "node_count": len(result["nodes"]),
+        "duplicate_node_ids": sorted(k for k, v in Counter(node_ids).items() if v > 1),
+        "missing_node_references": missing_node_refs,
+        "missing_model_references": missing_model_refs,
+    }
     return result
 
 def archive_index(z):
