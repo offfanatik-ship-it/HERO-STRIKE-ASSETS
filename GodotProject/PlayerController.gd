@@ -79,7 +79,7 @@ func _add_touch_controls() -> void:
 	safe_area.add_child(_joystick)
 
 func _physics_process(delta: float) -> void:
-	var input_vector: Vector2 = _joystick.get_value() if is_instance_valid(_joystick) else Vector2.ZERO
+	var input_vector: Vector2 = _joystick.call("get_value") if is_instance_valid(_joystick) else Vector2.ZERO
 	var forward := -global_transform.basis.z
 	var right := global_transform.basis.x
 	var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
