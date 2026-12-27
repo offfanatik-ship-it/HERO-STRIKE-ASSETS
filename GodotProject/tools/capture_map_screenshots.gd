@@ -81,9 +81,12 @@ func _run_capture() -> void:
     if extent < 5.0:
         extent = 80.0
     var camera := Camera3D.new()
-    camera.current = true
     camera.fov = 62.0
+    camera.near = 0.1
+    camera.far = maxf(4000.0, extent * 8.0)
     world.add_child(camera)
+    camera.make_current()
+    print("CAPTURE_CAMERA bounds=", bounds, " center=", center, " extent=", extent, " far=", camera.far)
     var directions := [
         Vector3(1.0, 0.62, 1.0),
         Vector3(-1.0, 0.48, 0.35),
@@ -91,11 +94,14 @@ func _run_capture() -> void:
     ]
     for i in range(directions.size()):
         var direction: Vector3 = directions[i].normalized()
-        camera.global_position = center + direction * extent * 0.82
+        camera.global_position = center + direction * maxf(extent * 1.25, 30.0)
         camera.look_at(center, Vector3.UP)
         await process_frame
         await process_frame
-        RenderingServer.force_draw(false)
+        await process_frame
+        camera.make_current()
+        RenderingServer.force_draw(true)
+        await process_frame
         _save_viewport("0%d-map-angle.png" % (i + 3))
         print("CAPTURE_STAGE=map_angle_saved index=", i + 1)
     quit(0)
