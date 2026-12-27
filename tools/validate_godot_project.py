@@ -101,8 +101,8 @@ check("No duplicate visible logo or slogan widgets", all(v not in menu_text for 
 check("Map selection panel reads downloaded manifest files dynamically", "MapSelectionPanel" in menu_text and "_load_downloaded_maps()" in menu_text and "manifest.json" in menu_text and "В облачном каталоге пока нет опубликованных карт." in menu_text)
 check("Settings panel retains three quality levels and FPS options", all(v in menu_text for v in ('"LOW"', '"MEDIUM"', '"HIGH"', "for value in [60, 90, 120]")))
 check("Settings and gear buttons open settings panel", '_add_artwork_button("settings", _show_settings)' in menu_text and '_add_artwork_button("gear", _show_settings)' in menu_text)
-check("Map choice shows development notice without launching gameplay", "ИГРА В РАЗРАБОТКЕ" in menu_text and "change_scene" not in menu_text)
-check("Notice has understood and back actions", '"ПОНЯТНО"' in menu_text and '"НАЗАД"' in menu_text)
+check("Installed map selection launches gameplay after explicit choose action", '"ВЫБРАТЬ: " + str(map_info.get("title", local_id))' in menu_text and "await CloudMapService.launch_installed_map(map_id)" in menu_text)
+check("Development notice keeps only understood action", '"ПОНЯТНО"' in menu_text and 'understood.pressed.connect(_show_main_menu)' in menu_text and 'var back := _make_panel_button("НАЗАД")' not in menu_text.split("func _build_notice_panel()", 1)[1].split("func _make_panel(", 1)[0])
 check("Settings manager persists to user://settings.cfg", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text)
 check("Android ETC2/ASTC texture import is enabled", "textures/vram_compression/import_etc2_astc=true" in project_text)
 check("Android and Web export presets exist", 'name="Android"' in presets_text and 'name="Web"' in presets_text and 'platform="Android"' in presets_text and 'platform="Web"' in presets_text)
@@ -146,6 +146,8 @@ except Exception as exc:
 check("Godot stage-2 map builder parses", stage2_builder_ok and stage2_builder_path.is_file())
 check("Native greedy voxel mesher source exists", voxel_mesher_path.is_file())
 check("Runtime GLB map smoke test exists", runtime_test_path.is_file())
+check("Player uses an isolated left-side virtual joystick and right-side camera touch", all(v in read(PROJECT / "PlayerController.gd") for v in ("event.position.x >= half_width", "_rotate_camera(event.relative)", "MovementJoystick")) and "InputEventScreenDrag" in read(PROJECT / "VirtualJoystick.gd"))
+check("Runtime map spawns a controllable player at PlayerSpawn", "PlayerController.gd" in read(PROJECT / "MapRuntimeLoader.gd") and "player.position = player_spawn.position" in read(PROJECT / "MapRuntimeLoader.gd"))
 
 for label, passed, detail in CHECKS:
     status = "PASS" if passed else "FAIL"
