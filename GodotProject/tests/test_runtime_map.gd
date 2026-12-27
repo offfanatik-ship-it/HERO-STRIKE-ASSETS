@@ -1,0 +1,28 @@
+extends SceneTree
+
+func _initialize() -> void:
+	call_deferred("_run_runtime_map_test")
+
+func _run_runtime_map_test() -> void:
+	var loader := preload("res://MapRuntimeLoader.gd").new()
+	root.add_child(loader)
+	var map_root: Node3D = await loader.build_map("/tmp/widestreet-stage2")
+	if map_root == null:
+		push_error("RUNTIME_MAP_LOAD_FAILED: " + loader.last_error)
+		quit(1)
+		return
+	var mesh_instances := 0
+	var stack: Array[Node] = [map_root]
+	while not stack.is_empty():
+		var current: Node = stack.pop_back()
+		if current is MeshInstance3D:
+			mesh_instances += 1
+		for child in current.get_children():
+			stack.append(child)
+	print("RUNTIME_MAP_LOAD_PASS")
+	print("RUNTIME_MAP_PLACEMENTS=", map_root.get_child_count())
+	print("RUNTIME_MAP_MESH_INSTANCES=", mesh_instances)
+	print("RUNTIME_MAP_MISSING_EXTERNAL_DEPENDENCIES=", map_root.get_meta("missing_external_dependencies", []).size())
+	root.add_child(map_root)
+	await process_frame
+	quit(0)
