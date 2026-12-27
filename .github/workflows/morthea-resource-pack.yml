@@ -179,7 +179,7 @@ jobs:
                   print("Saved real scene frame: ", file_path, " size=", frame.get_size())
               quit()
           GDSCRIPT
-          xvfb-run -a "$GODOT_BIN" --path "$MORTHEA_PROJECT" --script "$MORTHEA_PROJECT/tools/ScreenshotCapture.gd"
+          xvfb-run -a "$GODOT_BIN" --path "$MORTHEA_PROJECT" --rendering-method gl_compatibility --audio-driver Dummy --script "res://tools/ScreenshotCapture.gd"
           test -s build/screenshots/Morthea-01.png
           test -s build/screenshots/Morthea-02.png
           test -s build/screenshots/Morthea-03.png
