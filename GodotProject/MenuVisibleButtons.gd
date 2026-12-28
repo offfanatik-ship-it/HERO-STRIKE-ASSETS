@@ -38,6 +38,16 @@ class MenuButtonArtwork extends Control:
 			var width := ThemeDB.fallback_font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
 			draw_string(ThemeDB.fallback_font, center + Vector2(-width * 0.5, font_size * 0.34), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0.97, 0.94, 1.0))
 
+func _process(_delta: float) -> void:
+	var menu := get_parent()
+	var modal_open := false
+	for panel_name in ["SettingsPanel", "NewMapSelectionPanel", "DevelopmentNotice", "StartupResourcePreloader"]:
+		var panel := menu.get_node_or_null(panel_name)
+		if panel is Control and panel.visible:
+			modal_open = true
+			break
+	visible = not modal_open
+
 func _ready() -> void:
 	layer = 30
 	var buttons := [
