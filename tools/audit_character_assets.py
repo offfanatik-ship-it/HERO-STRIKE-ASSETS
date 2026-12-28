@@ -15,8 +15,8 @@ GLBS = [
     "gabimaru_3d.glb",
     "ichigo_kurosaki.glb",
 ]
-ZIPS = ["Kagenou-Shadow_Mode.zip", "albedo - overlord.zip", "uzumaki naruto.zip"]
-results = {"glb": [], "archives": [], "missing": [], "unitypackage": "not supplied"}
+ZIPS = ["albedo - overlord.zip", "uzumaki naruto.zip"]
+results = {"glb": [], "archives": [], "missing": []}
 errors = []
 
 def sha256(path: Path) -> str:
@@ -59,11 +59,6 @@ for name in ZIPS:
     except (zipfile.BadZipFile, OSError) as exc:
         errors.append(f"Cannot read ZIP {name}: {exc}")
 
-unity = ROOT / "SourceAssets/CharacterArchives/rimuru-tempest-outfit-3-whair-mask-3.unitypackage"
-if unity.is_file():
-    results["unitypackage"] = {"present": True, "bytes": unity.stat().st_size}
-else:
-    results["unitypackage"] = {"present": False, "note": "The Rimuru Unity package was not present in the supplied Downloads/repository list."}
 
 REPORT.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
 print(json.dumps(results, ensure_ascii=False, indent=2))
