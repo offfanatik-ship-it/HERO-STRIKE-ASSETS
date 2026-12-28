@@ -155,6 +155,18 @@ jobs:
           done
           cat build/quality-build-report.json
 
+      - name: Test LOW base, HD installer, and MEDIUM ULTRA switching in Godot
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -euo pipefail
+          HD_SHA="$(sha256sum build/HERO-STRIKE-HD.zip | awk '{print $1}')"
+          LOW_PCK_PATH="$GITHUB_WORKSPACE/build/Morthea-Low.pck" \
+          HD_ZIP_PATH="$GITHUB_WORKSPACE/build/HERO-STRIKE-HD.zip" \
+          HD_SHA256="$HD_SHA" \
+          LOW_CHARACTER_PATH="$GITHUB_WORKSPACE/build/Sung-Jin-Woo-Low.glb" \
+          "$GODOT_BIN" --headless --path GodotProject --script res://tests/test_quality_pack_install.gd
+
       - name: Publish versioned quality resource release
         uses: softprops/action-gh-release@v2
         with:
