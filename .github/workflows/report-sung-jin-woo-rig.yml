@@ -1,0 +1,34 @@
+name: Report Sung Jin-Woo rig bone names
+on:
+  push:
+    branches: [hero-strike-cloud-site]
+    paths:
+      - ".github/workflows/report-sung-jin-woo-rig.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sung-jin-woo-rig-report
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download model
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 1800 "https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&st=5erohmhe&dl=1" -o model.glb
+      - name: Print skeleton names
+        run: |
+          python3 - <<'PY'
+          import json, struct
+          with open("model.glb","rb") as f:
+              magic, version, total = struct.unpack("<4sII",f.read(12))
+              size, kind = struct.unpack("<I4s",f.read(8))
+              doc=json.loads(f.read(size).decode("utf-8").rstrip(" \\0"))
+          nodes=doc.get("nodes",[])
+          for i,skin in enumerate(doc.get("skins",[])):
+              print("SKIN",i,skin.get("name","unnamed"))
+              for j in skin.get("joints",[]):
+                  print("BONE",j,nodes[j].get("name","unnamed"))
+          PY
