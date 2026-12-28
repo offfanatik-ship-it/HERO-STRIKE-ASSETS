@@ -2,10 +2,11 @@ name: Build LOW base and optional MEDIUM ULTRA HD resource packs
 
 on:
   push:
-    branches: [hero-strike-cloud-site]
+    branches: [hero-strike-cloud-site, cloud-roster-eight]
     paths:
       - ".github/workflows/quality-resource-packs.yml"
       - "tools/build_quality_packs.py"
+      - "tools/build_character_roster.py"
       - "GodotProject/tests/test_quality_pack_install.gd"
   workflow_dispatch:
 
@@ -94,6 +95,41 @@ jobs:
           echo "SUNG_JIN_WOO_SOURCE=/tmp/Sung-Jin-Woo-Original.glb" >> "$GITHUB_ENV"
           sha256sum /tmp/Sung-Jin-Woo-Original.glb
 
+      - name: Download and extract Dropbox roster sources
+        env:
+          DROPBOX_SKINS_URL: "https://www.dropbox.com/scl/fo/8or5zeav0b63vzxk6zzsk/ADQcClREARmEjNgWyUWyJeQ?rlkey=6qbzq8pctpv54nmccu0amwnfz&dl=1"
+        run: |
+          set -euo pipefail
+          mkdir -p source/characters
+          curl --fail --location --retry 4 --retry-delay 4 --connect-timeout 30 --max-time 2400 "$DROPBOX_SKINS_URL" -o /tmp/hero-strike-skins.zip
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path, PurePosixPath
+          archive = Path("/tmp/hero-strike-skins.zip")
+          root = Path("source/characters")
+          with zipfile.ZipFile(archive) as source:
+              bad = source.testzip()
+              if bad:
+                  raise SystemExit(f"Skin source ZIP CRC error: {bad}")
+              for item in source.infolist():
+                  name = item.filename.replace("\\", "/")
+                  relative = PurePosixPath(name)
+                  if not name or relative.is_absolute() or ".." in relative.parts:
+                      raise SystemExit(f"Unsafe Dropbox ZIP entry: {name!r}")
+                  target = root.joinpath(*relative.parts)
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with source.open(item) as src, target.open("wb") as dst:
+                          while chunk := src.read(8 * 1024 * 1024):
+                              dst.write(chunk)
+          PY
+          cp "$SUNG_JIN_WOO_SOURCE" source/characters/fanatik-Off-arise_solo_leveling.glb
+          test -s source/characters/fanatik-Off-arise_solo_leveling.glb
+          echo "Dropbox character source folder extracted."
+          find source/characters -type f \( -iname '*.glb' -o -iname '*.zip' \) -printf '%P %s bytes\\n' | sort
+
       - name: Download Godot 4.8 headless editor
         run: |
           set -euo pipefail
@@ -141,6 +177,47 @@ jobs:
           test -s build/Morthea-Low.zip
           test -s build/HERO-STRIKE-HD.zip
 
+      - name: Build all eight LOW MEDIUM and ULTRA character variants
+        run: |
+          set -euo pipefail
+          python3 tools/build_character_roster.py --source-root source/characters --output-dir build/roster
+          cp build/roster/low/sung-jin-woo-low.glb build/Sung-Jin-Woo-Low.glb
+          python3 - <<'PY'
+          import json, os, zipfile
+          from pathlib import Path
+          roster = ["saitama", "yuji-itadori", "meliodas", "gabimaru", "ichigo", "albedo", "naruto", "sung-jin-woo"]
+          archive = Path("build/HERO-STRIKE-HD.zip")
+          with zipfile.ZipFile(archive, "r") as previous:
+              medium_pck = previous.read("medium.pck")
+              ultra_pck = previous.read("ultra.pck")
+          temporary = archive.with_suffix(".complete.zip")
+          with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_STORED) as output:
+              output.writestr("medium.pck", medium_pck)
+              output.writestr("ultra.pck", ultra_pck)
+              for character_id in roster:
+                  for quality in ("medium", "ultra"):
+                      source = Path("build/roster") / quality / f"{character_id}-{quality}.glb"
+                      if not source.is_file() or source.stat().st_size <= 4:
+                          raise SystemExit(f"Missing {quality} model for {character_id}: {source}")
+                      with source.open("rb") as stream:
+                          if stream.read(4) != b"glTF":
+                              raise SystemExit(f"Invalid GLB header: {source}")
+                      output.write(source, f"characters/{character_id}-{quality}.glb")
+              output.write("build/roster/quality_pack.json", "quality_pack.json")
+          with zipfile.ZipFile(temporary) as check:
+              bad = check.testzip()
+              if bad:
+                  raise SystemExit(f"Complete HD ZIP CRC failure: {bad}")
+              print("HD_ARCHIVE_ENTRIES=", len(check.namelist()))
+              print("HD_ARCHIVE_BYTES=", temporary.stat().st_size)
+              print("HD_ARCHIVE_ROSTER_MODELS=", sum(1 for n in check.namelist() if n.endswith(".glb")))
+          os.replace(temporary, archive)
+          PY
+          sha256sum build/HERO-STRIKE-HD.zip | tee build/HERO-STRIKE-HD.zip.sha256
+          stat -c '%s' build/HERO-STRIKE-HD.zip > build/HERO-STRIKE-HD.zip.size
+          test "$(find build/roster/low -maxdepth 1 -name '*.glb' | wc -l)" -eq 8
+          test -s build/roster/roster-build-report.json
+
       - name: Verify all PCKs contain the map entry scene and core geometry
         run: |
           set -euo pipefail
@@ -171,18 +248,21 @@ jobs:
       - name: Publish versioned quality resource release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: morthea-quality-v3
-          name: HERO STRIKE Morthéa Quality Packs v3
+          tag_name: hero-strike-roster-v1
+          name: HERO STRIKE Eight Character Quality Packs v1
           body: |
             Verified three-tier graphics resources for HERO STRIKE 5V5.
             The base LOW archive contains the mobile-optimized LOW PCK.
-            The optional HD archive contains both MEDIUM and original-detail ULTRA PCKs plus matching character model variants.
-            All PCKs preserve the original res:// paths and map entry scene.
+            The base cloud roster contains eight LOW GLB character models plus the LOW map package.
+            The optional HD archive contains MEDIUM and ULTRA map PCKs and both higher-quality GLB variants for all eight characters.
+            Model optimization runs in GitHub Actions only; the APK and Android device do not convert models.
           files: |
             build/Morthea-Low.zip
             build/Morthea-Low.zip.sha256
             build/Morthea-Low.zip.size
             build/Sung-Jin-Woo-Low.glb
+            build/roster/low/*.glb
+            build/roster/roster-build-report.json
             build/HERO-STRIKE-HD.zip
             build/HERO-STRIKE-HD.zip.sha256
             build/HERO-STRIKE-HD.zip.size
@@ -192,60 +272,103 @@ jobs:
 
       - name: Update public resource catalog with verified sizes and hashes
         env:
-          LOW_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/Morthea-Low.zip"
-          HD_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/HERO-STRIKE-HD.zip"
+          LOW_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-v1/Morthea-Low.zip"
+          HD_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-v1/HERO-STRIKE-HD.zip"
+          RELEASE_BASE: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-v1"
         run: |
           set -euo pipefail
-          git pull --rebase origin hero-strike-cloud-site
+          git pull --rebase origin "$GITHUB_REF_NAME"
           python3 - <<'PY'
           import hashlib, json, os
           from pathlib import Path
+
           def digest(path):
-              h=hashlib.sha256()
-              with open(path,'rb') as f:
-                  for block in iter(lambda:f.read(1024*1024),b''): h.update(block)
+              h = hashlib.sha256()
+              with open(path, "rb") as f:
+                  for block in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(block)
               return h.hexdigest(), os.path.getsize(path)
+
+          manifest_path = Path("docs/manifest.json")
+          data = json.loads(manifest_path.read_text(encoding="utf-8"))
+          map_entry = next((x for x in data.get("maps", []) if x.get("id") == "morthea"), None)
+          if map_entry is None:
+              raise SystemExit("Required Morthéa map entry is missing from docs/manifest.json")
           low_hash, low_size = digest("build/Morthea-Low.zip")
           hd_hash, hd_size = digest("build/HERO-STRIKE-HD.zip")
-          path=Path("docs/manifest.json")
-          data=json.loads(path.read_text(encoding="utf-8"))
-          item=next((x for x in data.get("maps",[]) if x.get("id")=="morthea"),None)
-          if item is None: raise SystemExit("Map entry missing from docs/manifest.json")
-          item.update({
-              "version":"3.0.0",
-              "size":low_size,
-              "sha256":low_hash,
-              "archive_url":os.environ["LOW_URL"],
-              "resource_pack":"Morthea-Low.pck",
-              "resource_pack_size":os.path.getsize("build/Morthea-Low.pck"),
-              "resource_pack_sha256":digest("build/Morthea-Low.pck")[0],
-              "files":[{"variant":"low","url":os.environ["LOW_URL"],"size":low_size,"sha256":low_hash}]
+          map_entry.update({
+              "version": "4.0.0",
+              "size": low_size,
+              "sha256": low_hash,
+              "archive_url": os.environ["LOW_URL"],
+              "resource_pack": "Morthea-Low.pck",
+              "resource_pack_size": os.path.getsize("build/Morthea-Low.pck"),
+              "resource_pack_sha256": digest("build/Morthea-Low.pck")[0],
+              "files": [{"variant": "low", "url": os.environ["LOW_URL"], "size": low_size, "sha256": low_hash}]
           })
-          hero=next((x for x in data.get("characters",[]) if x.get("id")=="sung-jin-woo"),None)
-          if hero is None: raise SystemExit("Sung Jin-Woo character entry missing from docs/manifest.json")
-          char_hash,char_size=digest("build/Sung-Jin-Woo-Low.glb")
-          hero.update({"url":"https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/Sung-Jin-Woo-Low.glb","size":char_size,"sha256":char_hash,"format":"glb","variants":{"low":"Sung-Jin-Woo-Low.glb","medium":"sung-jin-woo-medium.glb","ultra":"sung-jin-woo-ultra.glb"}})
-          data["hd_resources"]={
-              "version":"3.0.0",
-              "url":os.environ["HD_URL"],
-              "size":hd_size,
-              "sha256":hd_hash,
-              "variants":["medium","ultra"],
-              "files":[
-                  {"variant":"medium","file":"medium.pck","size":os.path.getsize("build/Morthea-Medium.pck")},
-                  {"variant":"ultra","file":"ultra.pck","size":os.path.getsize("build/Morthea-Ultra.pck")},
-                  {"variant":"medium-character","file":"sung-jin-woo-medium.glb","size":os.path.getsize("build/Sung-Jin-Woo-Medium.glb")},
-                  {"variant":"ultra-character","file":"sung-jin-woo-ultra.glb","size":os.path.getsize("build/Sung-Jin-Woo-Ultra.glb")}
-              ]
+
+          roster_report = json.loads(Path("build/roster/roster-build-report.json").read_text(encoding="utf-8"))
+          characters = []
+          hd_files = [
+              {"variant": "medium", "file": "medium.pck", "size": os.path.getsize("build/Morthea-Medium.pck"), "sha256": digest("build/Morthea-Medium.pck")[0]},
+              {"variant": "ultra", "file": "ultra.pck", "size": os.path.getsize("build/Morthea-Ultra.pck"), "sha256": digest("build/Morthea-Ultra.pck")[0]}
+          ]
+          for character_id, entry in roster_report["roster"].items():
+              low_path = Path("build/roster/low") / f"{character_id}-low.glb"
+              low_sha, low_bytes = digest(low_path)
+              characters.append({
+                  "id": character_id,
+                  "title": entry["title"],
+                  "description": "Cloud-installed playable character. LOW is mandatory before the main menu; MEDIUM and ULTRA are included in the optional HD package.",
+                  "version": "1.0.0",
+                  "url": f'{os.environ["RELEASE_BASE"]}/{character_id}-low.glb',
+                  "size": low_bytes,
+                  "format": "glb",
+                  "license_note": "User-provided asset",
+                  "sha256": low_sha,
+                  "variants": {
+                      "low": f"{character_id}-low.glb",
+                      "medium": f"characters/{character_id}-medium.glb",
+                      "ultra": f"characters/{character_id}-ultra.glb"
+                  }
+              })
+              for quality in ("medium", "ultra"):
+                  variant_path = Path("build/roster") / quality / f"{character_id}-{quality}.glb"
+                  variant_sha, variant_size = digest(variant_path)
+                  hd_files.append({
+                      "variant": f"{quality}-character",
+                      "character_id": character_id,
+                      "file": f"characters/{character_id}-{quality}.glb",
+                      "size": variant_size,
+                      "sha256": variant_sha
+                  })
+          if len(characters) != 8:
+              raise SystemExit(f"Expected 8 characters, built {len(characters)}")
+          data["characters"] = characters
+          data["hd_resources"] = {
+              "version": "4.0.0",
+              "url": os.environ["HD_URL"],
+              "size": hd_size,
+              "sha256": hd_hash,
+              "variants": ["medium", "ultra"],
+              "character_count": len(characters),
+              "files": hd_files
           }
-          path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
-          print(json.dumps({"low_size":low_size,"low_sha256":low_hash,"hd_size":hd_size,"hd_sha256":hd_hash},indent=2))
+          manifest_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          print(json.dumps({
+              "map_low_size": low_size,
+              "map_low_sha256": low_hash,
+              "hd_size": hd_size,
+              "hd_sha256": hd_hash,
+              "character_count": len(characters),
+              "character_ids": [x["id"] for x in characters]
+          }, ensure_ascii=False, indent=2))
           PY
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/manifest.json
-          git commit -m "Publish verified LOW and HD quality resource catalog"
-          git push origin HEAD:hero-strike-cloud-site
+          git commit -m "Publish verified eight-character LOW and HD catalog"
+          git push origin HEAD:"$GITHUB_REF_NAME"
 
       - name: Upload build report and checksums
         uses: actions/upload-artifact@v4
@@ -253,6 +376,7 @@ jobs:
           name: HERO-STRIKE-QUALITY-PACK-BUILD-REPORT
           path: |
             build/quality-build-report.json
+            build/roster/roster-build-report.json
             build/*.sha256
             build/*.size
           if-no-files-found: error
