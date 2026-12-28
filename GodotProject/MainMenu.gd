@@ -188,7 +188,7 @@ func _build_settings_panel() -> void:
 	quality.name = "QualityOption"
 	quality.add_item("LOW", 0)
 	quality.add_item("MEDIUM", 1)
-	quality.add_item("HIGH", 2)
+	quality.add_item("ULTRA", 2)
 	quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var quality_index := 1
 	match Settings.quality:
@@ -580,7 +580,7 @@ func _show_maps() -> void:
 
 
 func _on_quality_selected(index: int) -> void:
-	var values: Array[String] = ["LOW", "MEDIUM", "HIGH"]
+	var values: Array[String] = ["LOW", "MEDIUM", "ULTRA"]
 	Settings.set_quality(values[index])
 
 

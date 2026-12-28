@@ -179,7 +179,31 @@ func build_map(map_directory: String) -> Node3D:
 		return null
 
 	var mesh_cache: Dictionary = {}
-	var mesh_ids: Array = mesh_files.keys()
+	# Load only meshes required by the active profile. LOW loads simplified LOD
+	# meshes instead of their full-detail counterparts to reduce RAM and GPU load.
+	var required_mesh_ids: Dictionary = {}
+	for placement in placements:
+		if not placement is Dictionary:
+			continue
+		var base_id := str(placement.get("mesh_id", ""))
+		var lod_id := str(placement.get("lod_mesh_id", ""))
+		if Settings.quality == Settings.QUALITY_LOW and not lod_id.is_empty():
+			required_mesh_ids[lod_id] = true
+		else:
+			required_mesh_ids[base_id] = true
+			if Settings.quality == Settings.QUALITY_MEDIUM and not lod_id.is_empty():
+				required_mesh_ids[lod_id] = true
+	for chunk_id in voxbox_chunk_ids:
+		required_mesh_ids[str(chunk_id)] = true
+	var combined_voxbox_id := str(parsed.get("voxbox_mesh_id", ""))
+	if not combined_voxbox_id.is_empty():
+		required_mesh_ids[combined_voxbox_id] = true
+	for dependency in external_dependency_records:
+		if dependency is Dictionary:
+			var replacement_id := str(dependency.get("replacement_mesh_id", ""))
+			if not replacement_id.is_empty():
+				required_mesh_ids[replacement_id] = true
+	var mesh_ids: Array = required_mesh_ids.keys()
 	mesh_ids.sort()
 	for index in range(mesh_ids.size()):
 		var mesh_id := str(mesh_ids[index])
@@ -252,32 +276,39 @@ func build_map(map_directory: String) -> Node3D:
 			last_error = "Неверная трансформация объекта: " + str(placement.get("name", index))
 			map_root.free()
 			return null
-		var instance := (mesh_cache[mesh_id] as Node3D).duplicate() as Node3D
+		var lod_mesh_id := str(placement.get("lod_mesh_id", ""))
+		var use_low_lod := Settings.quality == Settings.QUALITY_LOW and not lod_mesh_id.is_empty()
+		var selected_mesh_id := lod_mesh_id if use_low_lod else mesh_id
+		if not mesh_cache.has(selected_mesh_id):
+			last_error = "Не загружена модель профиля качества: " + selected_mesh_id
+			map_root.free()
+			return null
+		var instance := (mesh_cache[selected_mesh_id] as Node3D).duplicate() as Node3D
 		instance.name = str(placement.get("name", "Object_%d" % index))
 		instance.position = Vector3(float(position_data[0]), float(position_data[1]), float(position_data[2]))
 		instance.quaternion = Quaternion(float(rotation_data[0]), float(rotation_data[1]), float(rotation_data[2]), float(rotation_data[3])).normalized()
 		var object_scale := float(placement.get("scale", 1.0))
 		instance.scale = Vector3.ONE * object_scale
-		var lod_mesh_id := str(placement.get("lod_mesh_id", ""))
-		if not lod_mesh_id.is_empty():
+		if Settings.quality == Settings.QUALITY_MEDIUM and not lod_mesh_id.is_empty():
 			if not mesh_cache.has(lod_mesh_id):
 				last_error = "Не загружена LOD-модель: " + lod_mesh_id
 				map_root.free()
 				return null
-			var lod_distance := float(placement.get("lod_distance_m", parsed.get("lod_distance_m", 100.0)))
-			_set_visibility_range(instance, 0.0, lod_distance, 10.0)
+			var lod_distance := float(placement.get("lod_distance_m", parsed.get("lod_distance_m", 100.0))) * 0.8
+			_set_visibility_range(instance, 0.0, lod_distance, 8.0)
 			map_root.add_child(instance)
 			var lod_instance := (mesh_cache[lod_mesh_id] as Node3D).duplicate() as Node3D
 			lod_instance.name = str(placement.get("name", "Object_%d" % index)) + "_LOD"
 			lod_instance.position = instance.position
 			lod_instance.quaternion = instance.quaternion
 			lod_instance.scale = Vector3.ONE * object_scale * float(placement.get("lod_scale", 1.0))
-			_set_visibility_range(lod_instance, lod_distance, 0.0, 10.0)
+			_set_visibility_range(lod_instance, lod_distance, 0.0, 8.0)
 			map_root.add_child(lod_instance)
-			# The simplified far mesh also supplies the static collision proxy.
 			map_root.set_meta("lod_placement_count", int(map_root.get_meta("lod_placement_count", 0)) + 1)
 		else:
 			map_root.add_child(instance)
+			if use_low_lod:
+				map_root.set_meta("lod_placement_count", int(map_root.get_meta("lod_placement_count", 0)) + 1)
 		placement_positions.append(instance.position)
 		if index % 8 == 7:
 			progress.emit(mesh_ids.size() + index + 1, mesh_ids.size() + placements.size() + voxbox_chunk_ids.size())
