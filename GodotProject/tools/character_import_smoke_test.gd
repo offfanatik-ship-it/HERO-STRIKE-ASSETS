@@ -1,45 +1,42 @@
 extends SceneTree
-## Loads every converted playable character through Godot's importer and instantiates it.
+## Loads each quality variant through Godot and checks that every scene has meshes and rigs.
 
-const MODELS := [
-    "res://Assets/Characters/Incoming/saitama_one_punch_man_-_revised.glb",
-    "res://Assets/Characters/Incoming/yuji_itadori.glb",
-    "res://Assets/Characters/Incoming/seven_deadly_sins_meliodas_rig.glb",
-    "res://Assets/Characters/Incoming/gabimaru_3d.glb",
-    "res://Assets/Characters/Incoming/ichigo_kurosaki.glb",
-    "res://Assets/Characters/Imported/naruto.glb",
-    "res://Assets/Characters/Imported/albedo.glb",
-]
+const CHARACTERS := ["saitama", "yuji", "meliodas", "gabimaru", "ichigo", "albedo", "naruto"]
+const TIERS := ["low", "medium", "ultra"]
 
 func _initialize() -> void:
     call_deferred("_run")
 
 func _run() -> void:
     var failures: Array[String] = []
-    for path in MODELS:
-        if not FileAccess.file_exists(path):
-            failures.append("%s: converted/source GLB file is missing" % path)
-            continue
-        var packed := ResourceLoader.load(path) as PackedScene
-        if packed == null:
-            failures.append("%s: Godot did not import this as PackedScene" % path)
-            continue
-        var instance := packed.instantiate()
-        if instance == null:
-            failures.append("%s: instantiate returned null" % path)
-            continue
-        var stats := {"meshes": 0, "skeletons": 0, "animation_players": 0, "bones": 0, "animations": 0}
-        _walk(instance, stats)
-        print("CHARACTER_IMPORT %s %s" % [path, JSON.stringify(stats)])
-        if int(stats.meshes) < 1:
-            failures.append("%s: no MeshInstance3D found" % path)
-        instance.free()
+    for character in CHARACTERS:
+        for tier in TIERS:
+            var path := "res://Assets/Characters/Variants/%s/%s.glb" % [character, tier]
+            if not FileAccess.file_exists(path):
+                failures.append("%s: missing %s variant" % [character, tier])
+                continue
+            var packed := ResourceLoader.load(path) as PackedScene
+            if packed == null:
+                failures.append("%s: Godot failed to import %s" % [character, tier])
+                continue
+            var instance := packed.instantiate()
+            if instance == null:
+                failures.append("%s: could not instantiate %s" % [character, tier])
+                continue
+            var stats := {"meshes": 0, "skeletons": 0, "bones": 0, "animation_players": 0, "animations": 0}
+            _walk(instance, stats)
+            print("CHARACTER_VARIANT %s/%s %s" % [character, tier, JSON.stringify(stats)])
+            if int(stats["meshes"]) < 1:
+                failures.append("%s/%s: no MeshInstance3D" % [character, tier])
+            if int(stats["skeletons"]) < 1 or int(stats["bones"]) < 1:
+                failures.append("%s/%s: missing usable Skeleton3D" % [character, tier])
+            instance.free()
     if not failures.is_empty():
         for failure in failures:
             push_error(failure)
         quit(1)
         return
-    print("CHARACTER_IMPORT_SMOKE_TEST_OK")
+    print("ALL_CHARACTER_VARIANTS_IMPORT_OK")
     quit(0)
 
 func _walk(node: Node, stats: Dictionary) -> void:
