@@ -134,12 +134,25 @@ func _animate_button(button: TextureButton, state: String) -> void:
     button.set_meta("visual_tween", tween)
 
 func _build_loading_panel() -> void:
-    _loading_panel = _make_panel("RequiredCloudResources", Vector2(760, 360))
+    _loading_panel = PanelContainer.new()
+    _loading_panel.name = "RequiredCloudResources"
+    _loading_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _loading_panel.z_index = 100
+    var overlay := StyleBoxFlat.new()
+    overlay.bg_color = Color(0.008, 0.012, 0.035, 0.985)
+    overlay.set_content_margin_all(24)
+    _loading_panel.add_theme_stylebox_override("panel", overlay)
+    add_child(_loading_panel)
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    _loading_panel.add_child(center)
     var content := VBoxContainer.new()
+    content.custom_minimum_size = Vector2(680, 300)
     content.add_theme_constant_override("separation", 18)
-    _loading_panel.add_child(content)
-    content.add_child(_make_heading("ЗАГРУЗКА ПЕРСОНАЖЕЙ"))
+    center.add_child(content)
+    content.add_child(_make_heading("ЗАГРУЗКА ОБЯЗАТЕЛЬНЫХ РЕСУРСОВ"))
     _cloud_status_label = _make_label("Подключение к облачному хранилищу…")
+    _cloud_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     content.add_child(_cloud_status_label)
     var retry := _make_panel_button("ПОВТОРИТЬ ЗАГРУЗКУ")
     retry.pressed.connect(_install_required_models)
