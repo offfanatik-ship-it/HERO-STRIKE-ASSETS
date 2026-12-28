@@ -19,7 +19,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed and _finger == -1:
 			_finger = event.index
-			_update_stick(event.position)
+			_update_stick(make_input_local(event).position)
 			accept_event()
 		elif not event.pressed and event.index == _finger:
 			_finger = -1
