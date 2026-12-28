@@ -3,6 +3,7 @@ extends PanelContainer
 ## character models; no generic or placeholder character art is substituted.
 
 signal confirmed(character_id: String)
+signal back_requested
 
 const ROSTER := [
 	{"id":"saitama","name":"SAITAMA","series":"ONE PUNCH MAN"},
@@ -66,7 +67,7 @@ func _build_ui() -> void:
 	var back := Button.new()
 	back.text = "НАЗАД К КАРТАМ"
 	back.custom_minimum_size = Vector2(260, 62)
-	back.pressed.connect(func() -> void: hide())
+	back.pressed.connect(func() -> void: back_requested.emit())
 	footer.add_child(back)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
