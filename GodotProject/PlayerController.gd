@@ -250,23 +250,23 @@ func _fit_character_to_player(model: Node3D) -> void:
         model.scale = Vector3.ONE * scale_factor
         model.position.y = -bounds.position.y * scale_factor
 
-func _calculate_visual_bounds(root: Node) -> AABB:
+func _calculate_visual_bounds(root: Node3D) -> AABB:
     var result := AABB()
-    var first := true
+    var has_bounds := false
     var nodes: Array[Node] = [root]
     while not nodes.is_empty():
         var node: Node = nodes.pop_back()
         if node is MeshInstance3D:
             var mesh_node := node as MeshInstance3D
-            var box := mesh_node.transform * mesh_node.get_aabb()
-            if first:
-                result = box
-                first = false
-            else:
-                result = result.merge(box)
+            if mesh_node.mesh != null:
+                # Include every parent/bone transform in the model-local bounds.
+                var relative := root.global_transform.affine_inverse() * mesh_node.global_transform
+                var box := mesh_node.get_aabb() * relative
+                result = box if not has_bounds else result.merge(box)
+                has_bounds = true
         for child in node.get_children():
             nodes.append(child)
-    return result
+    return result if has_bounds else AABB()
 
 func _collect_rig(root: Node) -> void:
     var nodes: Array[Node] = [root]
