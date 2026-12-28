@@ -159,14 +159,7 @@ func _ready() -> void:
 	CloudHDResourceService.operation_failed.connect(_on_hd_resource_error)
 	CloudHDResourceService.refresh_catalog()
 	_on_cloud_catalog_loaded(CloudMapService.catalog)
-	_show_startup("Проверка персонажа Сон Джин-Ву…")
-	var character_path: String = await CloudCharacterService.ensure_character("sung-jin-woo")
-	if character_path.is_empty():
-		_startup_loading = false
-		_startup_status_label.text = "Не удалось получить модель персонажа. Проверьте подключение и повторите загрузку."
-		_startup_retry_button.show()
-	else:
-		_finish_startup_preload()
+	_finish_startup_preload()
 
 
 func _build_artwork_canvas() -> void:
@@ -506,15 +499,16 @@ func _finish_startup_preload() -> void:
 
 func _retry_startup_preload() -> void:
 	_startup_retry_button.hide()
-	_show_startup("Повторная загрузка персонажа Сон Джин-Ву…")
+	_show_startup("Повторная проверка восьми базовых персонажей…")
 	if CloudCharacterService.character_catalog.is_empty():
 		CloudCharacterService.refresh_catalog()
-	var character_path: String = await CloudCharacterService.ensure_character("sung-jin-woo")
-	if character_path.is_empty():
-		_startup_loading = false
-		_startup_status_label.text = "Загрузка не удалась. Нажмите «ПОВТОРИТЬ»."
-		_startup_retry_button.show()
-		return
+	for character_id in ["saitama", "yuji-itadori", "meliodas", "gabimaru", "ichigo", "albedo", "naruto", "sung-jin-woo"]:
+		var character_path: String = await CloudCharacterService.ensure_character(character_id)
+		if character_path.is_empty() or not FileAccess.file_exists(character_path):
+			_startup_loading = false
+			_startup_status_label.text = "Не удалось установить базовую модель %s. Нажмите «ПОВТОРИТЬ»." % character_id
+			_startup_retry_button.show()
+			return
 	_finish_startup_preload()
 
 
