@@ -106,6 +106,8 @@ var _hd_status_label: Label
 
 
 func _ready() -> void:
+	# Restart the soundtrack from the beginning when the main menu opens.
+	MenuMusic.play_from_start()
 	_artwork = load(FINAL_BACKGROUND) as Texture2D
 	if _artwork == null:
 		push_error("Required menu artwork is missing: " + FINAL_BACKGROUND)
