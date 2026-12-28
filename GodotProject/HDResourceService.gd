@@ -5,7 +5,7 @@ signal download_progress(downloaded: int, total: int)
 signal installed
 signal operation_failed(message: String)
 
-const MANIFEST_URL := "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/manifest.json"
+const MANIFEST_URL := "https://raw.githubusercontent.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/cloud-roster-eight/docs/manifest.json"
 const ROOT := "user://resources/hd"
 const ZIP_PATH := "user://downloads/hd-resources.zip"
 const MAX_ARCHIVE_BYTES := 2147483648
