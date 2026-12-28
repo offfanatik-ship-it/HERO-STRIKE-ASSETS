@@ -261,6 +261,11 @@ func _build_settings_panel() -> void:
 	fps.item_selected.connect(_on_fps_selected.bind(fps))
 	content.add_child(fps)
 
+	var controls_editor := _make_panel_button("НАСТРОЙКА КНОПОК")
+	controls_editor.name = "OpenControlLayoutEditor"
+	controls_editor.pressed.connect(_open_control_layout_editor)
+	content.add_child(controls_editor)
+
 	content.add_child(_make_label("Фильтрация текстур"))
 	var filtering := OptionButton.new()
 	filtering.name = "TextureFilteringOption"
@@ -709,3 +714,9 @@ func _on_map_selected(map_id: String) -> void:
 
 func _on_exit_pressed() -> void:
 	get_tree().quit()
+
+func _open_control_layout_editor() -> void:
+	var editor = preload("res://ControlLayoutEditor.gd").new()
+	editor.name = "ControlLayoutEditor"
+	editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(editor)
