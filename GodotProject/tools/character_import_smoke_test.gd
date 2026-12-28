@@ -28,8 +28,10 @@ func _run() -> void:
             print("CHARACTER_VARIANT %s/%s %s" % [character, tier, JSON.stringify(stats)])
             if int(stats["meshes"]) < 1:
                 failures.append("%s/%s: no MeshInstance3D" % [character, tier])
-            if int(stats["skeletons"]) < 1 or int(stats["bones"]) < 1:
-                failures.append("%s/%s: missing usable Skeleton3D" % [character, tier])
+            if int(stats["skeletons"]) < 1 or int(stats["bones"]) < 15:
+                failures.append("%s/%s: missing usable humanoid Skeleton3D (15+ bones)" % [character, tier])
+            if int(stats["animations"]) < 3:
+                failures.append("%s/%s: expected idle, run and attack animations" % [character, tier])
             instance.free()
     if not failures.is_empty():
         for failure in failures:
