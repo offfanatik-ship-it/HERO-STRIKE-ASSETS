@@ -3,6 +3,7 @@ extends Control
 
 const NEXT_SCENE := "res://MainMenu.tscn"
 const REQUIRED_CHARACTER_IDS: Array[String] = ["saitama", "yuji-itadori", "meliodas", "gabimaru", "ichigo", "albedo", "naruto", "sung-jin-woo"]
+const REQUIRED_MAP_IDS: Array[String] = ["morthea"]
 
 var _queue: Array[Dictionary] = []
 var _index := 0
@@ -86,13 +87,25 @@ func _build_ui() -> void:
 func _on_catalog_loaded(maps: Array) -> void:
 	_queue.clear()
 	_index = 0
-	for item in maps:
-		if item is Dictionary and not CloudMapService.is_map_installed(item):
-			_queue.append(item)
+	for required_id in REQUIRED_MAP_IDS:
+		var required_map: Dictionary = {}
+		for item in maps:
+			if item is Dictionary and str(item.get("id", "")) == required_id:
+				required_map = item
+				break
+		if required_map.is_empty():
+			_maps_complete = false
+			_status.text = "Обязательная базовая карта отсутствует в облачном каталоге: %s. Главное меню заблокировано." % required_id
+			_speed.text = "Проверьте подключение и повторите загрузку."
+			_retry.show()
+			return
+		if not CloudMapService.is_map_installed(required_map):
+			_queue.append(required_map)
 	if _queue.is_empty():
 		_maps_complete = true
 		_prepare_required_characters()
 	else:
+		_maps_complete = false
 		_start_next()
 
 func _start_next() -> void:
@@ -173,11 +186,9 @@ func _retry_loading() -> void:
 	_retry.hide()
 	if _loading_character or _maps_complete:
 		_prepare_required_characters()
-	elif CloudMapService.catalog.is_empty():
-		_status.text = "Повторное подключение к облаку..."
-		CloudMapService.refresh_catalog()
 	else:
-		_start_next()
+		_status.text = "Повторная проверка обязательной карты в облаке..."
+		CloudMapService.refresh_catalog()
 
 func _open_menu() -> void:
 	get_tree().change_scene_to_file(NEXT_SCENE)
