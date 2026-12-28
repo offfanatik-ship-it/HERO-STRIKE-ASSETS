@@ -16,6 +16,8 @@ var _speed_bps := 0.0
 
 func _ready() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	# Start the APK-bundled soundtrack as soon as resource preparation begins.
+	MenuMusic.play_from_start()
 	_build_ui()
 	CloudMapService.catalog_loaded.connect(_on_catalog_loaded)
 	CloudMapService.download_progress.connect(_on_download_progress)
