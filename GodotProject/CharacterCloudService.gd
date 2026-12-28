@@ -17,6 +17,8 @@ var _download_request: HTTPRequest
 var _active_character: Dictionary = {}
 var _active_path := ""
 var _downloading := false
+var _catalog_loaded := false
+var _manifest_loading := false
 var _last_progress_time := 0.0
 
 func _ready() -> void:
@@ -33,19 +35,27 @@ func _ready() -> void:
     refresh_catalog()
 
 func refresh_catalog() -> void:
+    _manifest_loading = true
     if _manifest_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
         _manifest_request.cancel_request()
     var error := _manifest_request.request(MANIFEST_URL, ["Accept: application/json"])
     if error != OK:
+        _manifest_loading = false
         operation_failed.emit("Не удалось запросить каталог персонажей: %s" % error)
+        catalog_ready.emit()
 
 func _on_manifest_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+    _manifest_loading = false
     if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+        _catalog_loaded = false
         operation_failed.emit("Каталог персонажей недоступен (HTTP %d)." % response_code)
+        catalog_ready.emit()
         return
     var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
     if not parsed is Dictionary or not parsed.get("characters", []) is Array:
+        _catalog_loaded = false
         operation_failed.emit("В каталоге отсутствует список персонажей.")
+        catalog_ready.emit()
         return
     character_catalog.clear()
     for item in parsed.get("characters", []):
@@ -57,17 +67,22 @@ func _on_manifest_completed(result: int, response_code: int, _headers: PackedStr
         var digest := str(item.get("sha256", ""))
         if _valid_id(character_id) and url.begins_with("https://") and size > 4 and size <= MAX_CHARACTER_BYTES and _valid_sha256(digest) and str(item.get("format", "")).to_lower() == "glb":
             character_catalog.append(item)
+    _catalog_loaded = true
+    catalog_ready.emit()
     if character_catalog.is_empty():
         operation_failed.emit("В каталоге нет подходящих GLB-персонажей.")
-        catalog_ready.emit()
         return
-    catalog_ready.emit()
     # Ensure the default playable hero is cached before gameplay is entered.
     await ensure_character("sung-jin-woo")
 
 func ensure_character(character_id: String) -> String:
-    if character_catalog.is_empty() and _manifest_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+    if not _catalog_loaded:
+        if not _manifest_loading:
+            refresh_catalog()
         await catalog_ready
+    if not _catalog_loaded:
+        operation_failed.emit("Не удалось получить каталог персонажей из облака. Нажмите «ПОВТОРИТЬ».")
+        return ""
     var info: Dictionary = {}
     for item in character_catalog:
         if str(item.get("id", "")) == character_id:
