@@ -80,7 +80,7 @@ check("Main menu waits for mandatory cloud models before showing", "await _insta
 check("Main menu hit targets stay hidden during mandatory cloud install", "for button in _main_buttons" in menu_text and "button.hide()" in menu_text and "func _install_required_models()" in menu_text)
 check("Cloud installer validates SHA256 and GLB signatures", "_sha256(body)" in cloud_text and '"glTF"' in cloud_text and "expected_size" in cloud_text)
 check("Cloud installer blocks menu until all required characters are present", "required_character_count" in cloud_text and "Не хватает моделей" in cloud_text)
-check("Character selection appears before map selection", '_add_artwork_button("play", _show_characters)' in menu_text and "_on_character_selected" in menu_text and "_show_maps()" in menu_text)
+check("Character selection follows map selection", '_add_artwork_button("play", _show_maps)' in menu_text and "func _on_map_selected" in menu_text and "_show_characters()" in menu_text and "func _on_character_selected" in menu_text)
 check("HD settings install MEDIUM and ULTRA variants", '"УСТАНОВИТЬ HD-МОДЕЛИ"' in menu_text and "CharacterCloud.install_hd_models()" in menu_text)
 check("Android ETC2/ASTC texture import is enabled", "textures/vram_compression/import_etc2_astc=true" in project_text)
 check("Android and Web export presets exist", 'name="Android"' in presets_text and 'name="Web"' in presets_text and 'platform="Android"' in presets_text and 'platform="Web"' in presets_text)
