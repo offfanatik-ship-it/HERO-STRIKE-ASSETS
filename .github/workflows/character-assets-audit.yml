@@ -40,15 +40,21 @@ jobs:
       - name: Extract Naruto and Albedo FBX sources and textures
         run: python3 tools/prepare_character_sources.py
 
-      - name: Install Blender
+      - name: Install pinned Blender 4.5.16 LTS
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          set -euo pipefail
+          curl --fail --location --retry 3 https://download.blender.org/release/Blender4.5/blender-4.5.16-linux-x64.tar.xz -o /tmp/blender.tar.xz
+          tar -xf /tmp/blender.tar.xz -C /tmp
+          BLENDER_BIN=/tmp/blender-4.5.16-linux-x64/blender
+          test -x "$BLENDER_BIN"
+          "$BLENDER_BIN" --background --python-expr "import bpy, numpy; print('BLENDER_VERSION', bpy.app.version_string, 'NUMPY', numpy.__version__)"
+          echo "BLENDER_BIN=$BLENDER_BIN" >> "$GITHUB_ENV"
 
       - name: Convert FBX models to Godot-ready GLB
         run: |
           set -euo pipefail
-          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --factory-startup --python tools/convert_fbx_to_glb.py -- --input-root build/character-source --output-root GodotProject/Assets/Characters/Imported
+          "$BLENDER_BIN" --background --factory-startup --python tools/convert_fbx_to_glb.py -- --input-root build/character-source --output-root GodotProject/Assets/Characters/Imported
           echo "Converted GLB outputs:"
           find GodotProject/Assets/Characters/Imported -maxdepth 1 -type f -name '*.glb' -printf '%p %s bytes\\n'
           test -s GodotProject/Assets/Characters/Imported/albedo.glb
