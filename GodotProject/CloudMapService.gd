@@ -425,6 +425,10 @@ func launch_installed_map(map_id: String) -> bool:
 		if not ProjectSettings.load_resource_pack(pack_path, true):
 			operation_failed.emit("Godot не смог подключить ресурсный пакет оригинальной карты.")
 			return false
+		var quality_pack := CloudHDResourceService.get_pack_path(Settings.quality)
+		if not quality_pack.is_empty() and not ProjectSettings.load_resource_pack(quality_pack, true):
+			operation_failed.emit("Не удалось подключить выбранный пакет графики: " + Settings.quality)
+			return false
 		var original_packed := ResourceLoader.load(entry_scene) as PackedScene
 		if original_packed == null:
 			operation_failed.emit("Оригинальная сцена не найдена внутри ресурсного пакета: " + entry_scene)
