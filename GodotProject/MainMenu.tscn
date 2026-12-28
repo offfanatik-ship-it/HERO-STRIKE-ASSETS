@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://MainMenu.gd" id="1_main_menu"]
+[ext_resource type="Script" path="res://MenuVisibleButtons.gd" id="2_visible_buttons"]
 
 [node name="MainMenu" type="Control"]
 layout_mode = 3
@@ -10,3 +11,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_main_menu")
+
+[node name="VisibleMenuButtons" type="CanvasLayer" parent="."]
+script = ExtResource("2_visible_buttons")
