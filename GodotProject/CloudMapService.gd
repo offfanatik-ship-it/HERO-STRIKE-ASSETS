@@ -8,7 +8,7 @@ signal download_finished(map_id: String, install_path: String)
 signal map_load_progress(map_id: String, completed: int, total: int)
 signal operation_failed(message: String)
 
-const MANIFEST_URL := "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/manifest.json"
+const MANIFEST_URL := "https://raw.githubusercontent.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/cloud-roster-eight/docs/manifest.json"
 const DOWNLOAD_ROOT := "user://downloads"
 const RESOURCE_ROOT := "user://resources"
 
