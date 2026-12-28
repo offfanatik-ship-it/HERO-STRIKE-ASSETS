@@ -12,7 +12,8 @@ func _run_test() -> void:
 	var hd_zip := OS.get_environment("HD_ZIP_PATH")
 	var hd_sha := OS.get_environment("HD_SHA256")
 	var low_character := OS.get_environment("LOW_CHARACTER_PATH")
-	if low_pck.is_empty() or hd_zip.is_empty() or hd_sha.length() != 64 or low_character.is_empty():
+	var low_character_dir := OS.get_environment("LOW_CHARACTER_DIR")
+	if low_pck.is_empty() or hd_zip.is_empty() or hd_sha.length() != 64 or low_character.is_empty() or low_character_dir.is_empty():
 		_fail("Build output paths or HD SHA-256 were not supplied.")
 		return
 	if not ProjectSettings.load_resource_pack(low_pck, true):
@@ -23,11 +24,17 @@ func _run_test() -> void:
 	if low_scene == null:
 		_fail("LOW PCK does not provide the map entry scene.")
 		return
-	var low_doc := GLTFDocument.new()
-	var low_state := GLTFState.new()
-	if low_doc.append_from_file(low_character, low_state) != OK:
-		_fail("LOW character GLB could not be parsed.")
-		return
+	for character_id in ["saitama", "yuji-itadori", "meliodas", "gabimaru", "ichigo", "albedo", "naruto", "sung-jin-woo"]:
+		var low_path := low_character_dir.path_join(character_id + "-low.glb")
+		if not FileAccess.file_exists(low_path):
+			_fail("LOW model is missing for " + character_id)
+			return
+		var low_doc := GLTFDocument.new()
+		var low_state := GLTFState.new()
+		if low_doc.append_from_file(low_path, low_state) != OK:
+			_fail("LOW character GLB could not be parsed for " + character_id)
+			return
+	print("LOW_ROSTER_GLB_PARSE_TEST=PASS count=8")
 	var download_dir := ProjectSettings.globalize_path("user://downloads")
 	DirAccess.make_dir_recursive_absolute(download_dir)
 	var destination := ProjectSettings.globalize_path("user://downloads/hd-resources.zip")
