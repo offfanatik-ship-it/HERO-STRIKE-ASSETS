@@ -23,5 +23,17 @@
       "resource_pack_size": 75383784,
       "resource_pack_sha256": "3332a14cef82bde436394316bdeccdb576ff53f7ca5923f46b0d086ae97e948c"
     }
+  ],
+  "characters": [
+    {
+      "id": "sung-jin-woo",
+      "title": "Sung Jin-Woo",
+      "description": "Cloud-installed playable character model. Runtime animation uses embedded GLB clips when available and procedural skeletal locomotion as fallback.",
+      "version": "1.0.0",
+      "url": "https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&st=5erohmhe&dl=1",
+      "size": 129129836,
+      "format": "glb",
+      "license_note": "User-provided asset"
+    }
   ]
 }
