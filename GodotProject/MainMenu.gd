@@ -126,7 +126,17 @@ func _ready() -> void:
 	CloudMapService.download_finished.connect(_on_cloud_download_finished)
 	CloudMapService.map_load_progress.connect(_on_map_load_progress)
 	CloudMapService.operation_failed.connect(_on_cloud_error)
+	CloudCharacterService.character_download_progress.connect(_on_character_download_progress)
+	CloudCharacterService.operation_failed.connect(_on_cloud_error)
 	_on_cloud_catalog_loaded(CloudMapService.catalog)
+	_show_startup("Проверка персонажа Сон Джин-Ву…")
+	var character_path: String = await CloudCharacterService.ensure_character("sung-jin-woo")
+	if character_path.is_empty():
+		_startup_loading = false
+		_startup_status_label.text = "Не удалось получить модель персонажа. Проверьте подключение и повторите загрузку."
+		_startup_retry_button.show()
+	else:
+		_finish_startup_preload()
 
 
 func _build_artwork_canvas() -> void:
@@ -334,6 +344,14 @@ func _on_map_load_progress(map_id: String, completed: int, total: int) -> void:
 
 func _on_cloud_error(message: String) -> void:
 	_cloud_status_label.text = message
+	if _startup_panel != null and _startup_panel.visible:
+		_startup_status_label.text = message
+
+func _on_character_download_progress(character_id: String, downloaded: int, total: int) -> void:
+	var percent := int(float(downloaded) * 100.0 / float(total)) if total > 0 else 0
+	_startup_status_label.text = "Загрузка персонажа %s: %d%% (%s / %s)" % [character_id, percent, String.humanize_size(downloaded), String.humanize_size(total)]
+	_startup_progress_bar.value = percent
+	_startup_speed_label.text = "Сохранение модели в памяти Android…"
 
 
 func _load_downloaded_maps() -> Array[Dictionary]:
@@ -422,17 +440,16 @@ func _finish_startup_preload() -> void:
 
 func _retry_startup_preload() -> void:
 	_startup_retry_button.hide()
-	if CloudMapService.catalog.is_empty():
-		_show_startup("Повторное подключение к облаку...")
-		CloudMapService.refresh_catalog()
+	_show_startup("Повторная загрузка персонажа Сон Джин-Ву…")
+	if CloudCharacterService.character_catalog.is_empty():
+		CloudCharacterService.refresh_catalog()
+	var character_path: String = await CloudCharacterService.ensure_character("sung-jin-woo")
+	if character_path.is_empty():
+		_startup_loading = false
+		_startup_status_label.text = "Загрузка не удалась. Нажмите «ПОВТОРИТЬ»."
+		_startup_retry_button.show()
 		return
-	if _startup_index >= _startup_queue.size():
-		_startup_queue.clear()
-		_startup_index = 0
-		for map_info in CloudMapService.catalog:
-			if not CloudMapService.is_map_installed(map_info):
-				_startup_queue.append(map_info)
-	_start_next_startup_download()
+	_finish_startup_preload()
 
 
 func _build_notice_panel() -> void:
