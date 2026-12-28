@@ -243,6 +243,7 @@ jobs:
           HD_ZIP_PATH="$GITHUB_WORKSPACE/build/HERO-STRIKE-HD.zip" \
           HD_SHA256="$HD_SHA" \
           LOW_CHARACTER_PATH="$GITHUB_WORKSPACE/build/Sung-Jin-Woo-Low.glb" \
+          LOW_CHARACTER_DIR="$GITHUB_WORKSPACE/build/roster/low" \\
           "$GODOT_BIN" --headless --path GodotProject --script res://tests/test_quality_pack_install.gd
 
       - name: Publish versioned quality resource release
@@ -354,7 +355,7 @@ jobs:
               "character_count": len(characters),
               "files": hd_files
           }
-          manifest_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+          manifest_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
           print(json.dumps({
               "map_low_size": low_size,
               "map_low_sha256": low_hash,
