@@ -154,18 +154,25 @@ def prepare_glb(source: Path, destination: Path, blender_script: Path) -> Path:
     return destination
 
 
-def make_variant(source: Path, destination: Path, quality: str) -> None:
+def make_variant(source: Path, destination: Path, quality: str) -> bool:
     destination.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, destination)
+    optimized = False
     if quality in ("low", "medium"):
         ratio, texture_size = (("0.32", "768") if quality == "low" else ("0.72", "2048"))
         simplified = destination.with_name(destination.stem + ".simplified.glb")
         resized = destination.with_name(destination.stem + ".resized.glb")
         run(["gltf-transform", "simplify", str(destination), str(simplified), "--ratio", ratio, "--error", "0.001"])
         run(["gltf-transform", "resize", str(simplified), str(resized), "--width", texture_size, "--height", texture_size])
-        resized.replace(destination)
+        if resized.stat().st_size < source.stat().st_size:
+            resized.replace(destination)
+            optimized = True
+        else:
+            resized.unlink(missing_ok=True)
+            shutil.copy2(source, destination)
         simplified.unlink(missing_ok=True)
     validate_glb(destination)
+    return optimized
 
 
 def main() -> None:
@@ -202,11 +209,12 @@ def main() -> None:
         }
         for quality in ("low", "medium", "ultra"):
             target = output / quality / f"{character_id}-{quality}.glb"
-            make_variant(prepared_source, target, quality)
+            optimized = make_variant(prepared_source, target, quality)
             entry["variants"][quality] = {
                 "file": str(target.relative_to(output)),
                 "size": target.stat().st_size,
                 "sha256": sha256(target),
+                "optimized": optimized,
             }
         report["roster"][character_id] = entry
         package_characters[character_id] = {
