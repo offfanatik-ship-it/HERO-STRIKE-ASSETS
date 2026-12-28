@@ -1,116 +1,262 @@
 extends CharacterBody3D
-## Split touch FPS-style movement: left joystick only moves, right touch only rotates view.
+## Split touch FPS controls with cloud-loaded animated Sung Jin-Woo character.
 
 const MOVE_SPEED := 5.2
 const GRAVITY := 18.0
 const LOOK_SENSITIVITY := 0.0032
 const MAX_PITCH := deg_to_rad(72.0)
+const TARGET_CHARACTER_HEIGHT := 1.78
 
-var _move_input := Vector2.ZERO
 var _camera_pivot: Node3D
 var _camera: Camera3D
 var _joystick: Control
 var _camera_finger := -1
-var _last_camera_touch := Vector2.ZERO
 var _look_mouse_active := false
+var _character_root: Node3D
+var _skeletons: Array[Skeleton3D] = []
+var _bone_rest: Dictionary = {}
+var _bone_groups := {"left_arm": [], "right_arm": [], "left_leg": [], "right_leg": [], "left_forearm": [], "right_forearm": [], "left_calf": [], "right_calf": []}
+var _animation_player: AnimationPlayer
+var _procedural_time := 0.0
+var _locomotion_speed := 0.0
+var _has_embedded_locomotion := false
 
 func _ready() -> void:
-	name = "Player"
-	_add_collision()
-	_add_visual()
-	_add_camera()
-	_add_touch_controls()
-	_camera.current = true
+    name = "Player"
+    _add_collision()
+    _add_camera()
+    _add_touch_controls()
+    _camera.current = true
+    _load_cloud_character()
 
 func _add_collision() -> void:
-	var collision := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.38
-	capsule.height = 1.8
-	collision.shape = capsule
-	collision.position.y = 0.9
-	add_child(collision)
-
-func _add_visual() -> void:
-	var body := MeshInstance3D.new()
-	body.name = "PlayerBody"
-	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.36
-	mesh.height = 1.75
-	body.mesh = mesh
-	body.position.y = 0.9
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.12, 0.48, 0.92)
-	material.roughness = 0.72
-	body.material_override = material
-	add_child(body)
+    var collision := CollisionShape3D.new()
+    var capsule := CapsuleShape3D.new()
+    capsule.radius = 0.38
+    capsule.height = 1.8
+    collision.shape = capsule
+    collision.position.y = 0.9
+    add_child(collision)
 
 func _add_camera() -> void:
-	_camera_pivot = Node3D.new()
-	_camera_pivot.name = "CameraPivot"
-	_camera_pivot.position = Vector3(0.0, 1.55, 0.0)
-	add_child(_camera_pivot)
-	_camera = Camera3D.new()
-	_camera.name = "PlayerCamera"
-	_camera.position = Vector3(0.0, 0.15, 5.2)
-	_camera.look_at_from_position(_camera.position, Vector3(0.0, 0.0, 0.0), Vector3.UP)
-	_camera_pivot.add_child(_camera)
+    _camera_pivot = Node3D.new()
+    _camera_pivot.name = "CameraPivot"
+    _camera_pivot.position = Vector3(0.0, 1.55, 0.0)
+    add_child(_camera_pivot)
+    _camera = Camera3D.new()
+    _camera.name = "PlayerCamera"
+    _camera.position = Vector3(0.0, 0.15, 5.2)
+    _camera.look_at_from_position(_camera.position, Vector3.ZERO, Vector3.UP)
+    _camera_pivot.add_child(_camera)
 
 func _add_touch_controls() -> void:
-	var layer := CanvasLayer.new()
-	layer.name = "TouchControls"
-	layer.layer = 20
-	add_child(layer)
-	var safe_area := Control.new()
-	safe_area.name = "TouchOverlay"
-	safe_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	safe_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(safe_area)
-	_joystick = preload("res://VirtualJoystick.gd").new()
-	_joystick.name = "MovementJoystick"
-	_joystick.anchor_left = 0.0
-	_joystick.anchor_top = 1.0
-	_joystick.anchor_right = 0.0
-	_joystick.anchor_bottom = 1.0
-	_joystick.offset_left = 26.0
-	_joystick.offset_top = -246.0
-	_joystick.offset_right = 246.0
-	_joystick.offset_bottom = -26.0
-	safe_area.add_child(_joystick)
+    var layer := CanvasLayer.new()
+    layer.name = "TouchControls"
+    layer.layer = 20
+    add_child(layer)
+    var safe_area := Control.new()
+    safe_area.name = "TouchOverlay"
+    safe_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    safe_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    layer.add_child(safe_area)
+    _joystick = preload("res://VirtualJoystick.gd").new()
+    _joystick.name = "MovementJoystick"
+    _joystick.anchor_left = 0.0
+    _joystick.anchor_top = 1.0
+    _joystick.anchor_right = 0.0
+    _joystick.anchor_bottom = 1.0
+    _joystick.offset_left = 26.0
+    _joystick.offset_top = -246.0
+    _joystick.offset_right = 246.0
+    _joystick.offset_bottom = -26.0
+    safe_area.add_child(_joystick)
+
+func _load_cloud_character() -> void:
+    var model_path := await CloudCharacterService.ensure_character("sung-jin-woo")
+    if model_path.is_empty():
+        push_warning("Sung Jin-Woo cloud model is not ready; player capsule fallback remains active.")
+        _add_fallback_visual()
+        return
+    var document := GLTFDocument.new()
+    var state := GLTFState.new()
+    var parse_error := document.append_from_file(ProjectSettings.globalize_path(model_path), state)
+    if parse_error != OK:
+        push_error("Sung Jin-Woo GLB could not be parsed: %s" % parse_error)
+        _add_fallback_visual()
+        return
+    var generated := document.generate_scene(state)
+    if generated == null:
+        push_error("Sung Jin-Woo GLB did not produce a scene.")
+        _add_fallback_visual()
+        return
+    _character_root = Node3D.new()
+    _character_root.name = "SungJinWoo"
+    add_child(_character_root)
+    _character_root.add_child(generated)
+    _fit_character_to_player(generated)
+    _collect_rig(generated)
+    _setup_embedded_animations(generated)
+    _add_camera_follow_offset()
+
+func _fit_character_to_player(model: Node3D) -> void:
+    var bounds := _calculate_visual_bounds(model)
+    if bounds.size.y > 0.01:
+        var scale_factor := TARGET_CHARACTER_HEIGHT / bounds.size.y
+        model.scale = Vector3.ONE * scale_factor
+        model.position.y = -bounds.position.y * scale_factor
+
+func _calculate_visual_bounds(root: Node) -> AABB:
+    var result := AABB()
+    var first := true
+    var nodes: Array[Node] = [root]
+    while not nodes.is_empty():
+        var node: Node = nodes.pop_back()
+        if node is MeshInstance3D:
+            var mesh_node := node as MeshInstance3D
+            var box := mesh_node.transform * mesh_node.get_aabb()
+            if first:
+                result = box
+                first = false
+            else:
+                result = result.merge(box)
+        for child in node.get_children():
+            nodes.append(child)
+    return result
+
+func _collect_rig(root: Node) -> void:
+    var nodes: Array[Node] = [root]
+    while not nodes.is_empty():
+        var node: Node = nodes.pop_back()
+        if node is Skeleton3D:
+            var skeleton := node as Skeleton3D
+            _skeletons.append(skeleton)
+            for index in range(skeleton.get_bone_count()):
+                var bone_name := skeleton.get_bone_name(index).to_lower().replace("-", "_").replace(" ", "_")
+                _bone_rest[skeleton.get_instance_id() * 100000 + index] = skeleton.get_bone_pose_rotation(index)
+                _classify_bone(skeleton, index, bone_name)
+        for child in node.get_children():
+            nodes.append(child)
+
+func _classify_bone(skeleton: Skeleton3D, index: int, bone_name: String) -> void:
+    var left := bone_name.contains("left") or bone_name.ends_with("_l") or bone_name.begins_with("l_")
+    var right := bone_name.contains("right") or bone_name.ends_with("_r") or bone_name.begins_with("r_")
+    if not left and not right:
+        return
+    var side := "left_" if left else "right_"
+    if bone_name.contains("forearm") or bone_name.contains("lowerarm"):
+        _bone_groups[side + "forearm"].append([skeleton, index])
+    elif bone_name.contains("upperarm") or bone_name.contains("arm"):
+        _bone_groups[side + "arm"].append([skeleton, index])
+    elif bone_name.contains("calf") or bone_name.contains("lowerleg"):
+        _bone_groups[side + "calf"].append([skeleton, index])
+    elif bone_name.contains("thigh") or bone_name.contains("upleg") or bone_name.contains("leg"):
+        _bone_groups[side + "leg"].append([skeleton, index])
+
+func _setup_embedded_animations(root: Node) -> void:
+    var nodes: Array[Node] = [root]
+    while not nodes.is_empty():
+        var node: Node = nodes.pop_back()
+        if node is AnimationPlayer and _animation_player == null:
+            _animation_player = node as AnimationPlayer
+        for child in node.get_children():
+            nodes.append(child)
+    if _animation_player == null:
+        return
+    for animation_name in _animation_player.get_animation_list():
+        var lowered := animation_name.to_lower()
+        if lowered.contains("walk") or lowered.contains("run"):
+            _has_embedded_locomotion = true
+            break
+    if _has_embedded_locomotion:
+        _play_embedded_locomotion()
+
+func _play_embedded_locomotion() -> void:
+    if _animation_player == null:
+        return
+    for animation_name in _animation_player.get_animation_list():
+        var lowered := animation_name.to_lower()
+        if _locomotion_speed > 0.15 and (lowered.contains("walk") or lowered.contains("run")):
+            _animation_player.play(animation_name)
+            return
+        if _locomotion_speed <= 0.15 and lowered.contains("idle"):
+            _animation_player.play(animation_name)
+            return
+
+func _add_fallback_visual() -> void:
+    if _character_root != null:
+        return
+    var body := MeshInstance3D.new()
+    body.name = "PlayerBody"
+    var mesh := CapsuleMesh.new()
+    mesh.radius = 0.36
+    mesh.height = 1.75
+    body.mesh = mesh
+    body.position.y = 0.9
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.12, 0.48, 0.92)
+    body.material_override = material
+    add_child(body)
+
+func _add_camera_follow_offset() -> void:
+    # Preserve the existing third-person camera framing around the character.
+    _camera.position = Vector3(0.0, 0.15, 5.2)
 
 func _physics_process(delta: float) -> void:
-	var input_vector: Vector2 = _joystick.call("get_value") if is_instance_valid(_joystick) else Vector2.ZERO
-	var forward := -global_transform.basis.z
-	var right := global_transform.basis.x
-	var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
-	velocity.x = direction.x * MOVE_SPEED
-	velocity.z = direction.z * MOVE_SPEED
-	if not is_on_floor():
-		velocity.y -= GRAVITY * delta
-	else:
-		velocity.y = -0.15
-	move_and_slide()
+    var input_vector: Vector2 = _joystick.call("get_value") if is_instance_valid(_joystick) else Vector2.ZERO
+    var forward := -global_transform.basis.z
+    var right := global_transform.basis.x
+    var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
+    _locomotion_speed = direction.length() * (MOVE_SPEED if direction.length() > 0.01 else 0.0)
+    velocity.x = direction.x * MOVE_SPEED
+    velocity.z = direction.z * MOVE_SPEED
+    if not is_on_floor():
+        velocity.y -= GRAVITY * delta
+    else:
+        velocity.y = -0.15
+    move_and_slide()
+    _update_locomotion(delta, input_vector)
+
+func _update_locomotion(delta: float, input_vector: Vector2) -> void:
+    if _has_embedded_locomotion:
+        _play_embedded_locomotion()
+        return
+    if _skeletons.is_empty():
+        return
+    _procedural_time += delta * (7.5 if _locomotion_speed > 0.15 else 2.0)
+    var amount := clampf(input_vector.length(), 0.0, 1.0)
+    var stride := sin(_procedural_time) * 0.58 * amount
+    var arm_swing := -stride * 0.85
+    _apply_bone_group("left_leg", stride)
+    _apply_bone_group("right_leg", -stride)
+    _apply_bone_group("left_calf", maxf(0.0, -stride) * 0.55)
+    _apply_bone_group("right_calf", maxf(0.0, stride) * 0.55)
+    _apply_bone_group("left_arm", arm_swing)
+    _apply_bone_group("right_arm", -arm_swing)
+    _apply_bone_group("left_forearm", 0.12 * amount)
+    _apply_bone_group("right_forearm", 0.12 * amount)
+
+func _apply_bone_group(group_name: String, angle: float) -> void:
+    for entry in _bone_groups[group_name]:
+        var skeleton: Skeleton3D = entry[0]
+        var index: int = entry[1]
+        var key: int = skeleton.get_instance_id() * 100000 + index
+        var base: Quaternion = _bone_rest.get(key, Quaternion.IDENTITY)
+        skeleton.set_bone_pose_rotation(index, base * Quaternion(Vector3.RIGHT, angle))
 
 func _input(event: InputEvent) -> void:
-	var half_width := get_viewport().get_visible_rect().size.x * 0.5
-	if event is InputEventScreenTouch:
-		if event.pressed and event.position.x >= half_width and _camera_finger == -1:
-			_camera_finger = event.index
-			_last_camera_touch = event.position
-		elif not event.pressed and event.index == _camera_finger:
-			_camera_finger = -1
-	elif event is InputEventScreenDrag and event.index == _camera_finger:
-		_rotate_camera(event.relative)
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		_look_mouse_active = event.pressed and event.position.x >= half_width
-	elif event is InputEventMouseMotion and _look_mouse_active:
-		_rotate_camera(event.relative)
+    var half_width := get_viewport().get_visible_rect().size.x * 0.5
+    if event is InputEventScreenTouch:
+        if event.pressed and event.position.x >= half_width and _camera_finger == -1:
+            _camera_finger = event.index
+        elif not event.pressed and event.index == _camera_finger:
+            _camera_finger = -1
+    elif event is InputEventScreenDrag and event.index == _camera_finger:
+        _rotate_camera(event.relative)
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        _look_mouse_active = event.pressed and event.position.x >= half_width
+    elif event is InputEventMouseMotion and _look_mouse_active:
+        _rotate_camera(event.relative)
 
 func _rotate_camera(delta: Vector2) -> void:
-	# This handler accepts only right-half touches; joystick events never reach it.
-	rotate_y(-delta.x * LOOK_SENSITIVITY)
-	_camera_pivot.rotation.x = clampf(
-		_camera_pivot.rotation.x - delta.y * LOOK_SENSITIVITY,
-		-MAX_PITCH,
-		MAX_PITCH
-	)
+    rotate_y(-delta.x * LOOK_SENSITIVITY)
+    _camera_pivot.rotation.x = clampf(_camera_pivot.rotation.x - delta.y * LOOK_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
