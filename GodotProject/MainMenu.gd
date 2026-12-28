@@ -61,7 +61,7 @@ func _build_artwork_canvas() -> void:
     _artwork_area.add_child(background)
 
 func _build_artwork_buttons() -> void:
-    _add_artwork_button("play", _show_characters)
+    _add_artwork_button("play", _show_maps)
     _add_artwork_button("settings", _show_settings)
     _add_artwork_button("exit", _on_exit_pressed)
     _add_artwork_button("gear", _show_settings)
@@ -232,7 +232,7 @@ func _build_characters_panel() -> void:
     _character_list.add_theme_constant_override("separation", 10)
     content.add_child(_character_list)
     var back := _make_panel_button("НАЗАД")
-    back.pressed.connect(_show_main_menu)
+    back.pressed.connect(_show_maps)
     content.add_child(back)
     _characters_panel.hide()
 
@@ -261,7 +261,7 @@ func _build_maps_panel() -> void:
             map_button.pressed.connect(_on_map_selected.bind(str(map_info.get("id", ""))))
             content.add_child(map_button)
     var back := _make_panel_button("НАЗАД")
-    back.pressed.connect(_show_characters)
+    back.pressed.connect(_show_main_menu)
     content.add_child(back)
     _maps_panel.hide()
 
@@ -290,10 +290,10 @@ func _build_notice_panel() -> void:
     _notice_label = _make_label("")
     content.add_child(_notice_label)
     var understood := _make_panel_button("ПОНЯТНО")
-    understood.pressed.connect(_show_maps)
+    understood.pressed.connect(_show_characters)
     content.add_child(understood)
     var back := _make_panel_button("НАЗАД")
-    back.pressed.connect(_show_maps)
+    back.pressed.connect(_show_characters)
     content.add_child(back)
     _notice_panel.hide()
 
@@ -394,7 +394,12 @@ func _show_maps() -> void:
 
 func _on_character_selected(character_id: String) -> void:
     Settings.set_selected_character(character_id)
-    _show_maps()
+    var selected_map := Settings.selected_map
+    _notice_label.text = "Персонаж: %s\\nКарта: %s\\nИгровая сцена ещё не подключена." % [
+        _character_display_name(character_id), selected_map
+    ]
+    _hide_all_panels()
+    _notice_panel.show()
 
 func _on_quality_selected(index: int) -> void:
     var values: Array[String] = ["LOW", "MEDIUM", "ULTRA"]
