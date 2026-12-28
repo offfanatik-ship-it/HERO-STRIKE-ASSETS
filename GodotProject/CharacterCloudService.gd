@@ -1,6 +1,7 @@
 extends Node
 ## Downloads and caches playable character assets from the public HERO STRIKE CLOUD manifest.
 
+signal catalog_ready
 signal character_download_progress(character_id: String, downloaded: int, total: int)
 signal character_download_finished(character_id: String, local_path: String)
 signal character_ready(character_id: String, local_path: String)
@@ -57,11 +58,15 @@ func _on_manifest_completed(result: int, response_code: int, _headers: PackedStr
             character_catalog.append(item)
     if character_catalog.is_empty():
         operation_failed.emit("В каталоге нет подходящих GLB-персонажей.")
+        catalog_ready.emit()
         return
+    catalog_ready.emit()
     # Ensure the default playable hero is cached before gameplay is entered.
     await ensure_character("sung-jin-woo")
 
 func ensure_character(character_id: String) -> String:
+    if character_catalog.is_empty() and _manifest_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+        await catalog_ready
     var info: Dictionary = {}
     for item in character_catalog:
         if str(item.get("id", "")) == character_id:
