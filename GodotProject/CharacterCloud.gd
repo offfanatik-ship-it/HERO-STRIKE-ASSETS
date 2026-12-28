@@ -119,7 +119,25 @@ func get_model_path(character_id: String, quality: String = "") -> String:
     var requested := ROOT_DIR.path_join(character_id).path_join(tier + ".glb")
     if FileAccess.file_exists(requested):
         return requested
-    return ROOT_DIR.path_join(character_id).path_join("low.glb")
+    var low_path := ROOT_DIR.path_join(character_id).path_join("low.glb")
+    return low_path if FileAccess.file_exists(low_path) else ""
+
+func instantiate_character(character_id: String, quality: String = "") -> Node:
+    var model_path := get_model_path(character_id, quality)
+    if model_path.is_empty():
+        last_error = "Модель персонажа ещё не скачана: " + character_id
+        return null
+    var document := GLTFDocument.new()
+    var state := GLTFState.new()
+    var parse_error := document.append_from_file(ProjectSettings.globalize_path(model_path), state)
+    if parse_error != OK:
+        last_error = "Не удалось открыть скачанную GLB-модель %s (код %d)." % [character_id, parse_error]
+        return null
+    var instance := document.generate_scene(state)
+    if instance == null:
+        last_error = "Не удалось создать сцену персонажа: " + character_id
+        return null
+    return instance
 
 func _ensure_variant(character_id: String, tier: String, item: Dictionary) -> bool:
     var url := str(item.get("url", ""))
