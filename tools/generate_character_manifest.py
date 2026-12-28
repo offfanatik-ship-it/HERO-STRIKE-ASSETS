@@ -36,7 +36,7 @@ for ident,name,_ in CHARACTERS:
             raise SystemExit(f"Missing variant: {path}")
         rel=path.relative_to(ROOT).as_posix()
         variants[tier]={
-            "url":f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/{rel}",
+            "url":f"https://media.githubusercontent.com/media/{REPO}/{BRANCH}/{rel}",
             "sha256":sha(path),
             "bytes":path.stat().st_size,
         }
