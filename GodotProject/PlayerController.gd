@@ -62,7 +62,7 @@ func _add_touch_controls() -> void:
     var safe_area := Control.new()
     safe_area.name = "TouchOverlay"
     safe_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    safe_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    safe_area.mouse_filter = Control.MOUSE_FILTER_PASS
     layer.add_child(safe_area)
     _joystick = preload("res://VirtualJoystick.gd").new()
     _joystick.name = "MovementJoystick"
@@ -275,6 +275,12 @@ func _play_embedded_locomotion() -> void:
     if not desired.is_empty() and desired != _active_animation_name:
         _active_animation_name = desired
         _animation_player.play(desired)
+    elif desired.is_empty() and _locomotion_speed <= 0.15 and _animation_player.is_playing():
+        # Never leave the last walk/run clip looping when the joystick is released.
+        _animation_player.stop()
+        _active_animation_name = ""
+    if _animation_player.is_playing():
+        _animation_player.speed_scale = clampf(_locomotion_speed / 3.2, 0.65, 1.35) if _locomotion_speed > 0.15 else 1.0
 
 func _add_fallback_visual() -> void:
     if is_instance_valid(_fallback_visual) or _character_root != null:
