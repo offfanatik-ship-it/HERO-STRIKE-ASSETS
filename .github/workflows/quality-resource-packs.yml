@@ -34,6 +34,8 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install -y python3-pil blender
+          blender --background --python-expr "import sys, ensurepip, subprocess; print('Blender Python:', sys.version); ensurepip.bootstrap(); subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', 'numpy'])"
+          blender --background --python-expr "import numpy; print('BLENDER_NUMPY_READY', numpy.__version__)"
           npm install --global @gltf-transform/cli@4.2.1
           gltf-transform --help | head -40
 
