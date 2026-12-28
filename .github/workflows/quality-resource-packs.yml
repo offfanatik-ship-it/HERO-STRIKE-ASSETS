@@ -1,0 +1,216 @@
+name: Build LOW base and optional MEDIUM ULTRA HD resource packs
+
+on:
+  push:
+    branches: [hero-strike-cloud-site]
+    paths:
+      - ".github/workflows/quality-resource-packs.yml"
+      - "tools/build_quality_packs.py"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hero-strike-quality-resource-packs
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout current branch
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          fetch-depth: 0
+
+      - name: Install image and glTF optimization tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
+          npm install --global @gltf-transform/cli@4.2.1
+          gltf-transform --help | head -40
+
+      - name: Download and safely extract original map source
+        env:
+          DROPBOX_FOLDER_URL: "https://www.dropbox.com/scl/fo/iprxj0qvzzu28j2nmg5db/AKmb5ej5vmLvYi_RoYlIvhE?rlkey=pfwklmlv8v8ln5qydfrpwfer3&dl=1"
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 4 --retry-delay 4 --connect-timeout 30 --max-time 2400 "$DROPBOX_FOLDER_URL" -o /tmp/map-source.zip
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import PurePosixPath
+          from pathlib import Path
+          archive_path = "/tmp/map-source.zip"
+          root = Path("source")
+          root.mkdir(exist_ok=True)
+          with zipfile.ZipFile(archive_path) as z:
+              bad = z.testzip()
+              if bad:
+                  raise SystemExit(f"Source ZIP CRC error: {bad}")
+              for item in z.infolist():
+                  name = item.filename.replace("\\", "/").lstrip("/")
+                  path = PurePosixPath(name)
+                  if not name or path.is_absolute() or ".." in path.parts:
+                      continue
+                  target = root.joinpath(*path.parts)
+                  if item.is_dir():
+                      target.mkdir(parents=True, exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True, exist_ok=True)
+                      with z.open(item) as src, target.open("wb") as dst:
+                          while chunk := src.read(8 * 1024 * 1024):
+                              dst.write(chunk)
+          PY
+          INNER="$(find source -type f -iname '*morthea*pack*.zip' -print -quit)"
+          if [ -n "$INNER" ]; then
+            unzip -tq "$INNER"
+            mkdir -p source/inner
+            unzip -q "$INNER" -d source/inner
+            cp -a source/inner/. source/
+          fi
+          PROJECT="$(find source -type f -name project.godot -path '*/02_Demo_Godot/*' -print -quit)"
+          test -n "$PROJECT"
+          PROJECT_DIR="$(dirname "$PROJECT")"
+          test -s "$PROJECT_DIR/scenes/maps/Morthea.tscn"
+          test -s "$PROJECT_DIR/assets/maps/morthea/Morthea_Ville.glb"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Resolved source project: $PROJECT_DIR"
+          find "$PROJECT_DIR" -type f \( -iname '*.glb' -o -iname '*.png' -o -iname '*.jpg' -o -iname '*.webp' \) | wc -l
+
+      - name: Download Godot 4.8 headless editor
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/godot
+          curl --fail --location --retry 4 https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          GODOT="$(find /tmp/godot -maxdepth 1 -type f -name 'Godot_v4.8-stable_linux.x86_64' -print -quit)"
+          test -n "$GODOT"
+          chmod +x "$GODOT"
+          echo "GODOT_BIN=$GODOT" >> "$GITHUB_ENV"
+          "$GODOT" --version
+
+      - name: Build actual optimized LOW MEDIUM and original ULTRA PCKs
+        run: |
+          set -euo pipefail
+          python3 tools/build_quality_packs.py --project "$PROJECT_DIR" --godot "$GODOT_BIN" --output "$RUNNER_TEMP/quality"
+          mkdir -p build
+          cp "$RUNNER_TEMP/quality/Morthea-Low.pck" build/
+          cp "$RUNNER_TEMP/quality/Morthea-Medium.pck" build/
+          cp "$RUNNER_TEMP/quality/Morthea-Ultra.pck" build/
+          cp "$RUNNER_TEMP/quality/quality-build-report.json" build/
+          python3 - <<'PY'
+          import zipfile, os
+          with zipfile.ZipFile("build/Morthea-Low.zip", "w", compression=zipfile.ZIP_STORED) as z:
+              z.write("build/Morthea-Low.pck", "Morthea-Low.pck")
+          with zipfile.ZipFile("build/HERO-STRIKE-HD.zip", "w", compression=zipfile.ZIP_STORED) as z:
+              z.write("build/Morthea-Medium.pck", "medium.pck")
+              z.write("build/Morthea-Ultra.pck", "ultra.pck")
+              z.writestr("quality_pack.json", '{"medium_pck":"medium.pck","ultra_pck":"ultra.pck","schema_version":1}')
+          for path in ["build/Morthea-Low.zip", "build/HERO-STRIKE-HD.zip"]:
+              with zipfile.ZipFile(path) as z:
+                  bad = z.testzip()
+                  if bad: raise SystemExit(f"ZIP CRC failure in {path}: {bad}")
+                  print(path, "bytes=", os.path.getsize(path), "entries=", z.namelist())
+          PY
+          sha256sum build/Morthea-Low.zip | tee build/Morthea-Low.zip.sha256
+          stat -c '%s' build/Morthea-Low.zip > build/Morthea-Low.zip.size
+          sha256sum build/HERO-STRIKE-HD.zip | tee build/HERO-STRIKE-HD.zip.sha256
+          stat -c '%s' build/HERO-STRIKE-HD.zip > build/HERO-STRIKE-HD.zip.size
+          test -s build/Morthea-Low.zip
+          test -s build/HERO-STRIKE-HD.zip
+
+      - name: Verify all PCKs contain the map entry scene and core geometry
+        run: |
+          set -euo pipefail
+          for pck in build/Morthea-Low.pck build/Morthea-Medium.pck build/Morthea-Ultra.pck; do
+            strings "$pck" | grep -F 'scenes/maps/Morthea.tscn'
+            strings "$pck" | grep -F 'Morthea_Ville.glb'
+            echo "PCK_CONTENT_CHECK=PASS $pck"
+          done
+          cat build/quality-build-report.json
+
+      - name: Publish versioned quality resource release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: morthea-quality-v2
+          name: HERO STRIKE Morthéa Quality Packs v2
+          body: |
+            Verified three-tier graphics resources for HERO STRIKE 5V5.
+            The base LOW archive contains the mobile-optimized LOW PCK.
+            The optional HD archive contains both MEDIUM and original-detail ULTRA PCKs.
+            All PCKs preserve the original res:// paths and map entry scene.
+          files: |
+            build/Morthea-Low.zip
+            build/Morthea-Low.zip.sha256
+            build/Morthea-Low.zip.size
+            build/HERO-STRIKE-HD.zip
+            build/HERO-STRIKE-HD.zip.sha256
+            build/HERO-STRIKE-HD.zip.size
+            build/quality-build-report.json
+          fail_on_unmatched_files: true
+          make_latest: false
+
+      - name: Update public resource catalog with verified sizes and hashes
+        env:
+          LOW_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/Morthea-Low.zip"
+          HD_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/HERO-STRIKE-HD.zip"
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          def digest(path):
+              h=hashlib.sha256()
+              with open(path,'rb') as f:
+                  for block in iter(lambda:f.read(1024*1024),b''): h.update(block)
+              return h.hexdigest(), os.path.getsize(path)
+          low_hash, low_size = digest("build/Morthea-Low.zip")
+          hd_hash, hd_size = digest("build/HERO-STRIKE-HD.zip")
+          path=Path("docs/manifest.json")
+          data=json.loads(path.read_text(encoding="utf-8"))
+          item=next((x for x in data.get("maps",[]) if x.get("id")=="morthea"),None)
+          if item is None: raise SystemExit("Map entry missing from docs/manifest.json")
+          item.update({
+              "version":"2.0.0",
+              "size":low_size,
+              "sha256":low_hash,
+              "archive_url":os.environ["LOW_URL"],
+              "resource_pack":"Morthea-Low.pck",
+              "resource_pack_size":os.path.getsize("build/Morthea-Low.pck"),
+              "resource_pack_sha256":digest("build/Morthea-Low.pck")[0],
+              "files":[{"variant":"low","url":os.environ["LOW_URL"],"size":low_size,"sha256":low_hash}]
+          })
+          data["hd_resources"]={
+              "version":"2.0.0",
+              "url":os.environ["HD_URL"],
+              "size":hd_size,
+              "sha256":hd_hash,
+              "variants":["medium","ultra"],
+              "files":[
+                  {"variant":"medium","file":"medium.pck","size":os.path.getsize("build/Morthea-Medium.pck")},
+                  {"variant":"ultra","file":"ultra.pck","size":os.path.getsize("build/Morthea-Ultra.pck")}
+              ]
+          }
+          path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          print(json.dumps({"low_size":low_size,"low_sha256":low_hash,"hd_size":hd_size,"hd_sha256":hd_hash},indent=2))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/manifest.json
+          git commit -m "Publish verified LOW and HD quality resource catalog"
+          git push origin HEAD:hero-strike-cloud-site
+
+      - name: Upload build report and checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: HERO-STRIKE-QUALITY-PACK-BUILD-REPORT
+          path: |
+            build/quality-build-report.json
+            build/*.sha256
+            build/*.size
+          if-no-files-found: error
+          retention-days: 30
