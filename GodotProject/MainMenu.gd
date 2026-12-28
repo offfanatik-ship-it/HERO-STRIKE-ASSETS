@@ -410,16 +410,13 @@ func _on_fps_selected(index: int, option: OptionButton) -> void:
 
 func _on_map_selected(map_id: String) -> void:
     Settings.set_selected_map(map_id)
-    var selected_name := Settings.selected_character
+    _show_characters()
+
+func _character_display_name(character_id: String) -> String:
     for entry in CharacterCloud.characters:
-        if str(entry.get("id", "")) == selected_name:
-            selected_name = str(entry.get("name", selected_name))
-            break
-    _notice_label.text = "Персонаж: %s\nКарта: %s" % [selected_name, map_id]
-    for button in _main_buttons:
-        button.hide()
-    _hide_all_panels()
-    _notice_panel.show()
+        if str(entry.get("id", "")) == character_id:
+            return str(entry.get("name", character_id))
+    return character_id
 
 func _on_exit_pressed() -> void:
     get_tree().quit()
