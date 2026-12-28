@@ -159,14 +159,28 @@ func _build_artwork_canvas() -> void:
 	_artwork_area.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_artwork_area)
 
-	var background := TextureRect.new()
-	background.name = "FinalMenuBackground"
-	background.texture = _artwork
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	background.stretch_mode = TextureRect.STRETCH_SCALE
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_artwork_area.add_child(background)
+	var video_stream := load(VIDEO_BACKGROUND) as VideoStream
+	if video_stream != null:
+		var video_player := VideoStreamPlayer.new()
+		video_player.name = "AnimatedMenuBackground"
+		video_player.stream = video_stream
+		video_player.expand = true
+		video_player.loop = true
+		video_player.volume_db = -80.0
+		video_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		video_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_artwork_area.add_child(video_player)
+		video_player.play()
+	else:
+		push_warning("Animated menu video is unavailable; using static artwork.")
+		var background := TextureRect.new()
+		background.name = "FinalMenuBackgroundFallback"
+		background.texture = _artwork
+		background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		background.stretch_mode = TextureRect.STRETCH_SCALE
+		background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_artwork_area.add_child(background)
 
 
 func _build_artwork_buttons() -> void:
