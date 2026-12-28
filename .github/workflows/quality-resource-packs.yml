@@ -81,6 +81,17 @@ jobs:
           echo "Resolved source project: $PROJECT_DIR"
           find "$PROJECT_DIR" -type f \( -iname '*.glb' -o -iname '*.png' -o -iname '*.jpg' -o -iname '*.webp' \) | wc -l
 
+      - name: Download and verify original Sung Jin-Woo GLB
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 4 --retry-delay 3 --connect-timeout 30 --max-time 1800 \
+            'https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&st=5erohmhe&dl=1' \
+            --output /tmp/Sung-Jin-Woo-Original.glb
+          test "$(stat -c%s /tmp/Sung-Jin-Woo-Original.glb)" -eq 129129836
+          printf 'glTF' | cmp -n 4 - /tmp/Sung-Jin-Woo-Original.glb
+          echo "SUNG_JIN_WOO_SOURCE=/tmp/Sung-Jin-Woo-Original.glb" >> "$GITHUB_ENV"
+          sha256sum /tmp/Sung-Jin-Woo-Original.glb
+
       - name: Download Godot 4.8 headless editor
         run: |
           set -euo pipefail
@@ -96,11 +107,14 @@ jobs:
       - name: Build actual optimized LOW MEDIUM and original ULTRA PCKs
         run: |
           set -euo pipefail
-          python3 tools/build_quality_packs.py --project "$PROJECT_DIR" --godot "$GODOT_BIN" --output "$RUNNER_TEMP/quality"
+          python3 tools/build_quality_packs.py --project "$PROJECT_DIR" --character "$SUNG_JIN_WOO_SOURCE" --godot "$GODOT_BIN" --output "$RUNNER_TEMP/quality"
           mkdir -p build
           cp "$RUNNER_TEMP/quality/Morthea-Low.pck" build/
           cp "$RUNNER_TEMP/quality/Morthea-Medium.pck" build/
           cp "$RUNNER_TEMP/quality/Morthea-Ultra.pck" build/
+          cp "$RUNNER_TEMP/quality/Sung-Jin-Woo-Low.glb" build/
+          cp "$RUNNER_TEMP/quality/Sung-Jin-Woo-Medium.glb" build/
+          cp "$RUNNER_TEMP/quality/Sung-Jin-Woo-Ultra.glb" build/
           cp "$RUNNER_TEMP/quality/quality-build-report.json" build/
           python3 - <<'PY'
           import zipfile, os
@@ -109,7 +123,9 @@ jobs:
           with zipfile.ZipFile("build/HERO-STRIKE-HD.zip", "w", compression=zipfile.ZIP_STORED) as z:
               z.write("build/Morthea-Medium.pck", "medium.pck")
               z.write("build/Morthea-Ultra.pck", "ultra.pck")
-              z.writestr("quality_pack.json", '{"medium_pck":"medium.pck","ultra_pck":"ultra.pck","schema_version":1}')
+              z.write("build/Sung-Jin-Woo-Medium.glb", "sung-jin-woo-medium.glb")
+              z.write("build/Sung-Jin-Woo-Ultra.glb", "sung-jin-woo-ultra.glb")
+              z.writestr("quality_pack.json", '{"medium_pck":"medium.pck","ultra_pck":"ultra.pck","medium_character":"sung-jin-woo-medium.glb","ultra_character":"sung-jin-woo-ultra.glb","schema_version":1}')
           for path in ["build/Morthea-Low.zip", "build/HERO-STRIKE-HD.zip"]:
               with zipfile.ZipFile(path) as z:
                   bad = z.testzip()
@@ -147,8 +163,10 @@ jobs:
             build/Morthea-Low.zip
             build/Morthea-Low.zip.sha256
             build/Morthea-Low.zip.size
+            build/Sung-Jin-Woo-Low.glb
             build/HERO-STRIKE-HD.zip
             build/HERO-STRIKE-HD.zip.sha256
+            build/Sung-Jin-Woo-Low.glb
             build/HERO-STRIKE-HD.zip.size
             build/quality-build-report.json
           fail_on_unmatched_files: true
@@ -184,6 +202,10 @@ jobs:
               "resource_pack_sha256":digest("build/Morthea-Low.pck")[0],
               "files":[{"variant":"low","url":os.environ["LOW_URL"],"size":low_size,"sha256":low_hash}]
           })
+          hero=next((x for x in data.get("characters",[]) if x.get("id")=="sung-jin-woo"),None)
+          if hero is None: raise SystemExit("Sung Jin-Woo character entry missing from docs/manifest.json")
+          char_hash,char_size=digest("build/Sung-Jin-Woo-Low.glb")
+          hero.update({"url":"https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/Sung-Jin-Woo-Low.glb","size":char_size,"sha256":char_hash,"format":"glb","variants":{"low":"Sung-Jin-Woo-Low.glb","medium":"sung-jin-woo-medium.glb","ultra":"sung-jin-woo-ultra.glb"}})
           data["hd_resources"]={
               "version":"2.0.0",
               "url":os.environ["HD_URL"],
@@ -192,7 +214,9 @@ jobs:
               "variants":["medium","ultra"],
               "files":[
                   {"variant":"medium","file":"medium.pck","size":os.path.getsize("build/Morthea-Medium.pck")},
-                  {"variant":"ultra","file":"ultra.pck","size":os.path.getsize("build/Morthea-Ultra.pck")}
+                  {"variant":"ultra","file":"ultra.pck","size":os.path.getsize("build/Morthea-Ultra.pck")},
+                  {"variant":"medium-character","file":"sung-jin-woo-medium.glb","size":os.path.getsize("build/Sung-Jin-Woo-Medium.glb")},
+                  {"variant":"ultra-character","file":"sung-jin-woo-ultra.glb","size":os.path.getsize("build/Sung-Jin-Woo-Ultra.glb")}
               ]
           }
           path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
