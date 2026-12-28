@@ -70,10 +70,10 @@ func _add_touch_controls() -> void:
     _joystick.anchor_top = 1.0
     _joystick.anchor_right = 0.0
     _joystick.anchor_bottom = 1.0
-    _joystick.offset_left = 26.0
-    _joystick.offset_top = -246.0
-    _joystick.offset_right = 246.0
-    _joystick.offset_bottom = -26.0
+    _joystick.offset_left = 34.0
+    _joystick.offset_top = -254.0
+    _joystick.offset_right = 254.0
+    _joystick.offset_bottom = -34.0
     safe_area.add_child(_joystick)
     var look_hint := Label.new()
     look_hint.name = "CameraLookHint"
@@ -90,6 +90,24 @@ func _add_touch_controls() -> void:
     look_hint.offset_bottom = -26.0
     look_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
     safe_area.add_child(look_hint)
+    var look_pad := Control.new()
+    look_pad.name = "CameraTouchAreaIndicator"
+    look_pad.anchor_left = 1.0
+    look_pad.anchor_top = 1.0
+    look_pad.anchor_right = 1.0
+    look_pad.anchor_bottom = 1.0
+    look_pad.offset_left = -238.0
+    look_pad.offset_top = -238.0
+    look_pad.offset_right = -34.0
+    look_pad.offset_bottom = -34.0
+    look_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    look_pad.draw.connect(func() -> void:
+        var center := look_pad.size * 0.5
+        look_pad.draw_circle(center, 82.0, Color(0.10, 0.20, 0.34, 0.12))
+        look_pad.draw_arc(center, 82.0, 0.0, TAU, 64, Color(0.72, 0.86, 1.0, 0.28), 3.0, true)
+        look_pad.draw_arc(center, 60.0, 0.0, TAU, 64, Color(0.72, 0.86, 1.0, 0.16), 2.0, true)
+    )
+    safe_area.add_child(look_pad)
 
 func _add_spawn_ring() -> void:
     # Keep a visible marker fixed at the actual map spawn coordinate.
@@ -99,7 +117,7 @@ func _add_spawn_ring() -> void:
     var map_root := get_parent()
     if map_root != null:
         map_root.add_child(marker)
-        marker.global_position = global_position
+        marker.global_transform = global_transform
     else:
         add_child(marker)
 
@@ -110,7 +128,7 @@ func _add_spawn_ring() -> void:
     torus.outer_radius = 0.78
     ring.mesh = torus
     ring.rotation_degrees.x = 90.0
-    ring.position.y = 0.045
+    ring.position.y = 0.055
     var ring_material := StandardMaterial3D.new()
     ring_material.albedo_color = Color(0.22, 0.62, 1.0, 0.88)
     ring_material.emission_enabled = true
