@@ -123,6 +123,7 @@ var _play_selected_button: Button
 var _quality_option: OptionButton
 var _hd_install_button: Button
 var _hd_status_label: Label
+var _character_panel: PanelContainer
 
 
 func _ready() -> void:
@@ -137,6 +138,7 @@ func _ready() -> void:
 	_build_artwork_buttons()
 	_build_settings_panel()
 	_build_maps_panel()
+	_build_character_selection_panel()
 	_build_notice_panel()
 	_build_startup_panel()
 	# Keep startup dialogs mutually exclusive.
@@ -691,6 +693,21 @@ func _on_fps_selected(index: int, option: OptionButton) -> void:
 	Settings.set_max_fps(int(option.get_item_id(index)))
 
 
+func _build_character_selection_panel() -> void:
+	_character_panel = preload("res://CharacterSelectionPanel.gd").new()
+	_character_panel.confirmed.connect(_on_character_confirmed)
+	_character_panel.back_requested.connect(_on_character_back)
+	add_child(_character_panel)
+	_character_panel.hide()
+	_layout_panels()
+
+
+func _on_character_back() -> void:
+	if _character_panel != null:
+		_character_panel.hide()
+	_maps_panel.show()
+
+
 func _on_map_selected(map_id: String) -> void:
 	if _startup_loading:
 		return
@@ -698,7 +715,23 @@ func _on_map_selected(map_id: String) -> void:
 	_maps_panel.hide()
 	_settings_panel.hide()
 	_notice_panel.hide()
-	_show_startup("Открываем установленную карту: %s" % map_id)
+	_character_panel.show()
+
+
+func _on_character_confirmed(character_id: String) -> void:
+	if character_id.is_empty() or _startup_loading:
+		return
+	Settings.set_selected_character(character_id)
+	_character_panel.hide()
+	await _launch_selected_map()
+
+
+func _launch_selected_map() -> void:
+	var map_id := Settings.selected_map
+	if map_id.is_empty():
+		_maps_panel.show()
+		return
+	_show_startup("Открываем карту %s с бойцом %s…" % [map_id, Settings.selected_character])
 	var launched: bool = await CloudMapService.launch_installed_map(map_id)
 	_startup_loading = false
 	if not launched:
