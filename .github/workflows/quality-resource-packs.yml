@@ -254,7 +254,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: hero-strike-roster-${{ github.run_number }}
-          name: HERO STRIKE Eight Character Quality Packs #${{ github.run_number }}
+          name: "HERO STRIKE Eight Character Quality Packs #${{ github.run_number }}"
           body: |
             Verified three-tier graphics resources for HERO STRIKE 5V5.
             The base LOW archive contains the mobile-optimized LOW PCK.
@@ -265,7 +265,6 @@ jobs:
             build/Morthea-Low.zip
             build/Morthea-Low.zip.sha256
             build/Morthea-Low.zip.size
-            build/Sung-Jin-Woo-Low.glb
             build/roster/low/*.glb
             build/roster/roster-build-report.json
             build/HERO-STRIKE-HD.zip
