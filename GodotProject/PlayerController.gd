@@ -10,6 +10,11 @@ const TARGET_CHARACTER_HEIGHT := 1.78
 var _camera_pivot: Node3D
 var _camera: Camera3D
 var _joystick: Control
+var _jump_button: Control
+var _crouch_button: Control
+var _fire_button: Control
+var _crouching := false
+var _fire_held := false
 var _camera_finger := -1
 var _look_mouse_active := false
 var _character_root: Node3D
@@ -84,6 +89,15 @@ func _add_touch_controls() -> void:
     safe_area.add_child(_joystick)
     # Force a concrete touch target size after the full-screen parent enters layout.
     _joystick.size = Vector2(220.0, 220.0)
+    _apply_control_layout(_joystick, "move")
+    _jump_button = _create_action_button(safe_area, "jump", "ПРЫЖОК", Vector2(0.82, 0.70), Color(0.08, 0.38, 0.22, 0.92))
+    _crouch_button = _create_action_button(safe_area, "crouch", "ПРИСЕСТЬ", Vector2(0.70, 0.84), Color(0.30, 0.22, 0.08, 0.92))
+    _fire_button = _create_action_button(safe_area, "fire", "ОГОНЬ", Vector2(0.91, 0.86), Color(0.62, 0.10, 0.12, 0.96))
+    _jump_button.action_pressed.connect(_on_action_pressed)
+    _crouch_button.action_pressed.connect(_on_action_pressed)
+    _crouch_button.action_released.connect(_on_action_released)
+    _fire_button.action_pressed.connect(_on_action_pressed)
+    _fire_button.action_released.connect(_on_action_released)
     var look_hint := Label.new()
     look_hint.name = "CameraLookHint"
     look_hint.text = "ПОВОРОТ КАМЕРЫ"
@@ -394,8 +408,11 @@ func _physics_process(delta: float) -> void:
     var right := global_transform.basis.x
     var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
     _locomotion_speed = direction.length() * (MOVE_SPEED if direction.length() > 0.01 else 0.0)
-    velocity.x = direction.x * MOVE_SPEED
-    velocity.z = direction.z * MOVE_SPEED
+    var movement_speed := MOVE_SPEED * (0.55 if _crouching else 1.0)
+    velocity.x = direction.x * movement_speed
+    velocity.z = direction.z * movement_speed
+    if _crouching:
+        _locomotion_speed *= 0.55
     if not is_on_floor():
         velocity.y -= GRAVITY * delta
     else:
@@ -431,6 +448,10 @@ func _apply_bone_group(group_name: String, angle: float) -> void:
         skeleton.set_bone_pose_rotation(index, base * Quaternion(Vector3.RIGHT, angle))
 
 func _input(event: InputEvent) -> void:
+    if event is InputEventScreenTouch and event.pressed and _touch_over_action_button(event.position):
+        return
+    if event is InputEventScreenDrag and _touch_over_action_button(event.position):
+        return
     var half_width := get_viewport().get_visible_rect().size.x * 0.5
     if event is InputEventScreenTouch:
         if event.pressed and event.position.x >= half_width and _camera_finger == -1:
@@ -447,3 +468,50 @@ func _input(event: InputEvent) -> void:
 func _rotate_camera(delta: Vector2) -> void:
     rotate_y(-delta.x * LOOK_SENSITIVITY)
     _camera_pivot.rotation.x = clampf(_camera_pivot.rotation.x - delta.y * LOOK_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
+
+func _create_action_button(parent: Control, key: String, title: String, fallback_position: Vector2, tint: Color) -> Control:
+    var button = preload("res://CircleActionButton.gd").new()
+    button.name = key.capitalize() + "Button"
+    button.action = key
+    button.caption = title
+    button.fill = tint
+    parent.add_child(button)
+    _apply_control_layout(button, key, fallback_position)
+    return button
+
+func _apply_control_layout(control: Control, key: String, fallback_position: Vector2 = Vector2(-1.0, -1.0)) -> void:
+    var data: Dictionary = ControlLayout.get_item(key)
+    var view_size := get_viewport().get_visible_rect().size
+    var diameter := float(data.get("size", 220.0))
+    control.anchor_left = 0.0
+    control.anchor_top = 0.0
+    control.anchor_right = 0.0
+    control.anchor_bottom = 0.0
+    var x := float(data.get("x", fallback_position.x if fallback_position.x >= 0.0 else 0.145))
+    var y := float(data.get("y", fallback_position.y if fallback_position.y >= 0.0 else 0.79))
+    control.position = Vector2(x * view_size.x - diameter * 0.5, y * view_size.y - diameter * 0.5)
+    control.size = Vector2(diameter, diameter)
+    control.modulate.a = float(data.get("alpha", 0.9))
+
+func _on_action_pressed(action: String) -> void:
+    match action:
+        "jump":
+            if is_on_floor():
+                velocity.y = 7.0
+        "crouch":
+            _crouching = true
+        "fire":
+            _fire_held = true
+
+func _on_action_released(action: String) -> void:
+    match action:
+        "crouch":
+            _crouching = false
+        "fire":
+            _fire_held = false
+
+func _touch_over_action_button(screen_position: Vector2) -> bool:
+    for control in [_jump_button, _crouch_button, _fire_button]:
+        if is_instance_valid(control) and control.get_global_rect().has_point(screen_position):
+            return true
+    return false
