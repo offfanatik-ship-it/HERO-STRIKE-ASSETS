@@ -88,6 +88,7 @@ jobs:
             'https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&st=5erohmhe&dl=1' \
             --output /tmp/Sung-Jin-Woo-Original.glb
           test "$(stat -c%s /tmp/Sung-Jin-Woo-Original.glb)" -eq 129129836
+          echo "0a8b5d4c34c9f6dfa0e2f785b5f568f52d1f9eaa32b04daad90512edcb0a4ae9  /tmp/Sung-Jin-Woo-Original.glb" | sha256sum --check
           printf 'glTF' | cmp -n 4 - /tmp/Sung-Jin-Woo-Original.glb
           echo "SUNG_JIN_WOO_SOURCE=/tmp/Sung-Jin-Woo-Original.glb" >> "$GITHUB_ENV"
           sha256sum /tmp/Sung-Jin-Woo-Original.glb
@@ -162,7 +163,7 @@ jobs:
           body: |
             Verified three-tier graphics resources for HERO STRIKE 5V5.
             The base LOW archive contains the mobile-optimized LOW PCK.
-            The optional HD archive contains both MEDIUM and original-detail ULTRA PCKs.
+            The optional HD archive contains both MEDIUM and original-detail ULTRA PCKs plus matching character model variants.
             All PCKs preserve the original res:// paths and map entry scene.
           files: |
             build/Morthea-Low.zip
