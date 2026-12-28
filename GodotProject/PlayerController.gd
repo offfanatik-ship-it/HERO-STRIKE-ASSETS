@@ -209,26 +209,30 @@ func _add_spawn_ring() -> void:
     _spawn_ring = ring
 
 func _load_cloud_character() -> void:
-    var model_path := await CloudCharacterService.ensure_character("sung-jin-woo")
-    if model_path.is_empty():
-        push_warning("Sung Jin-Woo cloud model is not ready; player capsule fallback remains active.")
-        _add_fallback_visual()
+    # The playable model must come from the character confirmed in the picker.
+    # Never silently substitute Sung Jin-Woo when the selection is missing.
+    var character_id := Settings.selected_character.strip_edges()
+    if character_id.is_empty():
+        push_error("No character was selected before the match started.")
+        return
+    var model_path := await CloudCharacterService.ensure_character(character_id)
+    if model_path.is_empty() or not FileAccess.file_exists(model_path):
+        push_error("Selected character model is unavailable: " + character_id)
         return
     var document := GLTFDocument.new()
     var state := GLTFState.new()
     var parse_error := document.append_from_file(ProjectSettings.globalize_path(model_path), state)
     if parse_error != OK:
-        push_error("Sung Jin-Woo GLB could not be parsed: %s" % parse_error)
-        _add_fallback_visual()
+        push_error("Selected character GLB could not be parsed (%s): %s" % [character_id, parse_error])
         return
-    var generated := document.generate_scene(state)
+    var generated := document.generate_scene(state) as Node3D
     if generated == null:
-        push_error("Sung Jin-Woo GLB did not produce a scene.")
-        _add_fallback_visual()
+        push_error("Selected character GLB did not produce a scene: " + character_id)
         return
     _character_root = Node3D.new()
-    _character_root.name = "SungJinWoo"
+    _character_root.name = "PlayerCharacter_" + character_id
     add_child(_character_root)
+    generated.name = "SelectedCharacterModel"
     _character_root.add_child(generated)
     _fit_character_to_player(generated)
     if is_instance_valid(_fallback_visual):
@@ -237,6 +241,7 @@ func _load_cloud_character() -> void:
     _collect_rig(generated)
     _setup_embedded_animations(generated)
     _add_camera_follow_offset()
+    print("HERO STRIKE: spawned selected character ", character_id, " from ", model_path)
 
 func _fit_character_to_player(model: Node3D) -> void:
     var bounds := _calculate_visual_bounds(model)
