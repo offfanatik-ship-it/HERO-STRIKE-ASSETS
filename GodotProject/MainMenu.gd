@@ -4,6 +4,7 @@ extends Control
 
 const FINAL_BACKGROUND := "res://UI/Backgrounds/menu_bg_final.png"
 const VIDEO_BACKGROUND := "res://assets/ui/menu_background.ogv"
+# The Android/Web build workflow converts the uploaded MP4 into this OGV resource before import.
 # Hit polygons follow the slanted artwork silhouettes in the approved 1648x928 menu.
 # These are normalized to the full background, not rectangular button bounds.
 var BUTTON_POLYGONS := {
