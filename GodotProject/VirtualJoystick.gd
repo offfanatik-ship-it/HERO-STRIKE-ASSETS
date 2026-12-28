@@ -28,7 +28,7 @@ func _gui_input(event: InputEvent) -> void:
 			queue_redraw()
 			accept_event()
 	elif event is InputEventScreenDrag and event.index == _finger:
-		_update_stick(event.position)
+		_update_stick(make_input_local(event).position)
 		accept_event()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
