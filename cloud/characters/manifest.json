@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "game": "HERO STRIKE 5V5",
+  "branch": "main",
+  "required_character_count": 7,
+  "available_character_count": 7,
+  "characters": [
+    {
+      "id": "saitama",
+      "name": "Сайтама",
+      "required": true,
+      "base": {
+        "quality": "low",
+        "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/saitama/low.glb",
+        "sha256": "493c5add506aaf9d0e37215e925d7b78020d87cfd4f33bca0904c755a5cc5486",
+        "bytes": 1784464
+      },
+      "hd": {
+        "medium": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/saitama/medium.glb",
+          "sha256": "eed1f537dffb6a886fe9052ee597b72bf3ce389310c851ea4f1882d40715136a",
+          "bytes": 3539440
+        },
+        "ultra": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/saitama/ultra.glb",
+          "sha256": "ae1202b1ac9a9dd3b0e8efa65d8916db127a349c4f3bb93cc93777895cedf484",
+          "bytes": 6114804
+        }
+      }
+    },
+    {
+      "id": "yuji",
+      "name": "Юдзи",
+      "required": true,
+      "base": {
+        "quality": "low",
+        "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/yuji/low.glb",
+        "sha256": "a21e2ca41a60f6d27da84aff053c8518b8a9d1df2a1faa627e781a408deae8b8",
+        "bytes": 7722244
+      },
+      "hd": {
+        "medium": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/yuji/medium.glb",
+          "sha256": "b929d1e0f06d0923d88c7d818609cac8e71ee98e6511449682d3baef610ac465",
+          "bytes": 12528924
+        },
+        "ultra": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/yuji/ultra.glb",
+          "sha256": "93922cc5a87348bdc5ec3ef5832e7d4c0e7546fe201eb4fe8e8ae8b2f49d7b57",
+          "bytes": 17709836
+        }
+      }
+    },
+    {
+      "id": "meliodas",
+      "name": "Мелиодас",
+      "required": true,
+      "base": {
+        "quality": "low",
+        "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/meliodas/low.glb",
+        "sha256": "56f31a633cb751d3755fa5365b6b6794a256dff76fb5891b7343cd13884097c3",
+        "bytes": 2823584
+      },
+      "hd": {
+        "medium": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/meliodas/medium.glb",
+          "sha256": "bc0578b54d7302ab30fd13ef7dbf97e567ee6771cbb2d3e426c6ef3e72e8cc2d",
+          "bytes": 4411700
+        },
+        "ultra": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/meliodas/ultra.glb",
+          "sha256": "17ed870ffd20d8f1a15694b56046b4910eb415aa0eebb74e5281ddf08a7d8b29",
+          "bytes": 5332372
+        }
+      }
+    },
+    {
+      "id": "gabimaru",
+      "name": "Габимару",
+      "required": true,
+      "base": {
+        "quality": "low",
+        "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/gabimaru/low.glb",
+        "sha256": "9b071a35edcac2079074ee02ceb39be161ee6325fe79de9e3a5a931f805bfc6f",
+        "bytes": 2750044
+      },
+      "hd": {
+        "medium": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/gabimaru/medium.glb",
+          "sha256": "9d02a867918e5974969908d47f92a5eac21904ce592fc08849f518cd5a354151",
+          "bytes": 6855704
+        },
+        "ultra": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/gabimaru/ultra.glb",
+          "sha256": "e53bb191a06e605138f02df12c16429213bef0e3211fa5fda7b3872da662aeb2",
+          "bytes": 43510656
+        }
+      }
+    },
+    {
+      "id": "ichigo",
+      "name": "Ичиго",
+      "required": true,
+      "base": {
+        "quality": "low",
+        "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/ichigo/low.glb",
+        "sha256": "f6f2d4e319234c95fc14daaebab064bac02288a3689e84316eadd7e5554e5426",
+        "bytes": 11030696
+      },
+      "hd": {
+        "medium": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/ichigo/medium.glb",
+          "sha256": "a21475d91ab301a01c24272d309373b34eac58082ee8996ffbbb52387f383e8d",
+          "bytes": 27953828
+        },
+        "ultra": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/ichigo/ultra.glb",
+          "sha256": "df6ac941cecba9177d0b9da175463a57fd7dc5f70a48129db8aa7805fdc99c8c",
+          "bytes": 35884912
+        }
+      }
+    },
+    {
+      "id": "albedo",
+      "name": "Альбедо",
+      "required": true,
+      "base": {
+        "quality": "low",
+        "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/albedo/low.glb",
+        "sha256": "17df1d9b03f5f575910c79afe7c7e069f2f377f02c5e2860df3d39d5257cd77a",
+        "bytes": 693480
+      },
+      "hd": {
+        "medium": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/albedo/medium.glb",
+          "sha256": "caaacd9b0edda6dc2bf1ca8a1060c46fc84db2b16dc1cb1965079258a3fcf084",
+          "bytes": 1662804
+        },
+        "ultra": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/albedo/ultra.glb",
+          "sha256": "eaf107ebe5ae1e14b0a5a54664d5410f1aed3ce87b60811496f9c9bd61197dee",
+          "bytes": 2572856
+        }
+      }
+    },
+    {
+      "id": "naruto",
+      "name": "Наруто",
+      "required": true,
+      "base": {
+        "quality": "low",
+        "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/naruto/low.glb",
+        "sha256": "7317dff414e20fd7fe2de1a01000f7a9bff7f62fdd5b622e23dc12650859c7df",
+        "bytes": 787740
+      },
+      "hd": {
+        "medium": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/naruto/medium.glb",
+          "sha256": "f46dc2df8f3aec0be1f924b8775a62b75545dcb2360e4e4482071c60839e5477",
+          "bytes": 1575976
+        },
+        "ultra": {
+          "url": "https://media.githubusercontent.com/media/offfanatik-ship-it/HERO-STRIKE-ASSETS/main/GodotProject/Assets/Characters/Variants/naruto/ultra.glb",
+          "sha256": "44465341f581a5cb26be614a0ed25a793af2f6688185abb7d90235af9a868385",
+          "bytes": 1860296
+        }
+      }
+    }
+  ],
+  "hd_package": {
+    "id": "characters-hd",
+    "name": "HD-модели персонажей",
+    "optional": true,
+    "contains": [
+      "medium",
+      "ultra"
+    ],
+    "models": [
+      "saitama",
+      "yuji",
+      "meliodas",
+      "gabimaru",
+      "ichigo",
+      "albedo",
+      "naruto"
+    ]
+  }
+}

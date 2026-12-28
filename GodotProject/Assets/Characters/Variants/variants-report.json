@@ -1,0 +1,698 @@
+[
+  {
+    "character": "saitama",
+    "tier": "low",
+    "source": "GodotProject/Assets/Characters/Incoming/saitama_one_punch_man_-_revised.glb",
+    "output": "GodotProject/Assets/Characters/Variants/saitama/low.glb",
+    "bytes": 1784464,
+    "before": {
+      "mesh_objects": 9,
+      "triangles": 59696,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 9,
+      "triangles": 20889,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "saitama",
+    "tier": "medium",
+    "source": "GodotProject/Assets/Characters/Incoming/saitama_one_punch_man_-_revised.glb",
+    "output": "GodotProject/Assets/Characters/Variants/saitama/medium.glb",
+    "bytes": 3539440,
+    "before": {
+      "mesh_objects": 9,
+      "triangles": 59696,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 9,
+      "triangles": 38797,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "saitama",
+    "tier": "ultra",
+    "source": "GodotProject/Assets/Characters/Incoming/saitama_one_punch_man_-_revised.glb",
+    "output": "GodotProject/Assets/Characters/Variants/saitama/ultra.glb",
+    "bytes": 6114804,
+    "before": {
+      "mesh_objects": 9,
+      "triangles": 59696,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 9,
+      "triangles": 59696,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "yuji",
+    "tier": "low",
+    "source": "GodotProject/Assets/Characters/Incoming/yuji_itadori.glb",
+    "output": "GodotProject/Assets/Characters/Variants/yuji/low.glb",
+    "bytes": 7722244,
+    "before": {
+      "mesh_objects": 35,
+      "triangles": 442816,
+      "armatures": 1,
+      "bones": 158,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 35,
+      "triangles": 154961,
+      "armatures": 1,
+      "bones": 158,
+      "actions": 3,
+      "action_names": [
+        "HS_Attack",
+        "HS_Idle",
+        "HS_Run"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": false,
+    "decimation_notes": []
+  },
+  {
+    "character": "yuji",
+    "tier": "medium",
+    "source": "GodotProject/Assets/Characters/Incoming/yuji_itadori.glb",
+    "output": "GodotProject/Assets/Characters/Variants/yuji/medium.glb",
+    "bytes": 12528924,
+    "before": {
+      "mesh_objects": 35,
+      "triangles": 442816,
+      "armatures": 1,
+      "bones": 158,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 35,
+      "triangles": 287798,
+      "armatures": 1,
+      "bones": 158,
+      "actions": 3,
+      "action_names": [
+        "HS_Attack",
+        "HS_Idle",
+        "HS_Run"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": false,
+    "decimation_notes": []
+  },
+  {
+    "character": "yuji",
+    "tier": "ultra",
+    "source": "GodotProject/Assets/Characters/Incoming/yuji_itadori.glb",
+    "output": "GodotProject/Assets/Characters/Variants/yuji/ultra.glb",
+    "bytes": 17709836,
+    "before": {
+      "mesh_objects": 35,
+      "triangles": 442816,
+      "armatures": 1,
+      "bones": 158,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 35,
+      "triangles": 442816,
+      "armatures": 1,
+      "bones": 158,
+      "actions": 3,
+      "action_names": [
+        "HS_Attack",
+        "HS_Idle",
+        "HS_Run"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": false,
+    "decimation_notes": []
+  },
+  {
+    "character": "meliodas",
+    "tier": "low",
+    "source": "GodotProject/Assets/Characters/Incoming/seven_deadly_sins_meliodas_rig.glb",
+    "output": "GodotProject/Assets/Characters/Variants/meliodas/low.glb",
+    "bytes": 2823584,
+    "before": {
+      "mesh_objects": 29,
+      "triangles": 40724,
+      "armatures": 1,
+      "bones": 150,
+      "actions": 1,
+      "action_names": [
+        "stand"
+      ],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 29,
+      "triangles": 14232,
+      "armatures": 1,
+      "bones": 150,
+      "actions": 4,
+      "action_names": [
+        "HS_Attack",
+        "HS_Idle",
+        "HS_Run",
+        "stand"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": false,
+    "decimation_notes": []
+  },
+  {
+    "character": "meliodas",
+    "tier": "medium",
+    "source": "GodotProject/Assets/Characters/Incoming/seven_deadly_sins_meliodas_rig.glb",
+    "output": "GodotProject/Assets/Characters/Variants/meliodas/medium.glb",
+    "bytes": 4411700,
+    "before": {
+      "mesh_objects": 29,
+      "triangles": 40724,
+      "armatures": 1,
+      "bones": 150,
+      "actions": 1,
+      "action_names": [
+        "stand"
+      ],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 29,
+      "triangles": 26446,
+      "armatures": 1,
+      "bones": 150,
+      "actions": 4,
+      "action_names": [
+        "HS_Attack",
+        "HS_Idle",
+        "HS_Run",
+        "stand"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": false,
+    "decimation_notes": []
+  },
+  {
+    "character": "meliodas",
+    "tier": "ultra",
+    "source": "GodotProject/Assets/Characters/Incoming/seven_deadly_sins_meliodas_rig.glb",
+    "output": "GodotProject/Assets/Characters/Variants/meliodas/ultra.glb",
+    "bytes": 5332372,
+    "before": {
+      "mesh_objects": 29,
+      "triangles": 40724,
+      "armatures": 1,
+      "bones": 150,
+      "actions": 1,
+      "action_names": [
+        "stand"
+      ],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 29,
+      "triangles": 40724,
+      "armatures": 1,
+      "bones": 150,
+      "actions": 4,
+      "action_names": [
+        "HS_Attack",
+        "HS_Idle",
+        "HS_Run",
+        "stand"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": false,
+    "decimation_notes": []
+  },
+  {
+    "character": "gabimaru",
+    "tier": "low",
+    "source": "GodotProject/Assets/Characters/Incoming/gabimaru_3d.glb",
+    "output": "GodotProject/Assets/Characters/Variants/gabimaru/low.glb",
+    "bytes": 2750044,
+    "before": {
+      "mesh_objects": 14,
+      "triangles": 72947,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 14,
+      "triangles": 25523,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "gabimaru",
+    "tier": "medium",
+    "source": "GodotProject/Assets/Characters/Incoming/gabimaru_3d.glb",
+    "output": "GodotProject/Assets/Characters/Variants/gabimaru/medium.glb",
+    "bytes": 6855704,
+    "before": {
+      "mesh_objects": 14,
+      "triangles": 72947,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 14,
+      "triangles": 47400,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "gabimaru",
+    "tier": "ultra",
+    "source": "GodotProject/Assets/Characters/Incoming/gabimaru_3d.glb",
+    "output": "GodotProject/Assets/Characters/Variants/gabimaru/ultra.glb",
+    "bytes": 43510656,
+    "before": {
+      "mesh_objects": 14,
+      "triangles": 72947,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 14,
+      "triangles": 72947,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "ichigo",
+    "tier": "low",
+    "source": "GodotProject/Assets/Characters/Incoming/ichigo_kurosaki.glb",
+    "output": "GodotProject/Assets/Characters/Variants/ichigo/low.glb",
+    "bytes": 11030696,
+    "before": {
+      "mesh_objects": 19,
+      "triangles": 110978,
+      "armatures": 1,
+      "bones": 159,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 19,
+      "triangles": 38828,
+      "armatures": 1,
+      "bones": 159,
+      "actions": 3,
+      "action_names": [
+        "HS_Attack",
+        "HS_Idle",
+        "HS_Run"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": false,
+    "decimation_notes": []
+  },
+  {
+    "character": "ichigo",
+    "tier": "medium",
+    "source": "GodotProject/Assets/Characters/Incoming/ichigo_kurosaki.glb",
+    "output": "GodotProject/Assets/Characters/Variants/ichigo/medium.glb",
+    "bytes": 27953828,
+    "before": {
+      "mesh_objects": 19,
+      "triangles": 110978,
+      "armatures": 1,
+      "bones": 159,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 19,
+      "triangles": 72114,
+      "armatures": 1,
+      "bones": 159,
+      "actions": 3,
+      "action_names": [
+        "HS_Attack",
+        "HS_Idle",
+        "HS_Run"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": false,
+    "decimation_notes": []
+  },
+  {
+    "character": "ichigo",
+    "tier": "ultra",
+    "source": "GodotProject/Assets/Characters/Incoming/ichigo_kurosaki.glb",
+    "output": "GodotProject/Assets/Characters/Variants/ichigo/ultra.glb",
+    "bytes": 35884912,
+    "before": {
+      "mesh_objects": 19,
+      "triangles": 110978,
+      "armatures": 1,
+      "bones": 159,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 19,
+      "triangles": 110978,
+      "armatures": 1,
+      "bones": 159,
+      "actions": 3,
+      "action_names": [
+        "HS_Attack",
+        "HS_Idle",
+        "HS_Run"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": false,
+    "decimation_notes": []
+  },
+  {
+    "character": "albedo",
+    "tier": "low",
+    "source": "GodotProject/Assets/Characters/Imported/albedo.glb",
+    "output": "GodotProject/Assets/Characters/Variants/albedo/low.glb",
+    "bytes": 693480,
+    "before": {
+      "mesh_objects": 6,
+      "triangles": 6178,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 6,
+      "triangles": 2160,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "albedo",
+    "tier": "medium",
+    "source": "GodotProject/Assets/Characters/Imported/albedo.glb",
+    "output": "GodotProject/Assets/Characters/Variants/albedo/medium.glb",
+    "bytes": 1662804,
+    "before": {
+      "mesh_objects": 6,
+      "triangles": 6178,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 6,
+      "triangles": 4010,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "albedo",
+    "tier": "ultra",
+    "source": "GodotProject/Assets/Characters/Imported/albedo.glb",
+    "output": "GodotProject/Assets/Characters/Variants/albedo/ultra.glb",
+    "bytes": 2572856,
+    "before": {
+      "mesh_objects": 6,
+      "triangles": 6178,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 6,
+      "triangles": 6178,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "naruto",
+    "tier": "low",
+    "source": "GodotProject/Assets/Characters/Imported/naruto.glb",
+    "output": "GodotProject/Assets/Characters/Variants/naruto/low.glb",
+    "bytes": 787740,
+    "before": {
+      "mesh_objects": 9,
+      "triangles": 21930,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 9,
+      "triangles": 7669,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "naruto",
+    "tier": "medium",
+    "source": "GodotProject/Assets/Characters/Imported/naruto.glb",
+    "output": "GodotProject/Assets/Characters/Variants/naruto/medium.glb",
+    "bytes": 1575976,
+    "before": {
+      "mesh_objects": 9,
+      "triangles": 21930,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 9,
+      "triangles": 14249,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  },
+  {
+    "character": "naruto",
+    "tier": "ultra",
+    "source": "GodotProject/Assets/Characters/Imported/naruto.glb",
+    "output": "GodotProject/Assets/Characters/Variants/naruto/ultra.glb",
+    "bytes": 1860296,
+    "before": {
+      "mesh_objects": 9,
+      "triangles": 21930,
+      "armatures": 0,
+      "bones": 0,
+      "actions": 0,
+      "action_names": [],
+      "shape_key_meshes": 0
+    },
+    "after": {
+      "mesh_objects": 9,
+      "triangles": 21930,
+      "armatures": 1,
+      "bones": 18,
+      "actions": 6,
+      "action_names": [
+        "HS_Attack",
+        "HS_Attack.001",
+        "HS_Idle",
+        "HS_Idle.001",
+        "HS_Run",
+        "HS_Run.001"
+      ],
+      "shape_key_meshes": 0
+    },
+    "rig_generated": true,
+    "decimation_notes": []
+  }
+]

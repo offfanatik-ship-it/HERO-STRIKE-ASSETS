@@ -1,0 +1,24 @@
+[
+  {
+    "character": "Albedo",
+    "source": "/home/runner/work/HERO-STRIKE-ASSETS/HERO-STRIKE-ASSETS/build/character-source/Albedo/albedo.fbx",
+    "output": "/home/runner/work/HERO-STRIKE-ASSETS/HERO-STRIKE-ASSETS/GodotProject/Assets/Characters/Imported/albedo.glb",
+    "bytes": 2417032,
+    "meshes": 6,
+    "armatures": 0,
+    "bones": 0,
+    "actions": 0,
+    "action_names": []
+  },
+  {
+    "character": "Naruto",
+    "source": "/home/runner/work/HERO-STRIKE-ASSETS/HERO-STRIKE-ASSETS/build/character-source/Naruto/naruto.fbx",
+    "output": "/home/runner/work/HERO-STRIKE-ASSETS/HERO-STRIKE-ASSETS/GodotProject/Assets/Characters/Imported/naruto.glb",
+    "bytes": 1444356,
+    "meshes": 9,
+    "armatures": 0,
+    "bones": 0,
+    "actions": 0,
+    "action_names": []
+  }
+]
