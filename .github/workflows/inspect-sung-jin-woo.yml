@@ -1,0 +1,90 @@
+name: Inspect Sung Jin-Woo GLB rig and animations
+
+on:
+  push:
+    branches: [hero-strike-cloud-site]
+    paths:
+      - ".github/workflows/inspect-sung-jin-woo.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inspect-sung-jin-woo
+  cancel-in-progress: false
+
+jobs:
+  inspect-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download the user-provided Dropbox GLB
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --retry-delay 3 --connect-timeout 30 --max-time 1800 \
+            "https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&st=5erohmhe&dl=1" \
+            -o sung_jin_woo.glb
+          test "$(stat -c %s sung_jin_woo.glb)" -eq 129129836
+          sha256sum sung_jin_woo.glb
+
+      - name: Inspect GLB geometry, skeleton and animation tracks
+        run: |
+          python3 - <<'PY'
+          import json, struct
+          path = "sung_jin_woo.glb"
+          with open(path, "rb") as f:
+              header = f.read(12)
+              magic, version, total = struct.unpack("<4sII", header)
+              if magic != b"glTF" or version != 2:
+                  raise SystemExit("ERROR: not a GLB 2.0 file")
+              chunk_len, chunk_type = struct.unpack("<I4s", f.read(8))
+              if chunk_type != b"JSON":
+                  raise SystemExit("ERROR: first GLB chunk is not JSON")
+              doc = json.loads(f.read(chunk_len).decode("utf-8").rstrip(" \\0"))
+          meshes = doc.get("meshes", [])
+          primitives = [p for m in meshes for p in m.get("primitives", [])]
+          vertex_count = sum(len(p.get("attributes", {}).get("POSITION", [])) if isinstance(p.get("attributes", {}).get("POSITION"), list) else 0 for p in primitives)
+          skins = doc.get("skins", [])
+          nodes = doc.get("nodes", [])
+          animations = doc.get("animations", [])
+          joints = sum(len(s.get("joints", [])) for s in skins)
+          channels = sum(len(a.get("channels", [])) for a in animations)
+          print("GLB_VERSION:", version)
+          print("FILE_BYTES:", total)
+          print("NODES:", len(nodes))
+          print("MESHES:", len(meshes))
+          print("PRIMITIVES:", len(primitives))
+          print("SKINS:", len(skins))
+          print("SKELETON_JOINTS:", joints)
+          print("ANIMATIONS:", len(animations))
+          print("ANIMATION_CHANNELS:", channels)
+          print("ANIMATION_NAMES:", [a.get("name", "unnamed") for a in animations])
+          print("MATERIALS:", len(doc.get("materials", [])))
+          print("TEXTURES:", len(doc.get("textures", [])))
+          print("GLB_SKINNED:", bool(skins and joints))
+          print("GLB_HAS_ANIMATIONS:", bool(animations and channels))
+          with open("model-inspection.json", "w") as out:
+              json.dump({
+                  "file_bytes": total,
+                  "nodes": len(nodes),
+                  "meshes": len(meshes),
+                  "primitives": len(primitives),
+                  "skins": len(skins),
+                  "skeleton_joints": joints,
+                  "animations": len(animations),
+                  "animation_channels": channels,
+                  "animation_names": [a.get("name", "unnamed") for a in animations],
+                  "materials": len(doc.get("materials", [])),
+                  "textures": len(doc.get("textures", [])),
+                  "skinned": bool(skins and joints),
+                  "has_animations": bool(animations and channels)
+              }, out, indent=2)
+          PY
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: SUNG-JIN-WOO-GLB-INSPECTION
+          path: model-inspection.json
+          if-no-files-found: error
+          retention-days: 14
