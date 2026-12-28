@@ -1,9 +1,8 @@
 extends SceneTree
 
-const MAP_ID := "widestreet-warface-voxel"
-const MAP_TITLE := "Widestreet — Warface"
+const MAP_ID := "morthea"
+const MAP_TITLE := "Morthéa Gothic Village"
 const OUTPUT_DIR := "screenshots"
-var loader: Node
 
 func _initialize() -> void:
     call_deferred("_run_capture")
@@ -17,8 +16,12 @@ func _run_capture() -> void:
         return
     print("CAPTURE_STAGE=output_directory_ready path=", output_path)
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://resources/" + MAP_ID))
-    var manifest := {"id": MAP_ID, "title": MAP_TITLE, "version": "1.0.1"}
+    var manifest := {"id": MAP_ID, "title": MAP_TITLE, "version": "2.0.0"}
     var mf := FileAccess.open("user://resources/" + MAP_ID + "/manifest.json", FileAccess.WRITE)
+    if mf == null:
+        push_error("Cannot create local map marker")
+        quit(11)
+        return
     mf.store_string(JSON.stringify(manifest))
     mf.close()
 
@@ -27,36 +30,43 @@ func _run_capture() -> void:
         push_error("MainMenu.tscn missing")
         quit(1)
         return
-    print("CAPTURE_STAGE=main_menu_scene_loaded")
     var menu := menu_scene.instantiate()
     root.add_child(menu)
     await process_frame
     await process_frame
     _save_viewport("01-main-menu.png")
-    print("CAPTURE_STAGE=main_menu_saved")
     menu.call("_show_maps")
     await process_frame
     await process_frame
     _save_viewport("02-map-selection.png")
-    print("CAPTURE_STAGE=map_selection_saved")
     menu.queue_free()
     await process_frame
 
-    var map_dir := OS.get_environment("MAP_DIR")
-    if map_dir.is_empty() or not FileAccess.file_exists(map_dir.path_join("map.json")):
-        push_error("MAP_DIR/map.json missing")
+    var pck_path := OS.get_environment("MAP_PCK_PATH")
+    var entry_scene := OS.get_environment("MAP_ENTRY_SCENE")
+    if pck_path.is_empty() or not FileAccess.file_exists(pck_path):
+        push_error("Verified LOW PCK path was not supplied")
         quit(2)
         return
-    print("CAPTURE_STAGE=map_loader_start directory=", map_dir)
-    loader = load("res://MapRuntimeLoader.gd").new()
-    root.add_child(loader)
-    var map_root: Node3D = await loader.build_map(map_dir)
-    print("CAPTURE_STAGE=map_loader_finished")
-    if map_root == null:
-        push_error("Map build failed: " + str(loader.last_error))
+    if entry_scene.is_empty() or not entry_scene.begins_with("res://"):
+        push_error("Map entry scene is missing from catalog")
+        quit(2)
+        return
+    if not ProjectSettings.load_resource_pack(pck_path, true):
+        push_error("Could not mount downloaded LOW resource pack")
+        quit(2)
+        return
+    print("CAPTURE_STAGE=low_resource_pack_mounted pck=", pck_path, " scene=", entry_scene)
+    var packed := ResourceLoader.load(entry_scene) as PackedScene
+    if packed == null:
+        push_error("Map entry scene is absent from LOW resource pack: " + entry_scene)
+        quit(2)
+        return
+    var map_root := packed.instantiate()
+    if not map_root is Node3D:
+        push_error("Map entry scene root is not Node3D")
         quit(3)
         return
-
     var world := Node3D.new()
     world.name = "ScreenshotWorld"
     root.add_child(world)
@@ -77,21 +87,14 @@ func _run_capture() -> void:
 
     var bounds := _find_bounds(map_root)
     var center := bounds.get_center()
-    var extent := bounds.size.length()
-    if extent < 5.0:
-        extent = 80.0
+    var extent := maxf(bounds.size.length(), 20.0)
     var camera := Camera3D.new()
     camera.fov = 62.0
     camera.near = 0.1
     camera.far = maxf(4000.0, extent * 8.0)
     world.add_child(camera)
     camera.make_current()
-    print("CAPTURE_CAMERA bounds=", bounds, " center=", center, " extent=", extent, " far=", camera.far)
-    var directions := [
-        Vector3(1.0, 0.62, 1.0),
-        Vector3(-1.0, 0.48, 0.35),
-        Vector3(0.1, 0.92, -1.0)
-    ]
+    var directions := [Vector3(1.0, 0.62, 1.0), Vector3(-1.0, 0.48, 0.35), Vector3(0.1, 0.92, -1.0)]
     for i in range(directions.size()):
         var direction: Vector3 = directions[i].normalized()
         camera.global_position = center + direction * maxf(extent * 1.25, 30.0)
@@ -103,7 +106,6 @@ func _run_capture() -> void:
         RenderingServer.force_draw(true)
         await process_frame
         _save_viewport("0%d-map-angle.png" % (i + 3))
-        print("CAPTURE_STAGE=map_angle_saved index=", i + 1)
     quit(0)
 
 func _find_bounds(node: Node) -> AABB:
