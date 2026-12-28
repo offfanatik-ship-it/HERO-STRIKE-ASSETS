@@ -150,6 +150,7 @@ func _classify_bones_by_rest_pose() -> void:
     var min_y := INF
     var max_y := -INF
     var max_abs_x := 0.0
+    var max_abs_z := 0.0
     for skeleton in _skeletons:
         for index in range(skeleton.get_bone_count()):
             var position := skeleton.get_bone_global_rest(index).origin
@@ -157,15 +158,19 @@ func _classify_bones_by_rest_pose() -> void:
             min_y = minf(min_y, position.y)
             max_y = maxf(max_y, position.y)
             max_abs_x = maxf(max_abs_x, absf(position.x))
+            max_abs_z = maxf(max_abs_z, absf(position.z))
+    var lateral_uses_x := max_abs_x >= max_abs_z
+    var max_lateral := maxf(max_abs_x, max_abs_z)
     var height := maxf(0.001, max_y - min_y)
-    var lateral_threshold := maxf(0.025, max_abs_x * 0.12)
+    var lateral_threshold := maxf(0.025, max_lateral * 0.12)
     var arm_threshold := min_y + height * 0.52
     var leg_threshold := min_y + height * 0.48
     for record in records:
         var position: Vector3 = record.position
-        var side := "left_" if position.x < 0.0 else "right_"
+        var lateral := position.x if lateral_uses_x else position.z
+        var side := "left_" if lateral < 0.0 else "right_"
         var entry := [record.skeleton, int(record.index)]
-        if absf(position.x) < lateral_threshold:
+        if absf(lateral) < lateral_threshold:
             continue
         if position.y >= arm_threshold:
             _bone_groups[side + "arm"].append(entry)
@@ -176,8 +181,9 @@ func _classify_bones_by_rest_pose() -> void:
     if _bone_groups["left_arm"].is_empty() and _bone_groups["right_arm"].is_empty():
         for record in records:
             var position: Vector3 = record.position
-            if absf(position.x) >= lateral_threshold and position.y >= min_y + height * 0.45:
-                var side := "left_" if position.x < 0.0 else "right_"
+            var lateral := position.x if lateral_uses_x else position.z
+            if absf(lateral) >= lateral_threshold and position.y >= min_y + height * 0.45:
+                var side := "left_" if lateral < 0.0 else "right_"
                 _bone_groups[side + "arm"].append([record.skeleton, int(record.index)])
 
 func _classify_bone(skeleton: Skeleton3D, index: int, bone_name: String) -> void:
