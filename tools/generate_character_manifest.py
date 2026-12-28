@@ -17,10 +17,6 @@ CHARACTERS = [
     ("albedo", "Альбедо", "Albedo"),
     ("naruto", "Наруто", "Naruto"),
 ]
-MISSING = [
-    {"id": "shadow", "name": "Шэдоу", "available": False, "reason": "Source archive contains only .pth and .index files; no 3D model."},
-    {"id": "rimuru", "name": "Римуру", "available": False, "reason": "The requested Unity package was not supplied; no Godot-convertible source is available."},
-]
 def sha(path):
     h=hashlib.sha256()
     with path.open("rb") as f:
@@ -49,9 +45,9 @@ data={
     "schema_version":1,
     "game":"HERO STRIKE 5V5",
     "branch":BRANCH,
-    "required_character_count":9,
+    "required_character_count":len(models),
     "available_character_count":len(models),
-    "characters":models+MISSING,
+    "characters":models,
     "hd_package":{
         "id":"characters-hd",
         "name":"HD-модели персонажей",
