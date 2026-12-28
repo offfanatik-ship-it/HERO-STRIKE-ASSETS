@@ -3,13 +3,20 @@ extends Control
 
 const RADIUS := 88.0
 const KNOB_RADIUS := 36.0
+const BASE_COLOR := Color(0.025, 0.045, 0.075, 0.78)
+const BASE_BORDER := Color(0.72, 0.86, 1.0, 0.92)
+const KNOB_COLOR := Color(0.12, 0.48, 0.92, 0.96)
 var _finger := -1
 var _value := Vector2.ZERO
 var _knob_offset := Vector2.ZERO
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(220.0, 220.0)
+	size = Vector2(220.0, 220.0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	focus_mode = Control.FOCUS_NONE
+	visible = true
+	z_index = 20
 	queue_redraw()
 
 func get_value() -> Vector2:
@@ -53,7 +60,12 @@ func _update_stick(local_position: Vector2) -> void:
 
 func _draw() -> void:
 	var center := size * 0.5
-	draw_circle(center, RADIUS, Color(0.025, 0.045, 0.075, 0.34))
-	draw_arc(center, RADIUS, 0.0, TAU, 64, Color(0.72, 0.86, 1.0, 0.55), 3.0, true)
-	draw_circle(center + _knob_offset, KNOB_RADIUS, Color(0.18, 0.55, 0.92, 0.78))
-	draw_arc(center + _knob_offset, KNOB_RADIUS, 0.0, TAU, 48, Color(0.9, 0.97, 1.0, 0.9), 2.0, true)
+	draw_circle(center, RADIUS, BASE_COLOR)
+	draw_arc(center, RADIUS, 0.0, TAU, 64, BASE_BORDER, 4.0, true)
+	draw_circle(center + _knob_offset, KNOB_RADIUS, KNOB_COLOR)
+	draw_arc(center + _knob_offset, KNOB_RADIUS, 0.0, TAU, 48, Color(0.96, 0.99, 1.0, 1.0), 3.0, true)
+	# Direction ticks make the movement control unmistakable even while idle.
+	draw_line(center + Vector2(0, -RADIUS + 14), center + Vector2(0, -RADIUS + 28), BASE_BORDER, 3.0)
+	draw_line(center + Vector2(0, RADIUS - 14), center + Vector2(0, RADIUS - 28), BASE_BORDER, 3.0)
+	draw_line(center + Vector2(-RADIUS + 14, 0), center + Vector2(-RADIUS + 28, 0), BASE_BORDER, 3.0)
+	draw_line(center + Vector2(RADIUS - 14, 0), center + Vector2(RADIUS - 28, 0), BASE_BORDER, 3.0)
