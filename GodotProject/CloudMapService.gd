@@ -97,6 +97,14 @@ func is_map_installed(map_info: Dictionary) -> bool:
 	var local_manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
 	if not local_manifest is Dictionary or str(local_manifest.get("id", "")) != map_id:
 		return false
+	# A matching installed package is permanent local cache. Only a genuinely
+	# changed cloud version/hash is eligible for another download.
+	var expected_version := str(map_info.get("version", ""))
+	var expected_hash := str(map_info.get("sha256", "")).to_lower()
+	if not expected_version.is_empty() and str(local_manifest.get("version", "")) != expected_version:
+		return false
+	if not expected_hash.is_empty() and str(local_manifest.get("sha256", "")).to_lower() != expected_hash:
+		return false
 	var resource_pack := str(local_manifest.get("resource_pack", ""))
 	var entry_scene := str(local_manifest.get("entry_scene", ""))
 	var has_resource_pack := not resource_pack.is_empty() and not entry_scene.is_empty() and _safe_relative_path(resource_pack) and entry_scene.begins_with("res://") and not entry_scene.contains("..") and FileAccess.file_exists(map_root.path_join(resource_pack))
@@ -113,6 +121,11 @@ func download_map(map_id: String) -> void:
 			break
 	if _active_map.is_empty():
 		operation_failed.emit("Карта отсутствует в облачном каталоге.")
+		return
+	if is_map_installed(_active_map):
+		# Do not contact cloud storage again for a package already installed
+		# at the exact catalog version. Quality changes happen locally in-game.
+		download_finished.emit(map_id, RESOURCE_ROOT.path_join(map_id))
 		return
 	var expected_size := int(_active_map.get("size", 0))
 	if expected_size <= 0 or expected_size > MAX_ARCHIVE_BYTES:
@@ -237,6 +250,10 @@ func _finish_archive_download() -> void:
 		return
 	manifest_file.store_string(JSON.stringify(_active_map, "\t"))
 	manifest_file.close()
+	# Keep the extracted resource tree as the cache; the transport ZIP is no
+	# longer needed and would only duplicate storage on the Android device.
+	if FileAccess.file_exists(_active_zip_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(_active_zip_path))
 	download_finished.emit(map_id, installed_path)
 
 

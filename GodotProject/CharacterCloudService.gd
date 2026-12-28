@@ -79,14 +79,9 @@ func ensure_character(character_id: String) -> String:
     var expected_size := int(info.get("size", 0))
     var target := RESOURCE_ROOT.path_join(character_id).path_join("character.glb")
     var absolute_target := ProjectSettings.globalize_path(target)
-    if FileAccess.file_exists(target):
-        var cached := FileAccess.open(target, FileAccess.READ)
-        if cached != null:
-            var valid_cache := cached.get_length() == expected_size and cached.get_buffer(4).get_string_from_ascii() == "glTF"
-            cached.close()
-            if valid_cache:
-                character_ready.emit(character_id, target)
-                return target
+    if _is_cached_character_valid(info, target):
+        character_ready.emit(character_id, target)
+        return target
     if _downloading:
         if str(_active_character.get("id", "")) == character_id:
             while _downloading:
@@ -150,6 +145,10 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
     if rename_error != OK:
         _fail_download("Не удалось сохранить модель в память приложения Android.", partial)
         return
+    var marker := FileAccess.open(_active_path + ".sha256", FileAccess.WRITE)
+    if marker != null:
+        marker.store_string(str(_active_character.get("sha256", "")).to_lower())
+        marker.close()
     _downloading = false
     character_download_finished.emit(character_id, _active_path)
     character_ready.emit(character_id, _active_path)
@@ -159,6 +158,32 @@ func _fail_download(message: String, partial: String) -> void:
         DirAccess.remove_absolute(ProjectSettings.globalize_path(partial))
     _downloading = false
     operation_failed.emit(message)
+
+func _is_cached_character_valid(info: Dictionary, target: String) -> bool:
+    if not FileAccess.file_exists(target):
+        return false
+    var expected_size := int(info.get("size", 0))
+    var expected_hash := str(info.get("sha256", "")).to_lower()
+    var cached := FileAccess.open(target, FileAccess.READ)
+    if cached == null:
+        return false
+    var valid_header := cached.get_length() == expected_size and cached.get_buffer(4).get_string_from_ascii() == "glTF"
+    cached.close()
+    if not valid_header:
+        return false
+    var marker_path := target + ".sha256"
+    if FileAccess.file_exists(marker_path):
+        if FileAccess.get_file_as_string(marker_path).strip_edges().to_lower() == expected_hash:
+            return true
+    # Migrate older installs once: verify the existing 123 MB file, then store
+    # a tiny checksum marker so subsequent launches never hash/download it again.
+    if _sha256_file(target) != expected_hash:
+        return false
+    var marker := FileAccess.open(marker_path, FileAccess.WRITE)
+    if marker != null:
+        marker.store_string(expected_hash)
+        marker.close()
+    return true
 
 func get_character_path(character_id: String) -> String:
     var path := RESOURCE_ROOT.path_join(character_id).path_join("character.glb")
