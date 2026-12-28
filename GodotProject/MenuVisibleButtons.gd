@@ -50,6 +50,11 @@ func _process(_delta: float) -> void:
 
 func _ready() -> void:
 	layer = 30
+	var overlay := Control.new()
+	overlay.name = "VisibleMenuButtonOverlay"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
 	var buttons := [
 		{"id":"play", "caption":"ИГРАТЬ", "points":[[1123.0/1648.0,452.0/928.0],[1155.0/1648.0,395.0/928.0],[1572.0/1648.0,395.0/928.0],[1590.0/1648.0,452.0/928.0],[1567.0/1648.0,509.0/928.0],[1154.0/1648.0,509.0/928.0]]},
 		{"id":"settings", "caption":"НАСТРОЙКИ", "points":[[1123.0/1648.0,592.0/928.0],[1155.0/1648.0,538.0/928.0],[1571.0/1648.0,538.0/928.0],[1588.0/1648.0,592.0/928.0],[1565.0/1648.0,646.0/928.0],[1153.0/1648.0,646.0/928.0]]},
@@ -63,4 +68,4 @@ func _ready() -> void:
 		item.is_gear = data.id == "gear"
 		for pair in data.points:
 			item.shape.append(Vector2(float(pair[0]), float(pair[1])))
-		add_child(item)
+		overlay.add_child(item)
