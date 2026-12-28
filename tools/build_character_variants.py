@@ -127,31 +127,83 @@ def generate_basic_humanoid_rig():
                     pose.keyframe_insert(data_path="rotation_euler", index=1, frame=frame, group=bone_name)
     bpy.context.scene.frame_end = 25
 
-def ensure_basic_animation_clips(armature):
-    armature.animation_data_create()
-    actions = {
-        "HS_Idle": {"chest": [(1, 0.0), (12, .02), (24, 0.0)]},
-        "HS_Run": {
-            "upper_arm.L": [(1, -.5), (7, .5), (13, -.5), (19, .5), (25, -.5)],
-            "upper_arm.R": [(1, .5), (7, -.5), (13, .5), (19, -.5), (25, .5)],
-            "thigh.L": [(1, .6), (7, -.6), (13, .6), (19, -.6), (25, .6)],
-            "thigh.R": [(1, -.6), (7, .6), (13, -.6), (19, .6), (25, .6)],
-        },
-        "HS_Attack": {"upper_arm.R": [(1, 0.0), (8, -1.0), (14, .8), (20, 0.0)]},
-    }
-    existing = {action.name for action in bpy.data.actions}
-    for action_name, tracks in actions.items():
-        if action_name in existing:
+def _find_pose_bone(armature, terms, side=None):
+    for bone in armature.pose.bones:
+        name = bone.name.lower().replace(" ", "").replace("-", "_")
+        if side and side not in name:
             continue
+        if any(term in name for term in terms):
+            return bone.name
+    return None
+
+def ensure_basic_animation_clips(armature):
+    """Add three explicit NLA clips so every exported GLB has usable animation tracks."""
+    armature.animation_data_create()
+    animation_data = armature.animation_data
+    # Remove earlier generated clips before rebuilding; preserve source-authored NLA tracks.
+    for track in list(animation_data.nla_tracks):
+        if track.name.startswith("HS_"):
+            animation_data.nla_tracks.remove(track)
+    if animation_data.action and animation_data.action.name.startswith("HS_"):
+        animation_data.action = None
+
+    names = [bone.name.lower().replace(" ", "").replace("-", "_") for bone in armature.pose.bones]
+    original_names = [bone.name for bone in armature.pose.bones]
+    def pick(predicate):
+        for original, normalized in zip(original_names, names):
+            if predicate(normalized):
+                return original
+        return None
+
+    torso = pick(lambda n: any(x in n for x in ("spine", "chest", "torso", "upperbody", "body")))
+    right_arm = pick(lambda n: ("right" in n or n.endswith((".r", "_r"))) and any(x in n for x in ("arm", "hand")))
+    left_arm = pick(lambda n: ("left" in n or n.endswith((".l", "_l"))) and any(x in n for x in ("arm", "hand")))
+    right_leg = pick(lambda n: ("right" in n or n.endswith((".r", "_r"))) and any(x in n for x in ("leg", "thigh", "calf")))
+    left_leg = pick(lambda n: ("left" in n or n.endswith((".l", "_l"))) and any(x in n for x in ("leg", "thigh", "calf")))
+    usable = [x for x in (torso, right_arm, left_arm, right_leg, left_leg) if x]
+    if not usable:
+        usable = original_names[1:min(6, len(original_names))]
+    if not usable:
+        raise RuntimeError(f"{armature.name}: no pose bones available for animation clips")
+    torso = torso or usable[0]
+    right_arm = right_arm or usable[min(1, len(usable)-1)]
+    left_arm = left_arm or usable[min(2, len(usable)-1)]
+    right_leg = right_leg or usable[min(3, len(usable)-1)]
+    left_leg = left_leg or usable[min(4, len(usable)-1)]
+
+    clips = {
+        "HS_Idle": {torso: [(1, 0.0), (12, 0.025), (24, 0.0)]},
+        "HS_Run": {
+            right_arm: [(1, -0.45), (7, 0.45), (13, -0.45), (19, 0.45), (25, -0.45)],
+            left_arm: [(1, 0.45), (7, -0.45), (13, 0.45), (19, -0.45), (25, 0.45)],
+            right_leg: [(1, 0.55), (7, -0.55), (13, 0.55), (19, -0.55), (25, 0.55)],
+            left_leg: [(1, -0.55), (7, 0.55), (13, -0.55), (19, 0.55), (25, -0.55)],
+        },
+        "HS_Attack": {
+            right_arm: [(1, 0.0), (8, -1.0), (14, 0.65), (20, 0.0)],
+            torso: [(1, 0.0), (8, 0.18), (14, -0.08), (20, 0.0)],
+        },
+    }
+
+    for action_name, bone_tracks in clips.items():
         action = bpy.data.actions.new(action_name)
-        armature.animation_data.action = action
-        for bone_name, keys in tracks.items():
+        animation_data.action = action
+        for bone_name, keys in bone_tracks.items():
             pose = armature.pose.bones.get(bone_name)
-            if pose:
-                pose.rotation_mode = "XYZ"
-                for frame, angle in keys:
-                    pose.rotation_euler[1] = angle
-                    pose.keyframe_insert(data_path="rotation_euler", index=1, frame=frame, group=bone_name)
+            if pose is None:
+                continue
+            pose.rotation_mode = "XYZ"
+            for frame, angle in keys:
+                pose.rotation_euler[1] = angle
+                pose.keyframe_insert(data_path="rotation_euler", index=1, frame=frame, group=bone_name)
+        track = animation_data.nla_tracks.new()
+        track.name = action_name
+        strip = track.strips.new(action_name, 1, action)
+        strip.blend_type = "REPLACE"
+        strip.action_frame_start = 1.0
+        strip.action_frame_end = 25.0
+    animation_data.action = None
+    bpy.context.scene.frame_start = 1
     bpy.context.scene.frame_end = max(bpy.context.scene.frame_end, 25)
 
 def simplify_meshes(ratio: float):
@@ -189,8 +241,7 @@ for character, source in SOURCES.items():
         if rigged["armatures"] == 0 or rigged["bones"] < 15:
             raise RuntimeError(f"{character}: automatic humanoid rig generation failed")
         rig_objects = [obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE"]
-        if len(bpy.data.actions) < 3:
-            ensure_basic_animation_clips(rig_objects[0])
+        ensure_basic_animation_clips(rig_objects[0])
         skipped = simplify_meshes(ratio)
         resize_textures(texture_limit)
         after = model_stats()
@@ -201,6 +252,7 @@ for character, source in SOURCES.items():
             export_format="GLB",
             export_apply=True,
             export_animations=True,
+            export_nla_strips=True,
             export_skins=True,
             export_materials="EXPORT",
             export_image_format="AUTO",
