@@ -395,7 +395,7 @@ func _show_maps() -> void:
 func _on_character_selected(character_id: String) -> void:
     Settings.set_selected_character(character_id)
     var selected_map := Settings.selected_map
-    _notice_label.text = "Персонаж: %s\\nКарта: %s\\nИгровая сцена ещё не подключена." % [
+    _notice_label.text = "Персонаж: %s\nКарта: %s\nИгровая сцена ещё не подключена." % [
         _character_display_name(character_id), selected_map
     ]
     _hide_all_panels()
