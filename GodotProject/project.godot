@@ -10,6 +10,7 @@ run/main_scene="res://BootLogo.tscn"
 [autoload]
 
 Settings="*res://Settings.gd"
+ControlLayout="*res://ControlLayout.gd"
 MenuMusic="*res://MenuMusic.gd"
 CloudMapService="*res://CloudMapService.gd"
 CloudHDResourceService="*res://HDResourceService.gd"
