@@ -31,7 +31,7 @@ func _ready() -> void:
     _add_touch_controls()
     _camera.current = true
     _add_fallback_visual()
-    _add_spawn_ring()
+    call_deferred("_finalize_spawn_on_ground")
     _load_cloud_character()
 
 func _add_collision() -> void:
@@ -58,7 +58,10 @@ func _add_touch_controls() -> void:
     var layer := CanvasLayer.new()
     layer.name = "TouchControls"
     layer.layer = 20
-    add_child(layer)
+    var ui_root: Node = get_tree().current_scene
+    if ui_root == null:
+        ui_root = get_tree().root
+    ui_root.add_child(layer)
     var safe_area := Control.new()
     safe_area.name = "TouchOverlay"
     safe_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -109,6 +112,25 @@ func _add_touch_controls() -> void:
     )
     safe_area.add_child(look_pad)
 
+func _finalize_spawn_on_ground() -> void:
+    # Wait until map collision bodies are inside the active physics world.
+    await get_tree().physics_frame
+    if not is_inside_tree():
+        return
+    var query := PhysicsRayQueryParameters3D.create(
+        global_position + Vector3.UP * 30.0,
+        global_position - Vector3.UP * 120.0
+    )
+    query.exclude = [get_rid()]
+    query.collide_with_areas = false
+    query.collide_with_bodies = true
+    var hit := get_world_3d().direct_space_state.intersect_ray(query)
+    if not hit.is_empty():
+        global_position = hit.position + Vector3.UP * 0.10
+    else:
+        push_warning("PlayerSpawn has no ground collision beneath it; keeping authored spawn height.")
+    _add_spawn_ring()
+
 func _add_spawn_ring() -> void:
     # Keep a visible marker fixed at the actual map spawn coordinate.
     # It is parented to the map, not the moving player.
@@ -127,7 +149,7 @@ func _add_spawn_ring() -> void:
     torus.inner_radius = 0.62
     torus.outer_radius = 0.78
     ring.mesh = torus
-    ring.rotation_degrees.x = 90.0
+    # TorusMesh is already horizontal (XZ plane); do not rotate it upright.
     ring.position.y = 0.055
     var ring_material := StandardMaterial3D.new()
     ring_material.albedo_color = Color(0.22, 0.62, 1.0, 0.88)
