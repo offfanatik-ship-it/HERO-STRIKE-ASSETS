@@ -136,23 +136,33 @@ func _add_character_card(grid: GridContainer, entry: Dictionary) -> void:
 	series_label.add_theme_font_size_override("font_size", 12)
 	series_label.add_theme_color_override("font_color", Color(0.65, 0.82, 1.0))
 	layout.add_child(series_label)
-	_cards[str(entry.id)] = {"button":card,"viewport":viewport,"stage":stage,"camera":camera,"loaded":false}
-	_load_character_portrait(str(entry.id), viewport, stage, camera)
+	_cards[str(entry.id)] = {"button":card,"viewport":viewport,"stage":stage,"camera":camera,"loaded":false,"loading":false}
+
+func load_portraits() -> void:
+	for character_id in _cards.keys():
+		var entry: Dictionary = _cards[character_id]
+		if not bool(entry.loaded) and not bool(entry.loading):
+			_load_character_portrait(str(character_id), entry.viewport, entry.stage, entry.camera)
+
 
 func _load_character_portrait(character_id: String, viewport: SubViewport, stage: Node3D, camera: Camera3D) -> void:
+	_cards[character_id].loading = true
 	var model_path := CloudCharacterService.get_character_path(character_id)
 	if model_path.is_empty() or not FileAccess.file_exists(model_path):
 		_status.text = "Портрет %s пока недоступен. Повторите загрузку базовых ресурсов." % character_id
+		_cards[character_id].loading = false
 		return
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
 	var error := document.append_from_file(model_path, state)
 	if error != OK:
 		_status.text = "Не удалось открыть настоящую модель %s (код %d)." % [character_id, error]
+		_cards[character_id].loading = false
 		return
-	var model := document.generate_scene(state)
+	var model := document.generate_scene(state) as Node3D
 	if model == null:
 		_status.text = "Модель %s не создала сцену для портрета." % character_id
+		_cards[character_id].loading = false
 		return
 	model.name = "ActualCharacterModel"
 	stage.add_child(model)
@@ -165,6 +175,7 @@ func _load_character_portrait(character_id: String, viewport: SubViewport, stage
 		camera.look_at(center, Vector3.UP)
 		camera.fov = 34.0
 	_cards[character_id].loaded = true
+	_cards[character_id].loading = false
 	_update_selection_state()
 
 func _collect_bounds(root: Node3D, current: Node) -> AABB:
