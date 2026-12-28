@@ -50,19 +50,20 @@ func _add_camera() -> void:
     add_child(_camera_pivot)
     _camera = Camera3D.new()
     _camera.name = "PlayerCamera"
-    _camera.position = Vector3(0.0, 0.15, 5.2)
-    _camera.look_at_from_position(_camera.position, Vector3.ZERO, Vector3.UP)
+    _camera.position = Vector3(0.0, 0.30, 5.2)
     _camera_pivot.add_child(_camera)
+    # Set orientation only after parenting so it is relative to the player pivot.
+    # Local -Z is the player's forward direction; camera stays centered behind the back.
+    _camera.look_at(_camera_pivot.global_position, Vector3.UP)
 
 func _add_touch_controls() -> void:
     var layer := CanvasLayer.new()
     layer.name = "TouchControls"
     layer.layer = 20
     # Attach the HUD to the active map scene, not the previous menu scene.
-    var ui_root: Node = self
-    while ui_root.get_parent() != null and ui_root.get_parent() != get_tree().root:
-        ui_root = ui_root.get_parent()
-    ui_root.add_child(layer)
+    # CanvasLayer is parented directly to the player node. It renders in screen
+    # coordinates and cannot inherit the map's 3D transform or camera angle.
+    add_child(layer)
     var safe_area := Control.new()
     safe_area.name = "TouchOverlay"
     safe_area.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -74,11 +75,15 @@ func _add_touch_controls() -> void:
     _joystick.anchor_top = 1.0
     _joystick.anchor_right = 0.0
     _joystick.anchor_bottom = 1.0
-    _joystick.offset_left = 34.0
-    _joystick.offset_top = -254.0
-    _joystick.offset_right = 254.0
-    _joystick.offset_bottom = -34.0
+    _joystick.offset_left = 38.0
+    _joystick.offset_top = -258.0
+    _joystick.offset_right = 258.0
+    _joystick.offset_bottom = -38.0
+    _joystick.z_index = 20
+    _joystick.visible = true
     safe_area.add_child(_joystick)
+    # Force a concrete touch target size after the full-screen parent enters layout.
+    _joystick.size = Vector2(220.0, 220.0)
     var look_hint := Label.new()
     look_hint.name = "CameraLookHint"
     look_hint.text = "ПОВОРОТ КАМЕРЫ"
@@ -379,8 +384,9 @@ func _add_fallback_visual() -> void:
     _fallback_visual = body
 
 func _add_camera_follow_offset() -> void:
-    # Preserve the existing third-person camera framing around the character.
-    _camera.position = Vector3(0.0, 0.15, 5.2)
+    # Reassert centered over-the-shoulder framing after the cloud model is fitted.
+    _camera.position = Vector3(0.0, 0.30, 5.2)
+    _camera.look_at(_camera_pivot.global_position, Vector3.UP)
 
 func _physics_process(delta: float) -> void:
     var input_vector: Vector2 = _joystick.call("get_value") if is_instance_valid(_joystick) else Vector2.ZERO
