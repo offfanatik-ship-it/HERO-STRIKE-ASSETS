@@ -6,71 +6,288 @@
       "id": "morthea",
       "title": "Morthéa Gothic Village",
       "description": "Оригинальная ночная готическая деревня Morthéa: исходные здания, стены, ворота, деревья, фиолетовое освещение, туман и три светящихся водоёма.",
-      "version": "3.0.0",
+      "version": "4.0.0",
       "size": 39837872,
-      "sha256": "c86b43dd46c4a6a0adfd2fe4ae2849ac3ca096797e0451d1c9c6ba8500604148",
-      "archive_url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/Morthea-Low.zip",
+      "sha256": "be49332833abd08b1a7add0fc2f20b2382f68ba63d7de48c322793b8ae08f7cb",
+      "archive_url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/Morthea-Low.zip",
       "resource_pack": "Morthea-Low.pck",
       "entry_scene": "res://scenes/maps/Morthea.tscn",
       "files": [
         {
           "variant": "low",
-          "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/Morthea-Low.zip",
+          "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/Morthea-Low.zip",
           "size": 39837872,
-          "sha256": "c86b43dd46c4a6a0adfd2fe4ae2849ac3ca096797e0451d1c9c6ba8500604148"
+          "sha256": "be49332833abd08b1a7add0fc2f20b2382f68ba63d7de48c322793b8ae08f7cb"
         }
       ],
       "resource_pack_size": 39837744,
-      "resource_pack_sha256": "fbccbee3ddfac4c18d5daa1feb770ed29da59051cb0a7b547a09b0c4051d45c5"
+      "resource_pack_sha256": "62b5ac625a45ac631995d5d904cef3fa9f59a0e2d38b57cf55cc3880ec0b6c21"
     }
   ],
   "characters": [
     {
+      "id": "saitama",
+      "title": "Saitama",
+      "description": "Cloud-installed playable character. LOW is mandatory before the main menu; MEDIUM and ULTRA are included in the optional HD package.",
+      "version": "1.0.0",
+      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/saitama-low.glb",
+      "size": 2722900,
+      "format": "glb",
+      "license_note": "User-provided asset",
+      "sha256": "ff96b8ec0b90a125526f2593e91cde700816ed6e93d4d6357ad575bfb610e83f",
+      "variants": {
+        "low": "saitama-low.glb",
+        "medium": "characters/saitama-medium.glb",
+        "ultra": "characters/saitama-ultra.glb"
+      }
+    },
+    {
+      "id": "yuji-itadori",
+      "title": "Yuji Itadori",
+      "description": "Cloud-installed playable character. LOW is mandatory before the main menu; MEDIUM and ULTRA are included in the optional HD package.",
+      "version": "1.0.0",
+      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/yuji-itadori-low.glb",
+      "size": 7833016,
+      "format": "glb",
+      "license_note": "User-provided asset",
+      "sha256": "1e4ab8a467e7d32513568acb9f08c014b12ec02d2ef7d5e4ba34e92270275b0d",
+      "variants": {
+        "low": "yuji-itadori-low.glb",
+        "medium": "characters/yuji-itadori-medium.glb",
+        "ultra": "characters/yuji-itadori-ultra.glb"
+      }
+    },
+    {
+      "id": "meliodas",
+      "title": "Meliodas",
+      "description": "Cloud-installed playable character. LOW is mandatory before the main menu; MEDIUM and ULTRA are included in the optional HD package.",
+      "version": "1.0.0",
+      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/meliodas-low.glb",
+      "size": 3942796,
+      "format": "glb",
+      "license_note": "User-provided asset",
+      "sha256": "d75de3d18e44faeae26be5e654749059633cf69736171d22f7b6b67548c4bd6d",
+      "variants": {
+        "low": "meliodas-low.glb",
+        "medium": "characters/meliodas-medium.glb",
+        "ultra": "characters/meliodas-ultra.glb"
+      }
+    },
+    {
+      "id": "gabimaru",
+      "title": "Gabimaru",
+      "description": "Cloud-installed playable character. LOW is mandatory before the main menu; MEDIUM and ULTRA are included in the optional HD package.",
+      "version": "1.0.0",
+      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/gabimaru-low.glb",
+      "size": 3987000,
+      "format": "glb",
+      "license_note": "User-provided asset",
+      "sha256": "de9bc47d1add1d0f0adcda2503eb7acb505404db302f2d1200599e3bb319530b",
+      "variants": {
+        "low": "gabimaru-low.glb",
+        "medium": "characters/gabimaru-medium.glb",
+        "ultra": "characters/gabimaru-ultra.glb"
+      }
+    },
+    {
+      "id": "ichigo",
+      "title": "Ichigo Kurosaki",
+      "description": "Cloud-installed playable character. LOW is mandatory before the main menu; MEDIUM and ULTRA are included in the optional HD package.",
+      "version": "1.0.0",
+      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/ichigo-low.glb",
+      "size": 24259080,
+      "format": "glb",
+      "license_note": "User-provided asset",
+      "sha256": "73e0619bcf65558e2f6e0beec5dd56d54796f9af63e87e077feda394beac70f1",
+      "variants": {
+        "low": "ichigo-low.glb",
+        "medium": "characters/ichigo-medium.glb",
+        "ultra": "characters/ichigo-ultra.glb"
+      }
+    },
+    {
+      "id": "albedo",
+      "title": "Albedo",
+      "description": "Cloud-installed playable character. LOW is mandatory before the main menu; MEDIUM and ULTRA are included in the optional HD package.",
+      "version": "1.0.0",
+      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/albedo-low.glb",
+      "size": 187736,
+      "format": "glb",
+      "license_note": "User-provided asset",
+      "sha256": "6c9f7522c681c06dbc32abc0d2d33a2f518d772089a30b99071458482e7d1d86",
+      "variants": {
+        "low": "albedo-low.glb",
+        "medium": "characters/albedo-medium.glb",
+        "ultra": "characters/albedo-ultra.glb"
+      }
+    },
+    {
+      "id": "naruto",
+      "title": "Naruto Uzumaki",
+      "description": "Cloud-installed playable character. LOW is mandatory before the main menu; MEDIUM and ULTRA are included in the optional HD package.",
+      "version": "1.0.0",
+      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/naruto-low.glb",
+      "size": 610504,
+      "format": "glb",
+      "license_note": "User-provided asset",
+      "sha256": "5b712dc46154ec712a4cb6385b8cd6026dad25f53f470f277ccab3c5c534d00e",
+      "variants": {
+        "low": "naruto-low.glb",
+        "medium": "characters/naruto-medium.glb",
+        "ultra": "characters/naruto-ultra.glb"
+      }
+    },
+    {
       "id": "sung-jin-woo",
       "title": "Sung Jin-Woo",
-      "description": "Cloud-installed playable character model. Runtime animation uses embedded GLB clips when available and procedural skeletal locomotion as fallback.",
+      "description": "Cloud-installed playable character. LOW is mandatory before the main menu; MEDIUM and ULTRA are included in the optional HD package.",
       "version": "1.0.0",
-      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/Sung-Jin-Woo-Low.glb",
+      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/sung-jin-woo-low.glb",
       "size": 55350420,
       "format": "glb",
       "license_note": "User-provided asset",
       "sha256": "923c4ff6e5bb252b14fbf11f8ddbe99006090cd8244855957fe18ed8f74c5ffa",
       "variants": {
-        "low": "Sung-Jin-Woo-Low.glb",
-        "medium": "sung-jin-woo-medium.glb",
-        "ultra": "sung-jin-woo-ultra.glb"
+        "low": "sung-jin-woo-low.glb",
+        "medium": "characters/sung-jin-woo-medium.glb",
+        "ultra": "characters/sung-jin-woo-ultra.glb"
       }
     }
   ],
   "hd_resources": {
-    "version": "3.0.0",
-    "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/HERO-STRIKE-HD.zip",
-    "size": 297887514,
-    "sha256": "7e7872f038e27ff1e362fc04f10047c5f131c72628d0459210c884fe4c11800b",
+    "version": "4.0.0",
+    "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/HERO-STRIKE-HD.zip",
+    "size": 484143587,
+    "sha256": "fd6ae35edc45c6929851ce64a2b7eef32f4417cfad2553db7b9b62cad508a422",
     "variants": [
       "medium",
       "ultra"
     ],
+    "character_count": 8,
     "files": [
       {
         "variant": "medium",
         "file": "medium.pck",
-        "size": 41496992
+        "size": 41496992,
+        "sha256": "29cd8d9551944b35840cf65b5632d20109e76c2d3862440b574053f4652f0f08"
       },
       {
         "variant": "ultra",
         "file": "ultra.pck",
-        "size": 42772032
+        "size": 42772032,
+        "sha256": "d5d2d88d59eeadeb48000d6eb02b82fb354713b52d61a64f2520bb0e31dd56e1"
       },
       {
         "variant": "medium-character",
-        "file": "sung-jin-woo-medium.glb",
-        "size": 84487932
+        "character_id": "saitama",
+        "file": "characters/saitama-medium.glb",
+        "size": 5208076,
+        "sha256": "7e4581ebfa249e2c77bf4bf23c096b6807cb745d8982a21387b7230b25612167"
       },
       {
         "variant": "ultra-character",
-        "file": "sung-jin-woo-ultra.glb",
-        "size": 129129836
+        "character_id": "saitama",
+        "file": "characters/saitama-ultra.glb",
+        "size": 5208076,
+        "sha256": "7e4581ebfa249e2c77bf4bf23c096b6807cb745d8982a21387b7230b25612167"
+      },
+      {
+        "variant": "medium-character",
+        "character_id": "yuji-itadori",
+        "file": "characters/yuji-itadori-medium.glb",
+        "size": 13896728,
+        "sha256": "df3381aa39311ba7bb9410ab0b7069e95b360074fe185a448fee8cd546ad7689"
+      },
+      {
+        "variant": "ultra-character",
+        "character_id": "yuji-itadori",
+        "file": "characters/yuji-itadori-ultra.glb",
+        "size": 21227980,
+        "sha256": "ab7b84abe72eb571c5a93fd301752f7fca1dbb4a8df4021eafb1750daa989295"
+      },
+      {
+        "variant": "medium-character",
+        "character_id": "meliodas",
+        "file": "characters/meliodas-medium.glb",
+        "size": 3942796,
+        "sha256": "d75de3d18e44faeae26be5e654749059633cf69736171d22f7b6b67548c4bd6d"
+      },
+      {
+        "variant": "ultra-character",
+        "character_id": "meliodas",
+        "file": "characters/meliodas-ultra.glb",
+        "size": 3942796,
+        "sha256": "d75de3d18e44faeae26be5e654749059633cf69736171d22f7b6b67548c4bd6d"
+      },
+      {
+        "variant": "medium-character",
+        "character_id": "gabimaru",
+        "file": "characters/gabimaru-medium.glb",
+        "size": 16287312,
+        "sha256": "07379f635161dc05cd577e1418bc062617d0013a72b0344b0dba05b246b64940"
+      },
+      {
+        "variant": "ultra-character",
+        "character_id": "gabimaru",
+        "file": "characters/gabimaru-ultra.glb",
+        "size": 42983868,
+        "sha256": "6d5c7385cc911faaab7b4189fc4f8668c9796b3e5caf6b704ae5078329cc0dbb"
+      },
+      {
+        "variant": "medium-character",
+        "character_id": "ichigo",
+        "file": "characters/ichigo-medium.glb",
+        "size": 34714104,
+        "sha256": "0272012f1b0b143de382c99b1255d63b970a11cdbff3b3773b404e72aee1a590"
+      },
+      {
+        "variant": "ultra-character",
+        "character_id": "ichigo",
+        "file": "characters/ichigo-ultra.glb",
+        "size": 37110100,
+        "sha256": "353383b2c5c1ff7ac1463d6f992373e94afb5bc38814d74b35614727618da16d"
+      },
+      {
+        "variant": "medium-character",
+        "character_id": "albedo",
+        "file": "characters/albedo-medium.glb",
+        "size": 187736,
+        "sha256": "6c9f7522c681c06dbc32abc0d2d33a2f518d772089a30b99071458482e7d1d86"
+      },
+      {
+        "variant": "ultra-character",
+        "character_id": "albedo",
+        "file": "characters/albedo-ultra.glb",
+        "size": 200908,
+        "sha256": "732e80382a98b19af570bf8fe8934c3cd8683d1d735875382e11a65b02fde2cd"
+      },
+      {
+        "variant": "medium-character",
+        "character_id": "naruto",
+        "file": "characters/naruto-medium.glb",
+        "size": 628076,
+        "sha256": "c5d576a13ef0d15865910364b17ced6eb5ea6410c06d08701a8b7c5148fdb6d0"
+      },
+      {
+        "variant": "ultra-character",
+        "character_id": "naruto",
+        "file": "characters/naruto-ultra.glb",
+        "size": 714668,
+        "sha256": "1aea52d18a8e48266497a05c06110fd0baf7946ecd908fca9e145ef88008e040"
+      },
+      {
+        "variant": "medium-character",
+        "character_id": "sung-jin-woo",
+        "file": "characters/sung-jin-woo-medium.glb",
+        "size": 84487932,
+        "sha256": "484958a4843e89fb9c5c413ef196880389ea6d549a7a17ce4d9d32b2e8c22239"
+      },
+      {
+        "variant": "ultra-character",
+        "character_id": "sung-jin-woo",
+        "file": "characters/sung-jin-woo-ultra.glb",
+        "size": 129129836,
+        "sha256": "0a8b5d4c34c9f6dfa0e2f785b5f568f52d1f9eaa32b04daad90512edcb0a4ae9"
       }
     ]
   }
