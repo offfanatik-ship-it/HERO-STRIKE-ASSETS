@@ -7,12 +7,14 @@ on:
       - "GodotProject/Assets/Characters/Incoming/**"
       - "SourceAssets/CharacterArchives/**"
       - "tools/audit_character_assets.py"
+      - "tools/prepare_character_sources.py"
+      - "tools/convert_fbx_to_glb.py"
       - "GodotProject/tools/character_import_smoke_test.gd"
       - ".github/workflows/character-assets-audit.yml"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: character-assets-audit-${{ github.ref }}
@@ -20,9 +22,9 @@ concurrency:
 
 jobs:
   audit:
-    name: Hydrate LFS, inspect archives and import every GLB
+    name: Hydrate, convert, import and test characters
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout with real Git LFS objects
         uses: actions/checkout@v4
@@ -31,6 +33,19 @@ jobs:
 
       - name: Verify source binaries and inspect archive contents
         run: python3 tools/audit_character_assets.py
+
+      - name: Extract Naruto and Albedo FBX sources and textures
+        run: python3 tools/prepare_character_sources.py
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+
+      - name: Convert FBX models to Godot-ready GLB
+        run: |
+          set -euo pipefail
+          blender --background --factory-startup --python tools/convert_fbx_to_glb.py -- --input-root build/character-source --output-root GodotProject/Assets/Characters/Imported
 
       - name: Download Godot 4.8
         shell: bash
@@ -51,7 +66,7 @@ jobs:
           "$GODOT_BIN" --headless --path GodotProject --editor --quit 2>&1 | tee /tmp/godot-import.log
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/godot-import.log; then exit 1; fi
 
-      - name: Instantiate each GLB and report mesh, rig and animation data
+      - name: Instantiate every available GLB and report mesh, rig and animation data
         shell: bash
         run: |
           set -euo pipefail
@@ -59,10 +74,30 @@ jobs:
           if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/character-import.log; then exit 1; fi
           grep -q "CHARACTER_IMPORT_SMOKE_TEST_OK" /tmp/character-import.log
 
-      - name: Upload source audit report
+      - name: Save converted character models in Git LFS
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "HERO STRIKE CI"
+          git config user.email "hero-strike@users.noreply.github.com"
+          git add GodotProject/Assets/Characters/Imported/naruto.glb GodotProject/Assets/Characters/Imported/albedo.glb
+          git add GodotProject/Assets/Characters/Imported/conversion-report.json
+          if git diff --cached --quiet; then
+            echo "No converted model changes to commit."
+          else
+            git commit -m "Import Naruto and Albedo as Godot GLB characters"
+            git push origin HEAD:main
+          fi
+
+      - name: Upload source and conversion audit reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: HERO-STRIKE-Character-Source-Audit
-          path: character-assets-audit.json
-          if-no-files-found: error
+          name: HERO-STRIKE-Character-Audit
+          path: |
+            character-assets-audit.json
+            character-source-extraction.json
+            GodotProject/Assets/Characters/Imported/conversion-report.json
+            /tmp/character-import.log
+          if-no-files-found: warn
           retention-days: 14

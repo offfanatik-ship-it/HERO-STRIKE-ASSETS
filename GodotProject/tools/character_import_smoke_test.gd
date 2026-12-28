@@ -1,5 +1,5 @@
 extends SceneTree
-## Loads every incoming GLB through Godot's importer and instantiates it.
+## Loads every converted playable character through Godot's importer and instantiates it.
 
 const MODELS := [
     "res://Assets/Characters/Incoming/saitama_one_punch_man_-_revised.glb",
@@ -7,6 +7,8 @@ const MODELS := [
     "res://Assets/Characters/Incoming/seven_deadly_sins_meliodas_rig.glb",
     "res://Assets/Characters/Incoming/gabimaru_3d.glb",
     "res://Assets/Characters/Incoming/ichigo_kurosaki.glb",
+    "res://Assets/Characters/Imported/naruto.glb",
+    "res://Assets/Characters/Imported/albedo.glb",
 ]
 
 func _initialize() -> void:
@@ -15,9 +17,12 @@ func _initialize() -> void:
 func _run() -> void:
     var failures: Array[String] = []
     for path in MODELS:
+        if not FileAccess.file_exists(path):
+            failures.append("%s: converted/source GLB file is missing" % path)
+            continue
         var packed := ResourceLoader.load(path) as PackedScene
         if packed == null:
-            failures.append("%s: not imported as PackedScene" % path)
+            failures.append("%s: Godot did not import this as PackedScene" % path)
             continue
         var instance := packed.instantiate()
         if instance == null:
@@ -39,14 +44,14 @@ func _run() -> void:
 
 func _walk(node: Node, stats: Dictionary) -> void:
     if node is MeshInstance3D:
-        stats.meshes += 1
+        stats["meshes"] = int(stats["meshes"]) + 1
     if node is Skeleton3D:
-        stats.skeletons += 1
-        stats.bones += node.get_bone_count()
+        stats["skeletons"] = int(stats["skeletons"]) + 1
+        stats["bones"] = int(stats["bones"]) + node.get_bone_count()
     if node is AnimationPlayer:
-        stats.animation_players += 1
+        stats["animation_players"] = int(stats["animation_players"]) + 1
         for library_name in node.get_animation_library_list():
-            var library := node.get_animation_library(library_name)
-            stats.animations += library.get_animation_list().size()
+            var library: AnimationLibrary = node.get_animation_library(library_name)
+            stats["animations"] = int(stats["animations"]) + library.get_animation_list().size()
     for child in node.get_children():
         _walk(child, stats)
