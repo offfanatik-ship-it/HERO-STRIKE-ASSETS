@@ -82,6 +82,7 @@ jobs:
           test -s GodotProject/build/HeroStrike-debug.apk
           file GodotProject/build/HeroStrike-debug.apk
           unzip -l GodotProject/build/HeroStrike-debug.apk | grep 'lib/arm64-v8a/'
+          python3 tools/verify_apk_cloud_only.py GodotProject/build/HeroStrike-debug.apk
       
       - name: Export Web build
         shell: bash
