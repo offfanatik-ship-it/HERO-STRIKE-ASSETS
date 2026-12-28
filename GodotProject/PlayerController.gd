@@ -30,6 +30,8 @@ func _ready() -> void:
     _add_camera()
     _add_touch_controls()
     _camera.current = true
+    _add_fallback_visual()
+    _add_spawn_ring()
     _load_cloud_character()
 
 func _add_collision() -> void:
@@ -73,6 +75,21 @@ func _add_touch_controls() -> void:
     _joystick.offset_right = 246.0
     _joystick.offset_bottom = -26.0
     safe_area.add_child(_joystick)
+    var look_hint := Label.new()
+    look_hint.name = "CameraLookHint"
+    look_hint.text = "ПОВОРОТ КАМЕРЫ"
+    look_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    look_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    look_hint.add_theme_font_size_override("font_size", 18)
+    look_hint.add_theme_color_override("font_color", Color(0.82, 0.88, 1.0, 0.52))
+    look_hint.anchor_left = 0.58
+    look_hint.anchor_top = 1.0
+    look_hint.anchor_right = 0.98
+    look_hint.anchor_bottom = 1.0
+    look_hint.offset_top = -76.0
+    look_hint.offset_bottom = -26.0
+    look_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    safe_area.add_child(look_hint)
 
 func _add_spawn_ring() -> void:
 	var ring := MeshInstance3D.new()
@@ -115,6 +132,9 @@ func _load_cloud_character() -> void:
     add_child(_character_root)
     _character_root.add_child(generated)
     _fit_character_to_player(generated)
+    if is_instance_valid(_fallback_visual):
+        _fallback_visual.queue_free()
+        _fallback_visual = null
     _collect_rig(generated)
     _setup_embedded_animations(generated)
     _add_camera_follow_offset()
@@ -257,7 +277,7 @@ func _play_embedded_locomotion() -> void:
         _animation_player.play(desired)
 
 func _add_fallback_visual() -> void:
-    if _character_root != null:
+    if is_instance_valid(_fallback_visual) or _character_root != null:
         return
     var body := MeshInstance3D.new()
     body.name = "PlayerBody"
@@ -270,6 +290,7 @@ func _add_fallback_visual() -> void:
     material.albedo_color = Color(0.12, 0.48, 0.92)
     body.material_override = material
     add_child(body)
+    _fallback_visual = body
 
 func _add_camera_follow_offset() -> void:
     # Preserve the existing third-person camera framing around the character.
