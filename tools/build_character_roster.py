@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Prepare LOW/MEDIUM/ULTRA GLB variants for the approved HERO STRIKE roster in CI.
 
-This runs in GitHub Actions cloud infrastructure, never inside the APK or on Android.
+All conversion and optimization runs in GitHub Actions cloud infrastructure,
+never inside the APK or on Android.
 """
 from __future__ import annotations
 
@@ -26,6 +27,8 @@ ROSTER = {
 MAX_ARCHIVE_BYTES = 1024 * 1024 * 1024
 MAX_EXPANDED_BYTES = 2 * 1024 * 1024 * 1024
 MAX_ARCHIVE_ENTRIES = 30000
+SUPPORTED_SOURCE_FORMATS = {".glb", ".gltf", ".fbx", ".dae", ".obj", ".blend"}
+SOURCE_PRIORITY = {".glb": 6, ".gltf": 5, ".fbx": 4, ".dae": 3, ".obj": 2, ".blend": 1}
 
 
 def run(command: list[str]) -> None:
@@ -84,53 +87,71 @@ def safe_extract_zip(archive: Path, destination: Path) -> int:
 
 
 def unpack_roster_archives(source_root: Path) -> None:
-    # Only Albedo and Naruto archives belong to the approved roster.
-    # Shadow is intentionally excluded.
+    # Only Albedo and Naruto archives belong to the approved roster. Shadow is excluded.
     wanted = ("albedo", "naruto", "uzumaki")
-    processed: set[Path] = set()
-    for _depth in range(3):
-        archives = sorted(
-            p for p in source_root.rglob("*.zip")
-            if p not in processed and any(token in str(p).lower() for token in wanted)
-        )
-        if not archives:
-            break
-        for archive in archives:
-            processed.add(archive)
-            destination = archive.parent / (archive.stem + "_extracted")
-            if destination.exists():
-                shutil.rmtree(destination)
-            size = safe_extract_zip(archive, destination)
-            print(f"ARCHIVE_OK {archive.name} expanded={size} destination={destination}", flush=True)
+    archives = sorted(p for p in source_root.rglob("*.zip") if any(token in str(p).lower() for token in wanted))
+    for archive in archives:
+        destination = archive.parent / (archive.stem + "_extracted")
+        if destination.exists():
+            shutil.rmtree(destination)
+        size = safe_extract_zip(archive, destination)
+        print(f"ARCHIVE_OK {archive.name} expanded={size} destination={destination}", flush=True)
+    for item in sorted(p for p in source_root.rglob("*") if p.is_file() and any(token in str(p).lower() for token in wanted)):
+        print(f"ROSTER_ARCHIVE_FILE {item.relative_to(source_root)} bytes={item.stat().st_size}", flush=True)
 
 
 def resolve_sources(source_root: Path) -> dict[str, Path]:
-    all_glbs = sorted(p for p in source_root.rglob("*.glb") if p.is_file())
-    if not all_glbs:
-        raise RuntimeError(f"No GLB sources found under {source_root}")
+    all_sources = sorted(
+        p for p in source_root.rglob("*")
+        if p.is_file() and p.suffix.lower() in SUPPORTED_SOURCE_FORMATS
+    )
+    if not all_sources:
+        raise RuntimeError(f"No supported 3D source files found under {source_root}")
     resolved: dict[str, Path] = {}
     for character_id, (_title, aliases) in ROSTER.items():
         candidates = [
-            p for p in all_glbs
+            p for p in all_sources
             if any(alias in str(p.relative_to(source_root)).lower() for alias in aliases)
         ]
         if not candidates:
-            inventory = "\n".join(str(p.relative_to(source_root)) for p in all_glbs)
+            inventory = "\n".join(
+                f"{p.relative_to(source_root)} ({p.suffix.lower()}, {p.stat().st_size} bytes)"
+                for p in all_sources
+            )
             raise RuntimeError(
-                f"No GLB found for {character_id}. Available GLB inventory:\n{inventory}"
+                f"No supported 3D source found for {character_id}. Available source inventory:\n{inventory}"
             )
-        candidates.sort(key=lambda p: (p.stat().st_size, str(p)), reverse=True)
+        candidates.sort(
+            key=lambda p: (SOURCE_PRIORITY.get(p.suffix.lower(), 0), p.stat().st_size, str(p)),
+            reverse=True,
+        )
         resolved[character_id] = candidates[0]
-        if len(candidates) > 1:
-            print(
-                f"SOURCE_MATCH {character_id}: selected largest {candidates[0]} from "
-                f"{[str(p) for p in candidates]}",
-                flush=True,
-            )
-        validate_glb(candidates[0])
+        print(
+            f"SOURCE_SELECTED {character_id}: {candidates[0].relative_to(source_root)} "
+            f"({candidates[0].suffix.lower()}, {candidates[0].stat().st_size} bytes)",
+            flush=True,
+        )
     if len(set(resolved.values())) != len(ROSTER):
-        raise RuntimeError("Two roster IDs resolved to the same GLB source file.")
+        raise RuntimeError("Two roster IDs resolved to the same source file.")
     return resolved
+
+
+def prepare_glb(source: Path, destination: Path, blender_script: Path) -> Path:
+    if source.suffix.lower() == ".glb":
+        validate_glb(source)
+        return source
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    suffix = source.suffix.lower()
+    if suffix == ".gltf":
+        run(["gltf-transform", "copy", str(source), str(destination)])
+    elif suffix == ".blend":
+        run(["blender", "--background", str(source), "--python", str(blender_script), "--", "--output", str(destination)])
+    elif suffix in {".fbx", ".obj", ".dae"}:
+        run(["blender", "--background", "--python", str(blender_script), "--", "--input", str(source), "--output", str(destination)])
+    else:
+        raise RuntimeError(f"Unsupported character source format: {source.suffix}")
+    validate_glb(destination)
+    return destination
 
 
 def make_variant(source: Path, destination: Path, quality: str) -> None:
@@ -162,20 +183,26 @@ def main() -> None:
         (output / quality).mkdir(parents=True, exist_ok=True)
     unpack_roster_archives(source_root)
     sources = resolve_sources(source_root)
+    blender_script = Path(__file__).with_name("export_character_glb.py").resolve()
+    if not blender_script.is_file():
+        raise RuntimeError(f"Blender export helper is missing: {blender_script}")
     report: dict[str, object] = {"schema_version": 1, "roster": {}}
     package_characters: dict[str, dict[str, str]] = {}
     for character_id, (title, _aliases) in ROSTER.items():
         source = sources[character_id]
+        prepared_source = prepare_glb(source, output / "sources" / f"{character_id}.glb", blender_script)
         entry: dict[str, object] = {
             "title": title,
             "source": str(source.relative_to(source_root)),
+            "source_format": source.suffix.lower(),
             "source_size": source.stat().st_size,
             "source_sha256": sha256(source),
+            "prepared_glb": str(prepared_source.relative_to(output)) if prepared_source.is_relative_to(output) else "original-glb",
             "variants": {},
         }
         for quality in ("low", "medium", "ultra"):
             target = output / quality / f"{character_id}-{quality}.glb"
-            make_variant(source, target, quality)
+            make_variant(prepared_source, target, quality)
             entry["variants"][quality] = {
                 "file": str(target.relative_to(output)),
                 "size": target.stat().st_size,
@@ -192,12 +219,8 @@ def main() -> None:
         "ultra_pck": "ultra.pck",
         "characters": package_characters,
     }
-    (output / "quality_pack.json").write_text(
-        json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
-    (output / "roster-build-report.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    (output / "quality_pack.json").write_text(json.dumps(package, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    (output / "roster-build-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2), flush=True)
 
 

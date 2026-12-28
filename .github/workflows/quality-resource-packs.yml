@@ -7,6 +7,7 @@ on:
       - ".github/workflows/quality-resource-packs.yml"
       - "tools/build_quality_packs.py"
       - "tools/build_character_roster.py"
+      - "tools/export_character_glb.py"
       - "GodotProject/tests/test_quality_pack_install.gd"
   workflow_dispatch:
 
@@ -32,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y python3-pil
+          sudo apt-get install -y python3-pil blender
           npm install --global @gltf-transform/cli@4.2.1
           gltf-transform --help | head -40
 
