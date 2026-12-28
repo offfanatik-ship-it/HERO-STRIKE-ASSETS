@@ -126,42 +126,84 @@ func _ensure_variant(character_id: String, tier: String, item: Dictionary) -> bo
     var expected_hash := str(item.get("sha256", "")).to_lower()
     var expected_size := int(item.get("bytes", 0))
     if url.is_empty() or expected_hash.length() != 64 or expected_size < 1024:
+        last_error = "Некорректная запись модели в облачном манифесте: %s/%s" % [character_id, tier]
         return false
     var directory := ROOT_DIR.path_join(character_id)
     var destination := directory.path_join(tier + ".glb")
-    if FileAccess.file_exists(destination):
-        var cached := FileAccess.get_file_as_bytes(destination)
-        if cached.size() == expected_size and _sha256(cached) == expected_hash:
-            return true
-    progress_changed.emit("Загрузка %s: %s" % [character_id, tier.to_upper()])
-    var response := await _request_bytes(url)
-    if not bool(response.get("ok", false)):
-        return false
-    var body: PackedByteArray = response["body"]
-    if body.size() != expected_size or _sha256(body) != expected_hash:
-        last_error = "Контрольная сумма не совпала: %s/%s" % [character_id, tier]
-        return false
-    if body.size() < 20 or body.slice(0, 4).get_string_from_ascii() != "glTF":
-        last_error = "Файл не является GLB: %s/%s" % [character_id, tier]
-        return false
+    if _file_matches(destination, expected_size, expected_hash):
+        return true
+
     var absolute_dir := ProjectSettings.globalize_path(directory)
     var make_error := DirAccess.make_dir_recursive_absolute(absolute_dir)
     if make_error != OK and make_error != ERR_ALREADY_EXISTS:
         last_error = "Не удалось создать каталог ресурсов персонажей."
         return false
+
     var temp_path := destination + ".part"
-    var file := FileAccess.open(temp_path, FileAccess.WRITE)
-    if file == null:
-        last_error = "Не удалось сохранить модель: " + destination
+    progress_changed.emit("Загрузка %s: %s" % [character_id, tier.to_upper()])
+    var response := await _request_file(url, temp_path)
+    if not bool(response.get("ok", false)):
+        last_error = "Не удалось скачать %s/%s: %s" % [character_id, tier, str(response.get("error", "ошибка сети"))]
         return false
-    file.store_buffer(body)
-    file.close()
+    if not _file_matches(temp_path, expected_size, expected_hash):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
+        last_error = "Размер или SHA-256 не совпадает: %s/%s" % [character_id, tier]
+        return false
+
+    if FileAccess.file_exists(destination):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(destination))
     var rename_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(temp_path), ProjectSettings.globalize_path(destination))
     if rename_error != OK:
         DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
         last_error = "Не удалось завершить установку модели: " + character_id
         return false
     return true
+
+func _file_matches(path: String, expected_size: int, expected_hash: String) -> bool:
+    if not FileAccess.file_exists(path):
+        return false
+    var file := FileAccess.open(path, FileAccess.READ)
+    if file == null:
+        return false
+    if file.get_length() != expected_size:
+        file.close()
+        return false
+    var header := file.get_buffer(4)
+    if header.size() != 4 or header.get_string_from_ascii() != "glTF":
+        file.close()
+        return false
+    file.seek(0)
+    var actual_hash := _sha256_file(file)
+    file.close()
+    return actual_hash == expected_hash
+
+func _request_file(url: String, destination: String) -> Dictionary:
+    var absolute_path := ProjectSettings.globalize_path(destination)
+    for attempt in range(3):
+        if FileAccess.file_exists(destination):
+            DirAccess.remove_absolute(absolute_path)
+        _http.download_file = absolute_path
+        var request_error := _http.request(url)
+        if request_error != OK:
+            _http.download_file = ""
+            if attempt < 2:
+                await get_tree().create_timer(float(attempt + 1)).timeout
+                continue
+            return {"ok": false, "error": "HTTP request error %d" % request_error}
+
+        var result: Array = await _http.request_completed
+        _http.download_file = ""
+        var request_result := int(result[0])
+        var status_code := int(result[1])
+        if request_result == HTTPRequest.RESULT_SUCCESS and status_code == 200 and FileAccess.file_exists(destination):
+            return {"ok": true}
+        if FileAccess.file_exists(destination):
+            DirAccess.remove_absolute(absolute_path)
+        if attempt < 2:
+            await get_tree().create_timer(float(attempt + 1)).timeout
+        else:
+            return {"ok": false, "error": "HTTP %d (result %d)" % [status_code, request_result]}
+    return {"ok": false, "error": "исчерпаны повторные попытки загрузки"}
 
 func _request_bytes(url: String) -> Dictionary:
     var request_error := _http.request(url)
@@ -180,4 +222,15 @@ func _sha256(data: PackedByteArray) -> String:
     if context.start(HashingContext.HASH_SHA256) != OK:
         return ""
     context.update(data)
+    return context.finish().hex_encode()
+
+func _sha256_file(file: FileAccess) -> String:
+    var context := HashingContext.new()
+    if context.start(HashingContext.HASH_SHA256) != OK:
+        return ""
+    while not file.eof_reached():
+        var chunk := file.get_buffer(1024 * 1024)
+        if chunk.is_empty():
+            break
+        context.update(chunk)
     return context.finish().hex_encode()
