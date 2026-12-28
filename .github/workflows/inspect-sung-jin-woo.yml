@@ -44,7 +44,9 @@ jobs:
               doc = json.loads(f.read(chunk_len).decode("utf-8").rstrip(" \\0"))
           meshes = doc.get("meshes", [])
           primitives = [p for m in meshes for p in m.get("primitives", [])]
-          vertex_count = sum(len(p.get("attributes", {}).get("POSITION", [])) if isinstance(p.get("attributes", {}).get("POSITION"), list) else 0 for p in primitives)
+          accessors = doc.get("accessors", [])
+          vertex_count = sum(accessors[p["attributes"]["POSITION"]].get("count", 0) for p in primitives if isinstance(p.get("attributes", {}).get("POSITION"), int))
+          index_count = sum(accessors[p["indices"]].get("count", 0) if isinstance(p.get("indices"), int) else accessors[p["attributes"]["POSITION"]].get("count", 0) for p in primitives)
           skins = doc.get("skins", [])
           nodes = doc.get("nodes", [])
           animations = doc.get("animations", [])
@@ -55,6 +57,8 @@ jobs:
           print("NODES:", len(nodes))
           print("MESHES:", len(meshes))
           print("PRIMITIVES:", len(primitives))
+          print("VERTICES:", vertex_count)
+          print("INDEX_ELEMENTS:", index_count)
           print("SKINS:", len(skins))
           print("SKELETON_JOINTS:", joints)
           print("ANIMATIONS:", len(animations))
@@ -70,6 +74,8 @@ jobs:
                   "nodes": len(nodes),
                   "meshes": len(meshes),
                   "primitives": len(primitives),
+                  "vertices": vertex_count,
+                  "index_elements": index_count,
                   "skins": len(skins),
                   "skeleton_joints": joints,
                   "animations": len(animations),
