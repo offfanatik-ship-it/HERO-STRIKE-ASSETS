@@ -8,7 +8,7 @@
       "description": "Оригинальная ночная готическая деревня Morthéa: исходные здания, стены, ворота, деревья, фиолетовое освещение, туман и три светящихся водоёма.",
       "version": "2.0.0",
       "size": 39837872,
-      "sha256": "4a39b6a02e22752e3743b60893a6dde6bfd02748e93e47486c49cdeb794daab3",
+      "sha256": "aab63e841c954660f2d7d8d6bb5c3846329404f70e594937aeac277567d25c0d",
       "archive_url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/Morthea-Low.zip",
       "resource_pack": "Morthea-Low.pck",
       "entry_scene": "res://scenes/maps/Morthea.tscn",
@@ -17,7 +17,7 @@
           "variant": "low",
           "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/Morthea-Low.zip",
           "size": 39837872,
-          "sha256": "4a39b6a02e22752e3743b60893a6dde6bfd02748e93e47486c49cdeb794daab3"
+          "sha256": "aab63e841c954660f2d7d8d6bb5c3846329404f70e594937aeac277567d25c0d"
         }
       ]
     }
@@ -44,7 +44,7 @@
     "version": "2.0.0",
     "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/HERO-STRIKE-HD.zip",
     "size": 297887514,
-    "sha256": "1c56326ab53cbebfe1c3686babdc23f909a10a51b7b32234d5cc84212a235ea4",
+    "sha256": "f14f9fc4a4e4e9fc6c1e2eecb130966f431b3c39321bbef0fa2e470d19cbc469",
     "variants": [
       "medium",
       "ultra"
