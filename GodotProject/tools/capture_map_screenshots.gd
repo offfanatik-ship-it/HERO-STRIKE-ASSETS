@@ -35,10 +35,14 @@ func _run_capture() -> void:
     await process_frame
     await process_frame
     _save_viewport("01-main-menu.png")
+    menu.call("_show_settings")
+    await process_frame
+    await process_frame
+    _save_viewport("02-settings.png")
     menu.call("_show_maps")
     await process_frame
     await process_frame
-    _save_viewport("02-map-selection.png")
+    _save_viewport("03-map-selection.png")
     menu.queue_free()
     await process_frame
 
@@ -105,7 +109,7 @@ func _run_capture() -> void:
         camera.make_current()
         RenderingServer.force_draw(true)
         await process_frame
-        _save_viewport("0%d-map-angle.png" % (i + 3))
+        _save_viewport("0%d-map-angle.png" % (i + 4))
     quit(0)
 
 func _find_bounds(node: Node) -> AABB:
