@@ -87,6 +87,10 @@ func ensure_character(character_id: String) -> String:
                 character_ready.emit(character_id, target)
                 return target
     if _downloading:
+        if str(_active_character.get("id", "")) == character_id:
+            while _downloading:
+                await get_tree().process_frame
+            return get_character_path(character_id)
         operation_failed.emit("Загрузка другого персонажа уже выполняется.")
         return ""
     _active_character = info
