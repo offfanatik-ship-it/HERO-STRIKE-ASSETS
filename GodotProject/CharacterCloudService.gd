@@ -7,7 +7,7 @@ signal character_download_finished(character_id: String, local_path: String)
 signal character_ready(character_id: String, local_path: String)
 signal operation_failed(message: String)
 
-const MANIFEST_URL := "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/manifest.json"
+const MANIFEST_URL := "https://raw.githubusercontent.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/cloud-roster-eight/docs/manifest.json"
 const RESOURCE_ROOT := "user://resources/characters"
 const MAX_CHARACTER_BYTES := 512 * 1024 * 1024
 
