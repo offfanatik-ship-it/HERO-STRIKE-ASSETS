@@ -79,16 +79,17 @@ jobs:
           set -euo pipefail
           xvfb-run -a -s "-screen 0 1920x1080x24" godot --path GodotProject --rendering-driver opengl3 --resolution 1920x1080 --script res://tools/capture_map_screenshots.gd
           test -s GodotProject/screenshots/01-main-menu.png
-          test -s GodotProject/screenshots/02-map-selection.png
-          test -s GodotProject/screenshots/03-map-angle.png
+          test -s GodotProject/screenshots/02-settings.png
+          test -s GodotProject/screenshots/03-map-selection.png
           test -s GodotProject/screenshots/04-map-angle.png
           test -s GodotProject/screenshots/05-map-angle.png
+          test -s GodotProject/screenshots/06-map-angle.png
           file GodotProject/screenshots/*.png
 
-      - name: Upload five real Godot screenshots
+      - name: Upload six real Godot screenshots
         uses: actions/upload-artifact@v4
         with:
-          name: HERO-STRIKE-REAL-MAP-SCREENSHOTS
+          name: HERO-STRIKE-REAL-GAME-SCREENSHOTS
           path: GodotProject/screenshots/*.png
           if-no-files-found: error
           retention-days: 30
