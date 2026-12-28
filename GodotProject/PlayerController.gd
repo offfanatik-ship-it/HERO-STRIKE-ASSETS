@@ -58,9 +58,10 @@ func _add_touch_controls() -> void:
     var layer := CanvasLayer.new()
     layer.name = "TouchControls"
     layer.layer = 20
-    var ui_root: Node = get_tree().current_scene
-    if ui_root == null:
-        ui_root = get_tree().root
+    # Attach the HUD to the active map scene, not the previous menu scene.
+    var ui_root: Node = self
+    while ui_root.get_parent() != null and ui_root.get_parent() != get_tree().root:
+        ui_root = ui_root.get_parent()
     ui_root.add_child(layer)
     var safe_area := Control.new()
     safe_area.name = "TouchOverlay"
