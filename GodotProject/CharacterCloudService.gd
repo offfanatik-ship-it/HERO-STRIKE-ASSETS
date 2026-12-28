@@ -80,8 +80,9 @@ func ensure_character(character_id: String) -> String:
     var target := RESOURCE_ROOT.path_join(character_id).path_join("character.glb")
     var absolute_target := ProjectSettings.globalize_path(target)
     if _is_cached_character_valid(info, target):
-        character_ready.emit(character_id, target)
-        return target
+        var selected_path := get_character_path(character_id)
+        character_ready.emit(character_id, selected_path)
+        return selected_path
     if _downloading:
         if str(_active_character.get("id", "")) == character_id:
             while _downloading:
@@ -106,8 +107,9 @@ func ensure_character(character_id: String) -> String:
     while _downloading:
         await get_tree().process_frame
     if FileAccess.file_exists(target):
-        character_ready.emit(character_id, target)
-        return target
+        var selected_path := get_character_path(character_id)
+        character_ready.emit(character_id, selected_path)
+        return selected_path
     return ""
 
 func _process(_delta: float) -> void:
@@ -151,7 +153,7 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
         marker.close()
     _downloading = false
     character_download_finished.emit(character_id, _active_path)
-    character_ready.emit(character_id, _active_path)
+    character_ready.emit(character_id, get_character_path(character_id))
 
 func _fail_download(message: String, partial: String) -> void:
     if FileAccess.file_exists(partial):
@@ -186,6 +188,10 @@ func _is_cached_character_valid(info: Dictionary, target: String) -> bool:
     return true
 
 func get_character_path(character_id: String) -> String:
+    if character_id == "sung-jin-woo" and Settings.quality != Settings.QUALITY_LOW:
+        var hd_path := CloudHDResourceService.get_character_path(Settings.quality)
+        if not hd_path.is_empty():
+            return hd_path
     var path := RESOURCE_ROOT.path_join(character_id).path_join("character.glb")
     if FileAccess.file_exists(path):
         return path
