@@ -47,7 +47,7 @@ func _run_test() -> void:
 	if service == null:
 		_fail("CloudHDResourceService autoload is unavailable.")
 		return
-	service.metadata = {"version": "2.0.0", "sha256": hd_sha, "size": bytes.size()}
+	service.metadata = {"version": "3.0.0", "sha256": hd_sha, "size": bytes.size()}
 	if not service._extract_hd_archive():
 		_fail("HD installer rejected the generated resource ZIP.")
 		return
