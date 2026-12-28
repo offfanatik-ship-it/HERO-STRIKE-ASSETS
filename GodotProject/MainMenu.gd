@@ -148,6 +148,8 @@ func _build_loading_panel() -> void:
     _loading_panel.hide()
 
 func _install_required_models() -> void:
+    for button in _main_buttons:
+        button.hide()
     _hide_all_panels()
     _loading_panel.show()
     _cloud_status_label.text = "Проверка обязательных моделей…"
