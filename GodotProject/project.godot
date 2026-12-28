@@ -11,6 +11,7 @@ run/main_scene="res://BootLogo.tscn"
 
 Settings="*res://Settings.gd"
 CloudMapService="*res://CloudMapService.gd"
+CloudHDResourceService="*res://HDResourceService.gd"
 CloudCharacterService="*res://CharacterCloudService.gd"
 
 [config]
