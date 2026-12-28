@@ -44,6 +44,22 @@ func install_base_models() -> bool:
         progress_changed.emit(last_error)
         return false
     var available_count := 0
+    var unavailable_names: Array[String] = []
+    for entry_value in entries:
+        if not entry_value is Dictionary:
+            continue
+        var preflight_entry: Dictionary = entry_value
+        if bool(preflight_entry.get("available", true)):
+            available_count += 1
+        else:
+            unavailable_names.append(str(preflight_entry.get("name", preflight_entry.get("id", "Персонаж"))))
+    if available_count != required_count:
+        last_error = "В облаке доступны только %d из %d обязательных моделей. Не хватает: %s. Меню заблокировано." % [
+            available_count, required_count, ", ".join(unavailable_names)
+        ]
+        progress_changed.emit(last_error)
+        return false
+    available_count = 0
     for entry_value in entries:
         if not entry_value is Dictionary:
             continue
