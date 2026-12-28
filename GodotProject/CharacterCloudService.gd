@@ -186,18 +186,16 @@ func _is_cached_character_valid(info: Dictionary, target: String) -> bool:
     cached.close()
     if not valid_header:
         return false
-    var marker_path := target + ".sha256"
-    if FileAccess.file_exists(marker_path):
-        if FileAccess.get_file_as_string(marker_path).strip_edges().to_lower() == expected_hash:
-            return true
-    # Migrate older installs once: verify the existing 123 MB file, then store
-    # a tiny checksum marker so subsequent launches never hash/download it again.
+    # Verify the actual bytes on every launch; a stale marker alone must never
+    # allow a modified or corrupted model to pass the mandatory startup gate.
     if _sha256_file(target) != expected_hash:
         return false
-    var marker := FileAccess.open(marker_path, FileAccess.WRITE)
-    if marker != null:
-        marker.store_string(expected_hash)
-        marker.close()
+    var marker_path := target + ".sha256"
+    if not FileAccess.file_exists(marker_path) or FileAccess.get_file_as_string(marker_path).strip_edges().to_lower() != expected_hash:
+        var marker := FileAccess.open(marker_path, FileAccess.WRITE)
+        if marker != null:
+            marker.store_string(expected_hash)
+            marker.close()
     return true
 
 func get_character_path(character_id: String) -> String:
