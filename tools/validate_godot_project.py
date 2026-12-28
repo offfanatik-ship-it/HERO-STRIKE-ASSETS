@@ -78,6 +78,9 @@ check("Notice has understood and back actions", '"ПОНЯТНО"' in menu_text 
 check("Settings manager persists quality, FPS, map and character", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text and '"selected_character"' in settings_text)
 check("Main menu waits for mandatory cloud models before showing", "await _install_required_models()" in menu_text and "await CharacterCloud.install_base_models()" in menu_text and "if success:" in menu_text)
 check("Main menu hit targets stay hidden during mandatory cloud install", "for button in _main_buttons" in menu_text and "button.hide()" in menu_text and "func _install_required_models()" in menu_text)
+variants_ignore = PROJECT / "Assets" / "Characters" / "Variants" / ".gdignore"
+check("Character GLB variants are excluded from Godot import and APK resources", variants_ignore.is_file() and (variants_ignore.read_text(encoding="utf-8").strip() == ""))
+check("APK cloud-only verification script is present", (ROOT / "tools" / "verify_apk_cloud_only.py").is_file())
 check("Cloud installer validates SHA256 and GLB signatures", "_sha256_file(file)" in cloud_text and '"glTF"' in cloud_text and "expected_size" in cloud_text and "_file_matches(temp_path, expected_size, expected_hash)" in cloud_text and "HashingContext.HASH_SHA256" in cloud_text)
 check("Cloud installer blocks menu until all required characters are present", "required_character_count" in cloud_text and "Не хватает моделей" in cloud_text)
 check("Character selection follows map selection", '_add_artwork_button("play", _show_maps)' in menu_text and "func _on_map_selected" in menu_text and "_show_characters()" in menu_text and "func _on_character_selected" in menu_text)
