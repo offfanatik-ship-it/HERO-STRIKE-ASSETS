@@ -1,5 +1,5 @@
 extends SceneTree
-## Loads each quality variant through Godot and checks that every scene has meshes and rigs.
+## Loads each quality variant through Godot and checks meshes, humanoid rigs and non-empty animation clips.
 
 const CHARACTERS := ["saitama", "yuji", "meliodas", "gabimaru", "ichigo", "albedo", "naruto"]
 const TIERS := ["low", "medium", "ultra"]
