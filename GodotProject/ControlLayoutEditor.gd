@@ -86,10 +86,10 @@ func _refresh() -> void:
  alpha_slider.set_value_no_signal(float(data.alpha))
 func _on_handle_input(event: InputEvent, key: String) -> void:
  if event is InputEventScreenTouch and event.pressed:
-  selected=key; _dragging=key; _drag_offset=event.position-handles[key].global_position
+  selected=key; _dragging=key; _drag_offset=handles[key].to_global(event.position)-handles[key].global_position
   _refresh(); get_viewport().set_input_as_handled()
  elif event is InputEventScreenDrag and _dragging==key:
-  _move_handle(key,event.position-_drag_offset); get_viewport().set_input_as_handled()
+  _move_handle(key,handles[key].to_global(event.position)-_drag_offset); get_viewport().set_input_as_handled()
  elif event is InputEventScreenTouch and not event.pressed and _dragging==key:
   _dragging=""; get_viewport().set_input_as_handled()
  elif event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
