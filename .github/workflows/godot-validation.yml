@@ -57,6 +57,18 @@ jobs:
           echo "GODOT_BIN=$GODOT_BIN" >> "$GITHUB_ENV"
           "$GODOT_BIN" --version
 
+      - name: Install FFmpeg and prepare animated menu video
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          SOURCE="GodotProject/assets/ui/фонаниматион.mp4"
+          OUTPUT="GodotProject/assets/ui/menu_background.ogv"
+          test -s "$SOURCE"
+          ffmpeg -hide_banner -y -i "$SOURCE" -an -vf "scale=-2:720,fps=30" -c:v libtheora -q:v 7 -g:v 64 -pix_fmt yuv420p "$OUTPUT"
+          test -s "$OUTPUT"
+
       - name: Import project resources
         shell: bash
         run: |
