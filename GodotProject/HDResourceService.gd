@@ -50,7 +50,7 @@ func is_installed() -> bool:
 	var marker: Variant = JSON.parse_string(FileAccess.get_file_as_string(marker_path))
 	var cached_hash := str(marker.get("sha256", "")) if marker is Dictionary else ""
 	var catalog_hash := str(metadata.get("sha256", ""))
-	return marker is Dictionary and (catalog_hash.is_empty() or cached_hash == catalog_hash) and not get_pack_path("MEDIUM").is_empty() and not get_pack_path("ULTRA").is_empty()
+	return marker is Dictionary and (catalog_hash.is_empty() or cached_hash == catalog_hash) and not get_pack_path("MEDIUM").is_empty() and not get_pack_path("ULTRA").is_empty() and not get_character_path("MEDIUM").is_empty() and not get_character_path("ULTRA").is_empty()
 
 func download_hd_resources() -> void:
 	if _busy:
@@ -151,7 +151,7 @@ func _extract_hd_archive() -> bool:
 		_remove_tree(staging_abs)
 		operation_failed.emit("Манифест HD-пакета имеет неверный формат.")
 		return false
-	for key in ["medium_pck", "ultra_pck"]:
+	for key in ["medium_pck", "ultra_pck", "medium_character", "ultra_character"]:
 		var relative := str(package.get(key, ""))
 		if not _safe_path(relative) or not FileAccess.file_exists(staging.path_join(relative)):
 			_remove_tree(staging_abs)
@@ -182,6 +182,20 @@ func get_pack_path(quality: String) -> String:
 	if not package is Dictionary:
 		return ""
 	var key := "ultra_pck" if quality.to_upper() in ["ULTRA", "HIGH"] else "medium_pck"
+	var relative := str(package.get(key, ""))
+	if not _safe_path(relative):
+		return ""
+	var path := ROOT.path_join(relative)
+	return path if FileAccess.file_exists(path) else ""
+
+func get_character_path(quality: String) -> String:
+	var manifest_path := ROOT.path_join("quality_pack.json")
+	if not FileAccess.file_exists(manifest_path):
+		return ""
+	var package: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+	if not package is Dictionary:
+		return ""
+	var key := "ultra_character" if quality.to_upper() in ["ULTRA", "HIGH"] else "medium_character"
 	var relative := str(package.get(key, ""))
 	if not _safe_path(relative):
 		return ""
