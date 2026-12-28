@@ -633,8 +633,8 @@ func _on_hd_resources_installed() -> void:
 	_hd_status_label.text = "HD-ресурсы установлены. Теперь доступны MEDIUM и ULTRA."
 
 func _on_hd_resource_error(message: String) -> void:
-	_hd_status_label.text = message
 	_refresh_hd_controls()
+	_hd_status_label.text = message
 
 func _on_quality_selected(index: int) -> void:
 	var values: Array[String] = ["LOW", "MEDIUM", "ULTRA"]
