@@ -253,8 +253,8 @@ jobs:
       - name: Publish versioned quality resource release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: hero-strike-roster-v1
-          name: HERO STRIKE Eight Character Quality Packs v1
+          tag_name: hero-strike-roster-${{ github.run_number }}
+          name: HERO STRIKE Eight Character Quality Packs #${{ github.run_number }}
           body: |
             Verified three-tier graphics resources for HERO STRIKE 5V5.
             The base LOW archive contains the mobile-optimized LOW PCK.
@@ -277,9 +277,9 @@ jobs:
 
       - name: Update public resource catalog with verified sizes and hashes
         env:
-          LOW_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-v1/Morthea-Low.zip"
-          HD_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-v1/HERO-STRIKE-HD.zip"
-          RELEASE_BASE: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-v1"
+          LOW_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-${{ github.run_number }}/Morthea-Low.zip"
+          HD_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-${{ github.run_number }}/HERO-STRIKE-HD.zip"
+          RELEASE_BASE: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-${{ github.run_number }}"
         run: |
           set -euo pipefail
           git pull --rebase origin "$GITHUB_REF_NAME"
