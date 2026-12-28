@@ -618,6 +618,8 @@ func _refresh_hd_controls() -> void:
 		_quality_option.set_item_disabled(2, not installed)
 		if not installed:
 			_quality_option.select(0)
+			if Settings.quality != Settings.QUALITY_LOW:
+				Settings.set_quality(Settings.QUALITY_LOW)
 
 func _on_hd_install_pressed() -> void:
 	_hd_install_button.disabled = true
