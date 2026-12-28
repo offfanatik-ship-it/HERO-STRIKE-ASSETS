@@ -17,7 +17,7 @@ report = []
 for fbx in sorted(input_root.glob("*/*.fbx")):
     character = fbx.parent.name
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.fbx(filepath=str(fbx), automatic_bone_orientation=True, use_image_search=True)
+    bpy.ops.import_scene.fbx(filepath=str(fbx), use_image_search=True)
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     armatures = [o for o in bpy.context.scene.objects if o.type == "ARMATURE"]
     actions = list(bpy.data.actions)
