@@ -11,6 +11,7 @@ const FPS_OPTIONS: Array[int] = [60, 90, 120]
 var quality: String = QUALITY_LOW
 var max_fps: int = 60
 var selected_map: String = ""
+var selected_character: String = ""
 
 func _ready() -> void:
 	load_settings()
@@ -31,12 +32,14 @@ func load_settings() -> void:
 	var saved_fps := int(config.get_value("graphics", "max_fps", 60))
 	max_fps = saved_fps if saved_fps in FPS_OPTIONS else 60
 	selected_map = str(config.get_value("game", "selected_map", ""))
+	selected_character = str(config.get_value("game", "selected_character", ""))
 
 func save_settings() -> void:
 	var config := ConfigFile.new()
 	config.set_value("graphics", "quality", quality)
 	config.set_value("graphics", "max_fps", max_fps)
 	config.set_value("game", "selected_map", selected_map)
+	config.set_value("game", "selected_character", selected_character)
 	var error := config.save(SETTINGS_PATH)
 	if error != OK:
 		push_error("Settings: could not save settings.cfg (error %d)." % error)
@@ -131,4 +134,9 @@ func set_max_fps(value: int) -> void:
 
 func set_selected_map(map_id: String) -> void:
 	selected_map = map_id.strip_edges()
+	save_settings()
+
+
+func set_selected_character(character_id: String) -> void:
+	selected_character = character_id.strip_edges()
 	save_settings()
