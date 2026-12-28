@@ -73,16 +73,20 @@ func _run_test() -> void:
 			_fail(quality + " character GLB could not be parsed.")
 			return
 		print("QUALITY_PACK_TEST_PASS=", quality, " pck=", pack_path, " character=", character_path)
-	Settings.set_quality("MEDIUM")
-	if Settings.quality != Settings.QUALITY_MEDIUM:
+	var settings := root.get_node_or_null("Settings")
+	if settings == null:
+		_fail("Settings autoload is unavailable.")
+		return
+	settings.call("set_quality", "MEDIUM")
+	if str(settings.get("quality")) != "MEDIUM":
 		_fail("MEDIUM setting did not activate after HD installation.")
 		return
-	Settings.set_quality("ULTRA")
-	if Settings.quality != Settings.QUALITY_HIGH:
+	settings.call("set_quality", "ULTRA")
+	if str(settings.get("quality")) != "HIGH":
 		_fail("ULTRA setting did not activate after HD installation.")
 		return
-	Settings.set_quality("LOW")
-	if Settings.quality != Settings.QUALITY_LOW:
+	settings.call("set_quality", "LOW")
+	if str(settings.get("quality")) != "LOW":
 		_fail("LOW setting could not be restored.")
 		return
 	print("QUALITY_PACK_INSTALL_AND_SWITCH_TEST=PASS")
