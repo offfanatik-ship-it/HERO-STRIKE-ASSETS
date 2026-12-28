@@ -9,6 +9,8 @@ on:
       - "tools/audit_character_assets.py"
       - "tools/prepare_character_sources.py"
       - "tools/convert_fbx_to_glb.py"
+      - "tools/build_character_variants.py"
+      - "tools/generate_character_manifest.py"
       - "GodotProject/tools/character_import_smoke_test.gd"
       - ".github/workflows/character-assets-audit.yml"
   workflow_dispatch:
@@ -47,6 +49,14 @@ jobs:
           set -euo pipefail
           blender --background --factory-startup --python tools/convert_fbx_to_glb.py -- --input-root build/character-source --output-root GodotProject/Assets/Characters/Imported
 
+      - name: Build LOW, MEDIUM and ULTRA variants for all seven available rigged models
+        run: |
+          set -euo pipefail
+          blender --background --factory-startup --python tools/build_character_variants.py
+
+      - name: Generate cloud manifest with SHA256 checksums
+        run: python3 tools/generate_character_manifest.py
+
       - name: Download Godot 4.8
         shell: bash
         run: |
@@ -82,6 +92,8 @@ jobs:
           git config user.email "hero-strike@users.noreply.github.com"
           git add GodotProject/Assets/Characters/Imported/naruto.glb GodotProject/Assets/Characters/Imported/albedo.glb
           git add GodotProject/Assets/Characters/Imported/conversion-report.json
+          git add GodotProject/Assets/Characters/Variants/
+          git add cloud/characters/manifest.json
           if git diff --cached --quiet; then
             echo "No converted model changes to commit."
           else
@@ -98,6 +110,8 @@ jobs:
             character-assets-audit.json
             character-source-extraction.json
             GodotProject/Assets/Characters/Imported/conversion-report.json
+            GodotProject/Assets/Characters/Variants/variants-report.json
+            cloud/characters/manifest.json
             /tmp/character-import.log
           if-no-files-found: warn
           retention-days: 14
