@@ -92,21 +92,60 @@ func _add_touch_controls() -> void:
     safe_area.add_child(look_hint)
 
 func _add_spawn_ring() -> void:
+    # Keep a visible marker fixed at the actual map spawn coordinate.
+    # It is parented to the map, not the moving player.
+    var marker := Node3D.new()
+    marker.name = "VisiblePlayerSpawnPoint"
+    var map_root := get_parent()
+    if map_root != null:
+        map_root.add_child(marker)
+        marker.global_position = global_position
+    else:
+        add_child(marker)
+
     var ring := MeshInstance3D.new()
-    ring.name = "VisiblePlayerSpawnPoint"
+    ring.name = "SpawnGroundRing"
     var torus := TorusMesh.new()
     torus.inner_radius = 0.62
     torus.outer_radius = 0.78
     ring.mesh = torus
     ring.rotation_degrees.x = 90.0
-    ring.position.y = 0.035
-    var material := StandardMaterial3D.new()
-    material.albedo_color = Color(0.22, 0.62, 1.0, 0.78)
-    material.emission_enabled = true
-    material.emission = Color(0.08, 0.28, 1.0)
-    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    ring.material_override = material
-    add_child(ring)
+    ring.position.y = 0.045
+    var ring_material := StandardMaterial3D.new()
+    ring_material.albedo_color = Color(0.22, 0.62, 1.0, 0.88)
+    ring_material.emission_enabled = true
+    ring_material.emission = Color(0.08, 0.28, 1.0)
+    ring_material.emission_energy_multiplier = 1.8
+    ring_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    ring.material_override = ring_material
+    marker.add_child(ring)
+
+    var beacon := MeshInstance3D.new()
+    beacon.name = "SpawnBeacon"
+    var beam_mesh := CylinderMesh.new()
+    beam_mesh.top_radius = 0.035
+    beam_mesh.bottom_radius = 0.11
+    beam_mesh.height = 1.8
+    beacon.mesh = beam_mesh
+    beacon.position.y = 0.95
+    var beam_material := StandardMaterial3D.new()
+    beam_material.albedo_color = Color(0.20, 0.62, 1.0, 0.20)
+    beam_material.emission_enabled = true
+    beam_material.emission = Color(0.06, 0.35, 1.0)
+    beam_material.emission_energy_multiplier = 1.2
+    beam_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    beacon.material_override = beam_material
+    marker.add_child(beacon)
+
+    var label := Label3D.new()
+    label.name = "SpawnLabel"
+    label.text = "SPAWN"
+    label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    label.font_size = 48
+    label.pixel_size = 0.004
+    label.position.y = 2.0
+    label.modulate = Color(0.55, 0.82, 1.0, 0.95)
+    marker.add_child(label)
     _spawn_ring = ring
 
 func _load_cloud_character() -> void:
