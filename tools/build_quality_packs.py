@@ -75,16 +75,37 @@ texture_format/etc2=true
 """, encoding="utf-8")
     return work, {"quality": quality, "source_glb_count": len(glbs), "processed_glb_count": changed_glbs if quality in ratios else 0, "source_loose_texture_count": len(images)}
 
+def build_character_variants(source: Path, output: Path) -> dict:
+    report = {}
+    for quality, filename in [("LOW", "Sung-Jin-Woo-Low.glb"), ("MEDIUM", "Sung-Jin-Woo-Medium.glb"), ("ULTRA", "Sung-Jin-Woo-Ultra.glb")]:
+        target = output / filename
+        shutil.copy2(source, target)
+        if quality in ("LOW", "MEDIUM"):
+            ratio = "0.32" if quality == "LOW" else "0.72"
+            texture_size = "768" if quality == "LOW" else "2048"
+            simplified = target.with_suffix(".simplified.glb")
+            resized = target.with_suffix(".resized.glb")
+            run(["gltf-transform", "simplify", str(target), str(simplified), "--ratio", ratio, "--error", "0.001"])
+            run(["gltf-transform", "texture-resize", str(simplified), str(resized), "--width", texture_size, "--height", texture_size])
+            os.replace(resized, target)
+            simplified.unlink(missing_ok=True)
+        with target.open("rb") as stream:
+            if stream.read(4) != b"glTF":
+                raise RuntimeError(f"{quality} character GLB has invalid magic header")
+        report[quality.lower()] = {"file": filename, "bytes": target.stat().st_size}
+    return report
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True, type=Path)
+    parser.add_argument("--character", required=True, type=Path)
     parser.add_argument("--godot", required=True)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
     source = args.project.resolve()
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    report = {}
+    report = {"character": build_character_variants(args.character.resolve(), out)}
     for quality, filename in [("LOW", "Morthea-Low.pck"), ("MEDIUM", "Morthea-Medium.pck"), ("ULTRA", "Morthea-Ultra.pck")]:
         work = out / ("project-" + quality.lower())
         optimize_project(source, work, quality, args.godot)
