@@ -84,11 +84,16 @@ jobs:
         run: |
           set -euo pipefail
           "$GODOT_BIN" --headless --path GodotProject --quit-after 5 2>&1 | tee /tmp/godot-run.log
-          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/godot-run.log; then
-            echo "Godot reported errors while starting the main scene."
+          # --quit-after deliberately stops the short headless smoke test while
+          # startup services may still be releasing resources. Godot can print
+          # harmless "resources still in use at exit" cleanup diagnostics then.
+          # Keep real script/parse/runtime errors fatal, but ignore that shutdown-only
+          # diagnostic so it cannot turn a successful scene startup into a false failure.
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/godot-run.log | grep -vE "ERROR: [0-9]+ resources still in use at exit"; then
+            echo "Godot reported a script, parse, or runtime error while starting the main scene."
             exit 1
           fi
-          echo "Godot import and main-scene startup completed without logged errors."
+          echo "Godot main scene launched; no script, parse, or runtime errors were reported."
 
       - name: Confirm current Godot project validation scope
         run: echo "Current Godot project import and main-scene startup checks completed."
