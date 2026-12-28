@@ -100,6 +100,9 @@ var _startup_index := 0
 var _startup_loading := false
 var _selected_map_id := ""
 var _play_selected_button: Button
+var _quality_option: OptionButton
+var _hd_install_button: Button
+var _hd_status_label: Label
 
 
 func _ready() -> void:
@@ -128,6 +131,11 @@ func _ready() -> void:
 	CloudMapService.operation_failed.connect(_on_cloud_error)
 	CloudCharacterService.character_download_progress.connect(_on_character_download_progress)
 	CloudCharacterService.operation_failed.connect(_on_cloud_error)
+	CloudHDResourceService.catalog_ready.connect(_refresh_hd_controls)
+	CloudHDResourceService.download_progress.connect(_on_hd_download_progress)
+	CloudHDResourceService.installed.connect(_on_hd_resources_installed)
+	CloudHDResourceService.operation_failed.connect(_on_hd_resource_error)
+	CloudHDResourceService.refresh_catalog()
 	_on_cloud_catalog_loaded(CloudMapService.catalog)
 	_show_startup("Проверка персонажа Сон Джин-Ву…")
 	var character_path: String = await CloudCharacterService.ensure_character("sung-jin-woo")
@@ -177,7 +185,7 @@ func _add_artwork_button(button_id: String, callback: Callable) -> void:
 	_main_buttons.append(button)
 
 func _build_settings_panel() -> void:
-	_settings_panel = _make_panel("SettingsPanel", Vector2(620, 560))
+	_settings_panel = _make_panel("SettingsPanel", Vector2(620, 700))
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 16)
 	_settings_panel.add_child(content)
@@ -185,10 +193,13 @@ func _build_settings_panel() -> void:
 
 	content.add_child(_make_label("Качество графики"))
 	var quality := OptionButton.new()
+	_quality_option = quality
 	quality.name = "QualityOption"
 	quality.add_item("LOW", 0)
 	quality.add_item("MEDIUM", 1)
 	quality.add_item("ULTRA", 2)
+	quality.set_item_disabled(1, not CloudHDResourceService.is_installed())
+	quality.set_item_disabled(2, not CloudHDResourceService.is_installed())
 	quality.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var quality_index := 1
 	match Settings.quality:
@@ -218,6 +229,15 @@ func _build_settings_panel() -> void:
 	filtering.disabled = true
 	filtering.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(filtering)
+
+	_hd_status_label = _make_label("HD-ресурсы: проверка облачного каталога…")
+	_hd_status_label.name = "HDResourceStatus"
+	content.add_child(_hd_status_label)
+	_hd_install_button = _make_panel_button("УСТАНОВИТЬ HD РЕСУРСЫ")
+	_hd_install_button.name = "InstallHDResourcesButton"
+	_hd_install_button.pressed.connect(_on_hd_install_pressed)
+	content.add_child(_hd_install_button)
+	_refresh_hd_controls()
 
 	content.add_child(_make_label("Целевое устройство: Redmi Note 9"))
 	var back := _make_panel_button("НАЗАД")
@@ -579,8 +599,49 @@ func _show_maps() -> void:
 	_startup_panel.hide()
 
 
+
+func _refresh_hd_controls() -> void:
+	if _hd_status_label == null or _hd_install_button == null:
+		return
+	var installed := CloudHDResourceService.is_installed()
+	var available := CloudHDResourceService.is_available()
+	if installed:
+		_hd_status_label.text = "HD-ресурсы установлены. Доступны MEDIUM и ULTRA."
+		_hd_install_button.text = "HD-РЕСУРСЫ УСТАНОВЛЕНЫ"
+		_hd_install_button.disabled = true
+	else:
+		_hd_status_label.text = "HD-пакет доступен для загрузки." if available else "HD-пакет ещё не опубликован в облачном каталоге."
+		_hd_install_button.text = "УСТАНОВИТЬ HD РЕСУРСЫ"
+		_hd_install_button.disabled = not available
+	if _quality_option != null:
+		_quality_option.set_item_disabled(1, not installed)
+		_quality_option.set_item_disabled(2, not installed)
+		if not installed:
+			_quality_option.select(0)
+
+func _on_hd_install_pressed() -> void:
+	_hd_install_button.disabled = true
+	_hd_status_label.text = "Подготовка загрузки HD-ресурсов…"
+	CloudHDResourceService.download_hd_resources()
+
+func _on_hd_download_progress(downloaded: int, total: int) -> void:
+	var percent := int(float(downloaded) * 100.0 / float(total)) if total > 0 else 0
+	_hd_status_label.text = "Загрузка HD-ресурсов: %d%% (%s / %s)" % [percent, String.humanize_size(downloaded), String.humanize_size(total)]
+
+func _on_hd_resources_installed() -> void:
+	_refresh_hd_controls()
+	_hd_status_label.text = "HD-ресурсы установлены. Теперь доступны MEDIUM и ULTRA."
+
+func _on_hd_resource_error(message: String) -> void:
+	_hd_status_label.text = message
+	_refresh_hd_controls()
+
 func _on_quality_selected(index: int) -> void:
 	var values: Array[String] = ["LOW", "MEDIUM", "ULTRA"]
+	if index > 0 and not CloudHDResourceService.is_installed():
+		if _quality_option != null:
+			_quality_option.select(0)
+		return
 	Settings.set_quality(values[index])
 
 
