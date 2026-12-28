@@ -13,6 +13,8 @@ var _joystick: Control
 var _camera_finger := -1
 var _look_mouse_active := false
 var _character_root: Node3D
+var _fallback_visual: MeshInstance3D
+var _spawn_ring: MeshInstance3D
 var _skeletons: Array[Skeleton3D] = []
 var _bone_rest: Dictionary = {}
 var _bone_groups := {"left_arm": [], "right_arm": [], "left_leg": [], "right_leg": [], "left_forearm": [], "right_forearm": [], "left_calf": [], "right_calf": []}
@@ -71,6 +73,24 @@ func _add_touch_controls() -> void:
     _joystick.offset_right = 246.0
     _joystick.offset_bottom = -26.0
     safe_area.add_child(_joystick)
+
+func _add_spawn_ring() -> void:
+	var ring := MeshInstance3D.new()
+	ring.name = "VisiblePlayerSpawnPoint"
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.62
+	torus.outer_radius = 0.78
+	ring.mesh = torus
+	ring.rotation_degrees.x = 90.0
+	ring.position.y = 0.035
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.22, 0.62, 1.0, 0.78)
+	material.emission_enabled = true
+	material.emission = Color(0.08, 0.28, 1.0)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring.material_override = material
+	add_child(ring)
+	_spawn_ring = ring
 
 func _load_cloud_character() -> void:
     var model_path := await CloudCharacterService.ensure_character("sung-jin-woo")
