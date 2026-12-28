@@ -13,6 +13,8 @@ var _speed: Label
 var _last_bytes := 0
 var _last_msec := 0
 var _speed_bps := 0.0
+var _loading_character := false
+var _maps_complete := false
 
 func _ready() -> void:
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
@@ -23,6 +25,8 @@ func _ready() -> void:
 	CloudMapService.download_progress.connect(_on_download_progress)
 	CloudMapService.download_finished.connect(_on_download_finished)
 	CloudMapService.operation_failed.connect(_on_operation_failed)
+	CloudCharacterService.character_download_progress.connect(_on_character_download_progress)
+	CloudCharacterService.operation_failed.connect(_on_character_operation_failed)
 	_status.text = "Подключение к облаку и проверка ресурсов..."
 	CloudMapService.refresh_catalog()
 
@@ -85,13 +89,15 @@ func _on_catalog_loaded(maps: Array) -> void:
 		if item is Dictionary and not CloudMapService.is_map_installed(item):
 			_queue.append(item)
 	if _queue.is_empty():
-		_open_menu()
+		_maps_complete = true
+		_prepare_default_character()
 	else:
 		_start_next()
 
 func _start_next() -> void:
 	if _index >= _queue.size():
-		_open_menu()
+		_maps_complete = true
+		_prepare_default_character()
 		return
 	var item: Dictionary = _queue[_index]
 	_last_bytes = 0
@@ -125,13 +131,46 @@ func _on_download_finished(_map_id: String, _install_path: String) -> void:
 	_index += 1
 	_start_next()
 
+func _prepare_default_character() -> void:
+	if _loading_character:
+		return
+	_loading_character = true
+	_retry.hide()
+	_progress.value = 0
+	_speed.text = "Проверка контрольной суммы модели..."
+	_status.text = "Карта загружена. Загрузка базового персонажа Сон Джин-Ву..."
+	var model_path: String = await CloudCharacterService.ensure_character("sung-jin-woo")
+	_loading_character = false
+	if model_path.is_empty() or not FileAccess.file_exists(model_path):
+		_status.text = "Не удалось установить базовую модель Сон Джин-Ву. Главное меню заблокировано."
+		_speed.text = "Проверьте интернет и повторите загрузку."
+		_retry.show()
+		return
+	_status.text = "Карта и базовая модель Сон Джин-Ву установлены и проверены."
+	_progress.value = 100
+	_speed.text = "Все обязательные ресурсы готовы."
+	await get_tree().process_frame
+	_open_menu()
+
+func _on_character_download_progress(character_id: String, downloaded: int, total: int) -> void:
+	var percent := int(float(downloaded) * 100.0 / float(total)) if total > 0 else 0
+	_progress.value = percent
+	_status.text = "Загрузка персонажа %s: %d%% (%s / %s)" % [character_id, percent, String.humanize_size(downloaded), String.humanize_size(total)]
+
+func _on_character_operation_failed(message: String) -> void:
+	if _loading_character:
+		_status.text = message + "\nГлавное меню не будет открыто без модели. Нажмите «ПОВТОРИТЬ»."
+		_retry.show()
+
 func _on_operation_failed(message: String) -> void:
 	_status.text = message + "\nПроверьте интернет и нажмите «ПОВТОРИТЬ»."
 	_retry.show()
 
 func _retry_loading() -> void:
 	_retry.hide()
-	if CloudMapService.catalog.is_empty():
+	if _loading_character or _maps_complete:
+		_prepare_default_character()
+	elif CloudMapService.catalog.is_empty():
 		_status.text = "Повторное подключение к облаку..."
 		CloudMapService.refresh_catalog()
 	else:
