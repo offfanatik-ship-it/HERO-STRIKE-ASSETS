@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import bpy
+from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "GodotProject"
@@ -51,6 +52,81 @@ def model_stats():
         "shape_key_meshes": sum(1 for o in meshes if o.data.shape_keys is not None),
     }
 
+def generate_basic_humanoid_rig():
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and "platform" not in o.name.lower()]
+    if not meshes:
+        raise RuntimeError("No character meshes for rigging")
+    points = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
+    z0, z1 = min(p.z for p in points), max(p.z for p in points)
+    x0, x1 = min(p.x for p in points), max(p.x for p in points)
+    cx = (x0 + x1) * 0.5
+    cy = sum(p.y for p in points) / len(points)
+    h = max(z1 - z0, 0.5)
+    w = max(x1 - x0, h * 0.25)
+    z = lambda f: z0 + h * f
+    arm_data = bpy.data.armatures.new("HS_HumanoidRig")
+    rig = bpy.data.objects.new("HS_HumanoidRig", arm_data)
+    bpy.context.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    rig.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    specs = {
+        "root": ((cx, cy, z0), (cx, cy, z(.50)), None),
+        "hips": ((cx, cy, z(.50)), (cx, cy, z(.58)), "root"),
+        "spine": ((cx, cy, z(.58)), (cx, cy, z(.68)), "hips"),
+        "chest": ((cx, cy, z(.68)), (cx, cy, z(.77)), "spine"),
+        "neck": ((cx, cy, z(.77)), (cx, cy, z(.85)), "chest"),
+        "head": ((cx, cy, z(.85)), (cx, cy, z(.98)), "neck"),
+    }
+    for side, sign in (("L", 1), ("R", -1)):
+        sx, ex, wx, hx = (cx + sign * w * k for k in (.18, .32, .43, .48))
+        hipx = cx + sign * w * .09
+        specs.update({
+            "upper_arm." + side: ((sx, cy, z(.75)), (ex, cy, z(.68)), "chest"),
+            "forearm." + side: ((ex, cy, z(.68)), (wx, cy, z(.61)), "upper_arm." + side),
+            "hand." + side: ((wx, cy, z(.61)), (hx, cy, z(.59)), "forearm." + side),
+            "thigh." + side: ((hipx, cy, z(.50)), (hipx, cy, z(.29)), "hips"),
+            "shin." + side: ((hipx, cy, z(.29)), (hipx, cy, z(.055)), "thigh." + side),
+            "foot." + side: ((hipx, cy, z(.055)), (hipx, cy - h*.08, z(.025)), "shin." + side),
+        })
+    bones = {}
+    for name, (head, tail, parent) in specs.items():
+        bone = arm_data.edit_bones.new(name)
+        bone.head, bone.tail = head, tail
+        bones[name] = bone
+    for name, (_, _, parent) in specs.items():
+        if parent:
+            bones[name].parent = bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    for mesh in meshes:
+        mesh.select_set(True)
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    rig.animation_data_create()
+    actions = {
+        "HS_Idle": {"chest": [(1, 0.0), (12, .02), (24, 0.0)]},
+        "HS_Run": {
+            "upper_arm.L": [(1, -.5), (7, .5), (13, -.5), (19, .5), (25, -.5)],
+            "upper_arm.R": [(1, .5), (7, -.5), (13, .5), (19, -.5), (25, .5)],
+            "thigh.L": [(1, .6), (7, -.6), (13, .6), (19, -.6), (25, .6)],
+            "thigh.R": [(1, -.6), (7, .6), (13, -.6), (19, .6), (25, -.6)],
+        },
+        "HS_Attack": {"upper_arm.R": [(1, 0.0), (8, -1.0), (14, .8), (20, 0.0)]},
+    }
+    for action_name, tracks in actions.items():
+        action = bpy.data.actions.new(action_name)
+        rig.animation_data.action = action
+        for bone_name, keys in tracks.items():
+            pose = rig.pose.bones.get(bone_name)
+            if pose:
+                pose.rotation_mode = "XYZ"
+                for frame, angle in keys:
+                    pose.rotation_euler[1] = angle
+                    pose.keyframe_insert(data_path="rotation_euler", index=1, frame=frame, group=bone_name)
+    bpy.context.scene.frame_end = 25
+
 def simplify_meshes(ratio: float):
     if ratio >= 0.999:
         return []
@@ -81,7 +157,10 @@ for character, source in SOURCES.items():
         if before["mesh_objects"] == 0:
             raise RuntimeError(f"{character}: source has no mesh objects")
         if before["armatures"] == 0:
-            raise RuntimeError(f"{character}: source has no armature; cannot be a rigged playable fighter")
+            generate_basic_humanoid_rig()
+        rigged = model_stats()
+        if rigged["armatures"] == 0 or rigged["bones"] < 15:
+            raise RuntimeError(f"{character}: automatic humanoid rig generation failed")
         skipped = simplify_meshes(ratio)
         resize_textures(texture_limit)
         after = model_stats()
@@ -107,6 +186,7 @@ for character, source in SOURCES.items():
             "bytes": destination.stat().st_size,
             "before": before,
             "after": after,
+            "rig_generated": before["armatures"] == 0,
             "decimation_notes": skipped,
         })
 
