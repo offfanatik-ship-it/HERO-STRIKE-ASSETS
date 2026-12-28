@@ -2,6 +2,7 @@ extends Control
 ## Runs before the main menu. The menu scene is not created until cloud resources are ready.
 
 const NEXT_SCENE := "res://MainMenu.tscn"
+const REQUIRED_CHARACTER_IDS: Array[String] = ["saitama", "yuji-itadori", "meliodas", "gabimaru", "ichigo", "albedo", "naruto", "sung-jin-woo"]
 
 var _queue: Array[Dictionary] = []
 var _index := 0
@@ -90,14 +91,14 @@ func _on_catalog_loaded(maps: Array) -> void:
 			_queue.append(item)
 	if _queue.is_empty():
 		_maps_complete = true
-		_prepare_default_character()
+		_prepare_required_characters()
 	else:
 		_start_next()
 
 func _start_next() -> void:
 	if _index >= _queue.size():
 		_maps_complete = true
-		_prepare_default_character()
+		_prepare_required_characters()
 		return
 	var item: Dictionary = _queue[_index]
 	_last_bytes = 0
@@ -131,27 +132,29 @@ func _on_download_finished(_map_id: String, _install_path: String) -> void:
 	_index += 1
 	_start_next()
 
-func _prepare_default_character() -> void:
+func _prepare_required_characters() -> void:
 	if _loading_character:
 		return
 	_loading_character = true
 	_retry.hide()
-	_progress.value = 0
-	_speed.text = "Проверка контрольной суммы модели..."
-	_status.text = "Карта загружена. Загрузка базового персонажа Сон Джин-Ву..."
-	var model_path: String = await CloudCharacterService.ensure_character("sung-jin-woo")
+	for index in range(REQUIRED_CHARACTER_IDS.size()):
+		var character_id := REQUIRED_CHARACTER_IDS[index]
+		_progress.value = float(index) * 100.0 / float(REQUIRED_CHARACTER_IDS.size())
+		_status.text = "Карта установлена. Проверка базового персонажа %d из %d: %s" % [index + 1, REQUIRED_CHARACTER_IDS.size(), character_id]
+		_speed.text = "Проверка файла и SHA-256..."
+		var model_path: String = await CloudCharacterService.ensure_character(character_id)
+		if model_path.is_empty() or not FileAccess.file_exists(model_path):
+			_loading_character = false
+			_status.text = "Не удалось установить базовую модель %s. Главное меню заблокировано." % character_id
+			_speed.text = "Проверьте интернет и повторите загрузку."
+			_retry.show()
+			return
 	_loading_character = false
-	if model_path.is_empty() or not FileAccess.file_exists(model_path):
-		_status.text = "Не удалось установить базовую модель Сон Джин-Ву. Главное меню заблокировано."
-		_speed.text = "Проверьте интернет и повторите загрузку."
-		_retry.show()
-		return
-	_status.text = "Карта и базовая модель Сон Джин-Ву установлены и проверены."
+	_status.text = "Карта и все 8 базовых персонажей установлены и проверены."
 	_progress.value = 100
 	_speed.text = "Все обязательные ресурсы готовы."
 	await get_tree().process_frame
 	_open_menu()
-
 func _on_character_download_progress(character_id: String, downloaded: int, total: int) -> void:
 	var percent := int(float(downloaded) * 100.0 / float(total)) if total > 0 else 0
 	_progress.value = percent
@@ -169,7 +172,7 @@ func _on_operation_failed(message: String) -> void:
 func _retry_loading() -> void:
 	_retry.hide()
 	if _loading_character or _maps_complete:
-		_prepare_default_character()
+		_prepare_required_characters()
 	elif CloudMapService.catalog.is_empty():
 		_status.text = "Повторное подключение к облаку..."
 		CloudMapService.refresh_catalog()
