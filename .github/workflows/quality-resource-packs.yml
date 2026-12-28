@@ -195,6 +195,7 @@ jobs:
           HD_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/HERO-STRIKE-HD.zip"
         run: |
           set -euo pipefail
+          git pull --rebase origin hero-strike-cloud-site
           python3 - <<'PY'
           import hashlib, json, os
           from pathlib import Path
@@ -243,7 +244,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/manifest.json
           git commit -m "Publish verified LOW and HD quality resource catalog"
-          git pull --rebase origin hero-strike-cloud-site
           git push origin HEAD:hero-strike-cloud-site
 
       - name: Upload build report and checksums
