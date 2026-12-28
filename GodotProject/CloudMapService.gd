@@ -355,6 +355,57 @@ func _safe_relative_path(path: String) -> bool:
 	return true
 
 
+func _create_player_for_scene(scene: Node3D) -> CharacterBody3D:
+	var player := preload("res://PlayerController.gd").new() as CharacterBody3D
+	var spawn := _find_player_spawn(scene)
+	if spawn != null:
+		player.position = spawn.global_position
+		player.quaternion = spawn.global_basis.get_rotation_quaternion()
+	else:
+		var bounds := _scene_mesh_bounds(scene)
+		if bounds.size.length() > 0.01:
+			var center := bounds.get_center()
+			player.position = Vector3(center.x, bounds.position.y + bounds.size.y + 4.0, center.z)
+		else:
+			player.position = Vector3(0.0, 8.0, 0.0)
+		push_warning("Original map has no named PlayerSpawn; using the map center and ground raycast fallback.")
+	player.name = "Player"
+	return player
+
+
+func _find_player_spawn(node: Node) -> Node3D:
+	if node is Node3D:
+		var node_name := str(node.name).to_lower().replace("_", "").replace("-", "")
+		if node_name in ["playerspawn", "spawnpoint", "playerstart", "spawn"]:
+			return node as Node3D
+	for child in node.get_children():
+		var found := _find_player_spawn(child)
+		if found != null:
+			return found
+	return null
+
+
+func _scene_mesh_bounds(root_node: Node) -> AABB:
+	var holder := {"bounds": AABB(), "has_bounds": false}
+	_accumulate_scene_mesh_bounds(root_node, Transform3D.IDENTITY, holder)
+	return holder["bounds"] if holder["has_bounds"] else AABB()
+
+
+func _accumulate_scene_mesh_bounds(node: Node, parent_transform: Transform3D, holder: Dictionary) -> void:
+	var current_transform := parent_transform
+	if node is Node3D:
+		current_transform = parent_transform * (node as Node3D).transform
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		var box := current_transform * (node as MeshInstance3D).get_aabb()
+		if not holder["has_bounds"]:
+			holder["bounds"] = box
+			holder["has_bounds"] = true
+		else:
+			holder["bounds"] = holder["bounds"].merge(box)
+	for child in node.get_children():
+		_accumulate_scene_mesh_bounds(child, current_transform, holder)
+
+
 func _valid_id(value: String) -> bool:
 	if value.is_empty() or value.length() > 64:
 		return false
@@ -441,6 +492,10 @@ func launch_installed_map(map_id: String) -> bool:
 			original_scene.free()
 			operation_failed.emit("Корень оригинальной сцены Morthéa должен быть Node3D.")
 			return false
+		# The original PCK scene is the normal Morthéa launch path. It must
+		# receive the same playable controller/HUD as runtime-generated maps.
+		var original_player := _create_player_for_scene(original_scene)
+		original_scene.add_child(original_player)
 		var previous_original_scene := get_tree().current_scene
 		get_tree().root.add_child(original_scene)
 		get_tree().current_scene = original_scene
@@ -475,8 +530,7 @@ func launch_installed_map(map_id: String) -> bool:
 		gameplay_scene.free()
 		operation_failed.emit("Корень сцены карты должен быть Node3D для игрового управления.")
 		return false
-	var player := preload("res://PlayerController.gd").new() as CharacterBody3D
-	player.position = Vector3(0.0, 2.0, 0.0)
+	var player := _create_player_for_scene(gameplay_scene)
 	gameplay_scene.add_child(player)
 	var previous_scene := get_tree().current_scene
 	get_tree().root.add_child(gameplay_scene)
