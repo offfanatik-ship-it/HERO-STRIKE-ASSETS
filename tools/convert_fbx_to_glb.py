@@ -9,8 +9,8 @@ parser.add_argument("--input-root", required=True)
 parser.add_argument("--output-root", required=True)
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 args = parser.parse_args(argv)
-input_root = Path(args.input_root)
-output_root = Path(args.output_root)
+input_root = Path(args.input_root).resolve()
+output_root = Path(args.output_root).resolve()
 output_root.mkdir(parents=True, exist_ok=True)
 report = []
 
@@ -37,6 +37,7 @@ for fbx in sorted(input_root.glob("*/*.fbx")):
     )
     if not output.is_file() or output.stat().st_size < 1024:
         raise RuntimeError(f"{character}: GLB export failed or produced an empty file")
+    print(f"CONVERTED_MODEL {character}: {output.resolve()} bytes={output.stat().st_size} exists={output.is_file()}")
     report.append({
         "character": character,
         "source": str(fbx),

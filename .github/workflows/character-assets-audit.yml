@@ -48,6 +48,10 @@ jobs:
         run: |
           set -euo pipefail
           PYTHONPATH=/usr/lib/python3/dist-packages blender --background --factory-startup --python tools/convert_fbx_to_glb.py -- --input-root build/character-source --output-root GodotProject/Assets/Characters/Imported
+          echo "Converted GLB outputs:"
+          find GodotProject/Assets/Characters/Imported -maxdepth 1 -type f -name '*.glb' -printf '%p %s bytes\\n'
+          test -s GodotProject/Assets/Characters/Imported/albedo.glb
+          test -s GodotProject/Assets/Characters/Imported/naruto.glb
 
       - name: Build LOW, MEDIUM and ULTRA variants for all seven available rigged models
         run: |
