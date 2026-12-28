@@ -72,8 +72,6 @@ func _on_manifest_completed(result: int, response_code: int, _headers: PackedStr
     if character_catalog.is_empty():
         operation_failed.emit("В каталоге нет подходящих GLB-персонажей.")
         return
-    # Ensure the default playable hero is cached before gameplay is entered.
-    await ensure_character("sung-jin-woo")
 
 func ensure_character(character_id: String) -> String:
     if not _catalog_loaded:
@@ -204,7 +202,7 @@ func _is_cached_character_valid(info: Dictionary, target: String) -> bool:
 
 func get_character_path(character_id: String) -> String:
     if character_id == "sung-jin-woo" and Settings.quality != Settings.QUALITY_LOW:
-        var hd_path := CloudHDResourceService.get_character_path(Settings.quality)
+        var hd_path := CloudHDResourceService.get_character_path(character_id, Settings.quality)
         if not hd_path.is_empty():
             return hd_path
     var path := RESOURCE_ROOT.path_join(character_id).path_join("character.glb")
