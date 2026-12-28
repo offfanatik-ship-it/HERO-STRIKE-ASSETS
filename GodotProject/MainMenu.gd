@@ -705,6 +705,8 @@ func _build_character_selection_panel() -> void:
 func _on_character_back() -> void:
 	if _character_panel != null:
 		_character_panel.hide()
+	for button in _main_buttons:
+		button.hide()
 	_maps_panel.show()
 
 
@@ -712,9 +714,13 @@ func _on_map_selected(map_id: String) -> void:
 	if _startup_loading:
 		return
 	Settings.set_selected_map(map_id)
+	# Hide all main-menu artwork hit areas while the character picker is active.
+	for button in _main_buttons:
+		button.hide()
 	_maps_panel.hide()
 	_settings_panel.hide()
 	_notice_panel.hide()
+	_startup_panel.hide()
 	_character_panel.show()
 	_character_panel.load_portraits()
 
