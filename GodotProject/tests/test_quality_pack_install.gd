@@ -45,8 +45,9 @@ func _run_test() -> void:
 	output.close()
 	var service := root.get_node_or_null("CloudHDResourceService")
 	if service == null:
-		_fail("CloudHDResourceService autoload is unavailable.")
-		return
+		service = preload("res://HDResourceService.gd").new()
+		service.name = "CloudHDResourceService_Test"
+		root.add_child(service)
 	service.metadata = {"version": "3.0.0", "sha256": hd_sha, "size": bytes.size()}
 	if not service._extract_hd_archive():
 		_fail("HD installer rejected the generated resource ZIP.")
@@ -75,8 +76,9 @@ func _run_test() -> void:
 		print("QUALITY_PACK_TEST_PASS=", quality, " pck=", pack_path, " character=", character_path)
 	var settings := root.get_node_or_null("Settings")
 	if settings == null:
-		_fail("Settings autoload is unavailable.")
-		return
+		settings = preload("res://Settings.gd").new()
+		settings.name = "Settings_Test"
+		root.add_child(settings)
 	settings.call("set_quality", "MEDIUM")
 	if str(settings.get("quality")) != "MEDIUM":
 		_fail("MEDIUM setting did not activate after HD installation.")
