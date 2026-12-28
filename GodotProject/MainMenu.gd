@@ -3,6 +3,7 @@ extends Control
 ## menu_bg_final.png. Only the four artwork-matched TextureButtons are interactive.
 
 const FINAL_BACKGROUND := "res://UI/Backgrounds/menu_bg_final.png"
+const VIDEO_BACKGROUND := "res://assets/ui/menu_background.ogv"
 # Hit polygons follow the slanted artwork silhouettes in the approved 1648x928 menu.
 # These are normalized to the full background, not rectangular button bounds.
 var BUTTON_POLYGONS := {
