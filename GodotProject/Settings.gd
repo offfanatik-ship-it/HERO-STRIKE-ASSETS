@@ -8,7 +8,7 @@ const QUALITY_MEDIUM: String = "MEDIUM"
 const QUALITY_HIGH: String = "HIGH" # UI label: ULTRA
 const FPS_OPTIONS: Array[int] = [60, 90, 120]
 
-var quality: String = QUALITY_MEDIUM
+var quality: String = QUALITY_LOW
 var max_fps: int = 60
 var selected_map: String = ""
 
@@ -22,10 +22,12 @@ func load_settings() -> void:
 	var config := ConfigFile.new()
 	if config.load(SETTINGS_PATH) != OK:
 		return
-	var saved_quality := str(config.get_value("graphics", "quality", QUALITY_MEDIUM)).to_upper()
+	var saved_quality := str(config.get_value("graphics", "quality", QUALITY_LOW)).to_upper()
 	if saved_quality == "ULTRA":
 		saved_quality = QUALITY_HIGH
-	quality = saved_quality if saved_quality in [QUALITY_LOW, QUALITY_MEDIUM, QUALITY_HIGH] else QUALITY_MEDIUM
+	quality = saved_quality if saved_quality in [QUALITY_LOW, QUALITY_MEDIUM, QUALITY_HIGH] else QUALITY_LOW
+	if quality != QUALITY_LOW and not FileAccess.file_exists("user://resources/hd/install.json"):
+		quality = QUALITY_LOW
 	var saved_fps := int(config.get_value("graphics", "max_fps", 60))
 	max_fps = saved_fps if saved_fps in FPS_OPTIONS else 60
 	selected_map = str(config.get_value("game", "selected_map", ""))
@@ -111,6 +113,9 @@ func set_quality(value: String) -> void:
 		normalized = QUALITY_HIGH
 	if normalized not in [QUALITY_LOW, QUALITY_MEDIUM, QUALITY_HIGH]:
 		push_warning("Settings: unsupported quality preset '%s'." % value)
+		return
+	if normalized != QUALITY_LOW and not FileAccess.file_exists("user://resources/hd/install.json"):
+		push_warning("MEDIUM and ULTRA require installed HD resources.")
 		return
 	quality = normalized
 	apply_quality()
