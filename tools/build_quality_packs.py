@@ -24,7 +24,7 @@ def optimize_project(source: Path, work: Path, quality: str, godot: str) -> tupl
             tmp = glb.with_name(glb.stem + ".optimized.glb")
             run(["gltf-transform", "simplify", str(glb), str(tmp), "--ratio", str(ratios[quality]), "--error", "0.001"])
             resized = glb.with_name(glb.stem + ".resized.glb")
-            run(["gltf-transform", "texture-resize", str(tmp), str(resized), "--width", str(max_texture[quality]), "--height", str(max_texture[quality])])
+            run(["gltf-transform", "resize", str(tmp), str(resized), "--width", str(max_texture[quality]), "--height", str(max_texture[quality])])
             os.replace(resized, glb)
             tmp.unlink(missing_ok=True)
             changed_glbs += 1
@@ -86,7 +86,7 @@ def build_character_variants(source: Path, output: Path) -> dict:
             simplified = target.with_suffix(".simplified.glb")
             resized = target.with_suffix(".resized.glb")
             run(["gltf-transform", "simplify", str(target), str(simplified), "--ratio", ratio, "--error", "0.001"])
-            run(["gltf-transform", "texture-resize", str(simplified), str(resized), "--width", texture_size, "--height", texture_size])
+            run(["gltf-transform", "resize", str(simplified), str(resized), "--width", texture_size, "--height", texture_size])
             os.replace(resized, target)
             simplified.unlink(missing_ok=True)
         with target.open("rb") as stream:
