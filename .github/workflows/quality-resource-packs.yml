@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/quality-resource-packs.yml"
       - "tools/build_quality_packs.py"
+      - "GodotProject/tests/test_quality_pack_install.gd"
   workflow_dispatch:
 
 permissions:
