@@ -64,16 +64,22 @@ func _run_test() -> void:
 		if scene == null:
 			_fail(quality + " PCK does not provide the map entry scene.")
 			return
-		var character_path: String = service.get_character_path(quality)
+		var character_path: String = service.get_character_path("sung-jin-woo", quality)
 		if character_path.is_empty():
-			_fail(quality + " character model is missing from HD package.")
+			_fail(quality + " Sung Jin-Woo model is missing from HD package.")
+			return
+	for character_id in ["saitama", "yuji-itadori", "meliodas", "gabimaru", "ichigo", "albedo", "naruto", "sung-jin-woo"]:
+		var roster_path: String = service.get_character_path(character_id, quality)
+		if roster_path.is_empty():
+			_fail(quality + " model is missing for " + character_id)
 			return
 		var document := GLTFDocument.new()
 		var state := GLTFState.new()
-		if document.append_from_file(ProjectSettings.globalize_path(character_path), state) != OK:
-			_fail(quality + " character GLB could not be parsed.")
+		if document.append_from_file(ProjectSettings.globalize_path(roster_path), state) != OK:
+			_fail(quality + " GLB could not be parsed for " + character_id)
 			return
-		print("QUALITY_PACK_TEST_PASS=", quality, " pck=", pack_path, " character=", character_path)
+		print("QUALITY_PACK_TEST_PASS=", quality, " character=", character_id, " path=", roster_path)
+	print("QUALITY_PACK_MAP_PASS=", quality, " pck=", pack_path)
 	var settings := root.get_node_or_null("Settings")
 	if settings == null:
 		settings = preload("res://Settings.gd").new()
