@@ -48,7 +48,9 @@ func is_installed() -> bool:
 	if not FileAccess.file_exists(marker_path) or not FileAccess.file_exists(package_path):
 		return false
 	var marker: Variant = JSON.parse_string(FileAccess.get_file_as_string(marker_path))
-	return marker is Dictionary and str(marker.get("sha256", "")) == str(metadata.get("sha256", "")) and not get_pack_path("MEDIUM").is_empty() and not get_pack_path("ULTRA").is_empty()
+	var cached_hash := str(marker.get("sha256", "")) if marker is Dictionary else ""
+	var catalog_hash := str(metadata.get("sha256", ""))
+	return marker is Dictionary and (catalog_hash.is_empty() or cached_hash == catalog_hash) and not get_pack_path("MEDIUM").is_empty() and not get_pack_path("ULTRA").is_empty()
 
 func download_hd_resources() -> void:
 	if _busy:
