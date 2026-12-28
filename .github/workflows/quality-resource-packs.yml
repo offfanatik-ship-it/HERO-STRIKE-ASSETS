@@ -171,8 +171,8 @@ jobs:
       - name: Publish versioned quality resource release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: morthea-quality-v2
-          name: HERO STRIKE Morthéa Quality Packs v2
+          tag_name: morthea-quality-v3
+          name: HERO STRIKE Morthéa Quality Packs v3
           body: |
             Verified three-tier graphics resources for HERO STRIKE 5V5.
             The base LOW archive contains the mobile-optimized LOW PCK.
@@ -192,8 +192,8 @@ jobs:
 
       - name: Update public resource catalog with verified sizes and hashes
         env:
-          LOW_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/Morthea-Low.zip"
-          HD_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/HERO-STRIKE-HD.zip"
+          LOW_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/Morthea-Low.zip"
+          HD_URL: "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/HERO-STRIKE-HD.zip"
         run: |
           set -euo pipefail
           git pull --rebase origin hero-strike-cloud-site
@@ -212,7 +212,7 @@ jobs:
           item=next((x for x in data.get("maps",[]) if x.get("id")=="morthea"),None)
           if item is None: raise SystemExit("Map entry missing from docs/manifest.json")
           item.update({
-              "version":"2.0.0",
+              "version":"3.0.0",
               "size":low_size,
               "sha256":low_hash,
               "archive_url":os.environ["LOW_URL"],
@@ -224,9 +224,9 @@ jobs:
           hero=next((x for x in data.get("characters",[]) if x.get("id")=="sung-jin-woo"),None)
           if hero is None: raise SystemExit("Sung Jin-Woo character entry missing from docs/manifest.json")
           char_hash,char_size=digest("build/Sung-Jin-Woo-Low.glb")
-          hero.update({"url":"https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/Sung-Jin-Woo-Low.glb","size":char_size,"sha256":char_hash,"format":"glb","variants":{"low":"Sung-Jin-Woo-Low.glb","medium":"sung-jin-woo-medium.glb","ultra":"sung-jin-woo-ultra.glb"}})
+          hero.update({"url":"https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v3/Sung-Jin-Woo-Low.glb","size":char_size,"sha256":char_hash,"format":"glb","variants":{"low":"Sung-Jin-Woo-Low.glb","medium":"sung-jin-woo-medium.glb","ultra":"sung-jin-woo-ultra.glb"}})
           data["hd_resources"]={
-              "version":"2.0.0",
+              "version":"3.0.0",
               "url":os.environ["HD_URL"],
               "size":hd_size,
               "sha256":hd_hash,
