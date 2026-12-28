@@ -147,6 +147,11 @@ jobs:
             strings "$pck" | grep -F 'Morthea_Ville.glb'
             echo "PCK_CONTENT_CHECK=PASS $pck"
           done
+          for model in build/Sung-Jin-Woo-Low.glb build/Sung-Jin-Woo-Medium.glb build/Sung-Jin-Woo-Ultra.glb; do
+            test -s "$model"
+            printf 'glTF' | cmp -n 4 - "$model"
+            echo "CHARACTER_GLB_CHECK=PASS $model bytes=$(stat -c%s "$model")"
+          done
           cat build/quality-build-report.json
 
       - name: Publish versioned quality resource release
@@ -166,7 +171,6 @@ jobs:
             build/Sung-Jin-Woo-Low.glb
             build/HERO-STRIKE-HD.zip
             build/HERO-STRIKE-HD.zip.sha256
-            build/Sung-Jin-Woo-Low.glb
             build/HERO-STRIKE-HD.zip.size
             build/quality-build-report.json
           fail_on_unmatched_files: true
