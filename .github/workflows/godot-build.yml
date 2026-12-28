@@ -99,7 +99,7 @@ jobs:
           cp -a /tmp/godot-templates/templates/. "$HOME/.local/share/godot/export_templates/4.8.stable/"
           "$GODOT_BIN" --version
           mkdir -p "$HOME/.config/godot"
-          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.tres"
+          printf '[gd_resource type="EditorSettings" format=3]\\n\\n[resource]\\nexport/android/android_sdk_path = "%s"\\nexport/android/java_sdk_path = "%s"\\n' "$ANDROID_HOME" "$JAVA_HOME" > "$HOME/.config/godot/editor_settings-4.tres"
           test -f "$HOME/.local/share/godot/export_templates/4.8.stable/android_debug.apk"
           test -f "$HOME/.local/share/godot/export_templates/4.8.stable/web_nothreads_release.zip"
 
@@ -265,3 +265,5 @@ jobs:
           path: GodotProject/build/HeroStrike-web.zip
           if-no-files-found: error
           retention-days: 14
+
+# Trigger a fresh Android/Web export after the cloud roster release is published.
