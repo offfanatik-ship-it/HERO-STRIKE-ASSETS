@@ -548,7 +548,7 @@ func _layout_panels() -> void:
 	var viewport_size := get_viewport_rect().size
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return
-	var panels: Array[Control] = [_settings_panel, _maps_panel, _notice_panel, _startup_panel]
+	var panels: Array[Control] = [_settings_panel, _maps_panel, _notice_panel, _startup_panel, _character_panel]
 	for panel in panels:
 		if not is_instance_valid(panel):
 			continue
@@ -716,6 +716,7 @@ func _on_map_selected(map_id: String) -> void:
 	_settings_panel.hide()
 	_notice_panel.hide()
 	_character_panel.show()
+	_character_panel.load_portraits()
 
 
 func _on_character_confirmed(character_id: String) -> void:
