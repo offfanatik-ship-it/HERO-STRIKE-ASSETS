@@ -28,6 +28,7 @@ project_file = PROJECT / "project.godot"
 scene_file = PROJECT / "MainMenu.tscn"
 menu_script = PROJECT / "MainMenu.gd"
 settings_script = PROJECT / "Settings.gd"
+cloud_script = PROJECT / "CharacterCloud.gd"
 raw_background = PROJECT / "UI" / "Backgrounds" / "menu_bg_raw.png"
 final_background = PROJECT / "UI" / "Backgrounds" / "menu_bg_final.png"
 presets_file = PROJECT / "export_presets.cfg"
@@ -41,6 +42,7 @@ project_text = read(project_file)
 scene_text = read(scene_file)
 menu_text = read(menu_script)
 settings_text = read(settings_script)
+cloud_text = read(cloud_script)
 presets_text = read(presets_file)
 validation_text = read(validation_workflow)
 build_text = read(build_workflow)
@@ -52,10 +54,12 @@ check("Godot project file exists", project_file.is_file())
 check("Main menu scene exists", scene_file.is_file())
 check("Main menu script exists", menu_script.is_file())
 check("Settings autoload script exists", settings_script.is_file())
+check("Cloud character installer exists", cloud_script.is_file())
 check("Raw background is retained", raw_background.is_file())
 check("Required final menu background exists", final_background.is_file())
 check('MainMenu is configured as startup scene', 'run/main_scene="res://MainMenu.tscn"' in project_text)
 check("Settings autoload is registered", 'Settings="*res://Settings.gd"' in project_text)
+check("Character cloud installer is registered", 'CharacterCloud="*res://CharacterCloud.gd"' in project_text)
 check("Main menu scene references its script", 'path="res://MainMenu.gd"' in scene_text)
 check("Main menu uses the final reference artwork", 'res://UI/Backgrounds/menu_bg_final.png' in menu_text)
 check("Menu uses a 16:9 AspectRatioContainer with FIT", "AspectRatioContainer.new()" in menu_text and "aspect.ratio = 16.0 / 9.0" in menu_text and "AspectRatioContainer.STRETCH_FIT" in menu_text)
@@ -67,11 +71,16 @@ check("Artwork buttons are interactive and stop mouse input", "Control.MOUSE_FIL
 check("Hover and pressed feedback uses requested Tween values", all(v in menu_text for v in ("Color(1.15, 1.15, 1.15, 1.0)", "Color(1.25, 1.25, 1.25, 1.0)", "Vector2(0.97, 0.97)", 'duration = 0.08', 'duration = 0.06', 'duration = 0.12')))
 check("No duplicate visible logo or slogan widgets", all(v not in menu_text for v in ("LogoHero", "LogoStrike", "LogoSubtitle", "Slogan")))
 check("Map selection panel reads downloaded manifest files dynamically", "MapSelectionPanel" in menu_text and "_load_downloaded_maps()" in menu_text and "manifest.json" in menu_text and "Карты не загружены. Скачайте ресурсы." in menu_text)
-check("Settings panel retains three quality levels and FPS options", all(v in menu_text for v in ('"LOW"', '"MEDIUM"', '"HIGH"', "for value in [60, 90, 120]")))
+check("Settings panel retains LOW/MEDIUM/ULTRA and FPS options", all(v in menu_text for v in ('"LOW"', '"MEDIUM"', '"ULTRA"', "for value in [60, 90, 120]")))
 check("Settings and gear buttons open settings panel", '_add_artwork_button("settings", _show_settings)' in menu_text and '_add_artwork_button("gear", _show_settings)' in menu_text)
 check("Map choice shows development notice without launching gameplay", "ИГРА В РАЗРАБОТКЕ" in menu_text and "change_scene" not in menu_text)
 check("Notice has understood and back actions", '"ПОНЯТНО"' in menu_text and '"НАЗАД"' in menu_text)
-check("Settings manager persists to user://settings.cfg", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text)
+check("Settings manager persists quality, FPS, map and character", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text and '"selected_character"' in settings_text)
+check("Main menu waits for mandatory cloud models before showing", "await _install_required_models()" in menu_text and "await CharacterCloud.install_base_models()" in menu_text and "if success:" in menu_text)
+check("Cloud installer validates SHA256 and GLB signatures", "_sha256(body)" in cloud_text and '"glTF"' in cloud_text and "expected_size" in cloud_text)
+check("Cloud installer blocks menu until all required characters are present", "required_character_count" in cloud_text and "Не хватает моделей" in cloud_text)
+check("Character selection appears before map selection", '_add_artwork_button("play", _show_characters)' in menu_text and "_on_character_selected" in menu_text and "_show_maps()" in menu_text)
+check("HD settings install MEDIUM and ULTRA variants", '"УСТАНОВИТЬ HD-МОДЕЛИ"' in menu_text and "CharacterCloud.install_hd_models()" in menu_text)
 check("Android ETC2/ASTC texture import is enabled", "textures/vram_compression/import_etc2_astc=true" in project_text)
 check("Android and Web export presets exist", 'name="Android"' in presets_text and 'name="Web"' in presets_text and 'platform="Android"' in presets_text and 'platform="Web"' in presets_text)
 check("Android build workflow exports APK", build_workflow.is_file() and '--export-debug "Android" build/HeroStrike-debug.apk' in build_text and "upload-artifact@v4" in build_text)
