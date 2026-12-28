@@ -55,7 +55,7 @@ func _run_test() -> void:
 		_fail("Installed HD resources failed their local completeness check.")
 		return
 	for quality in ["MEDIUM", "ULTRA"]:
-		var pack_path := service.get_pack_path(quality)
+		var pack_path: String = service.get_pack_path(quality)
 		if pack_path.is_empty() or not ProjectSettings.load_resource_pack(pack_path, true):
 			_fail("Could not mount " + quality + " map PCK.")
 			return
@@ -63,7 +63,7 @@ func _run_test() -> void:
 		if scene == null:
 			_fail(quality + " PCK does not provide the map entry scene.")
 			return
-		var character_path := service.get_character_path(quality)
+		var character_path: String = service.get_character_path(quality)
 		if character_path.is_empty():
 			_fail(quality + " character model is missing from HD package.")
 			return
