@@ -1,0 +1,161 @@
+extends Node
+## Downloads and caches playable character assets from the public HERO STRIKE CLOUD manifest.
+
+signal character_download_progress(character_id: String, downloaded: int, total: int)
+signal character_download_finished(character_id: String, local_path: String)
+signal character_ready(character_id: String, local_path: String)
+signal operation_failed(message: String)
+
+const MANIFEST_URL := "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/manifest.json"
+const RESOURCE_ROOT := "user://resources/characters"
+const MAX_CHARACTER_BYTES := 512 * 1024 * 1024
+
+var character_catalog: Array[Dictionary] = []
+var _manifest_request: HTTPRequest
+var _download_request: HTTPRequest
+var _active_character: Dictionary = {}
+var _active_path := ""
+var _downloading := false
+var _last_progress_time := 0.0
+
+func _ready() -> void:
+    _manifest_request = HTTPRequest.new()
+    _manifest_request.timeout = 45.0
+    _manifest_request.max_redirects = 8
+    add_child(_manifest_request)
+    _manifest_request.request_completed.connect(_on_manifest_completed)
+    _download_request = HTTPRequest.new()
+    _download_request.timeout = 0.0
+    _download_request.max_redirects = 12
+    add_child(_download_request)
+    _download_request.request_completed.connect(_on_download_completed)
+    refresh_catalog()
+
+func refresh_catalog() -> void:
+    if _manifest_request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+        _manifest_request.cancel_request()
+    var error := _manifest_request.request(MANIFEST_URL, ["Accept: application/json"])
+    if error != OK:
+        operation_failed.emit("Не удалось запросить каталог персонажей: %s" % error)
+
+func _on_manifest_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+    if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
+        operation_failed.emit("Каталог персонажей недоступен (HTTP %d)." % response_code)
+        return
+    var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+    if not parsed is Dictionary or not parsed.get("characters", []) is Array:
+        operation_failed.emit("В каталоге отсутствует список персонажей.")
+        return
+    character_catalog.clear()
+    for item in parsed.get("characters", []):
+        if not item is Dictionary:
+            continue
+        var character_id := str(item.get("id", ""))
+        var url := str(item.get("url", ""))
+        var size := int(item.get("size", 0))
+        if _valid_id(character_id) and url.begins_with("https://") and size > 4 and size <= MAX_CHARACTER_BYTES and str(item.get("format", "")).to_lower() == "glb":
+            character_catalog.append(item)
+    if character_catalog.is_empty():
+        operation_failed.emit("В каталоге нет подходящих GLB-персонажей.")
+        return
+    # Ensure the default playable hero is cached before gameplay is entered.
+    await ensure_character("sung-jin-woo")
+
+func ensure_character(character_id: String) -> String:
+    var info: Dictionary = {}
+    for item in character_catalog:
+        if str(item.get("id", "")) == character_id:
+            info = item
+            break
+    if info.is_empty():
+        operation_failed.emit("Персонаж отсутствует в облачном каталоге: " + character_id)
+        return ""
+    var expected_size := int(info.get("size", 0))
+    var target := RESOURCE_ROOT.path_join(character_id).path_join("character.glb")
+    var absolute_target := ProjectSettings.globalize_path(target)
+    if FileAccess.file_exists(target):
+        var cached := FileAccess.open(target, FileAccess.READ)
+        if cached != null:
+            var valid_cache := cached.get_length() == expected_size and cached.get_buffer(4).get_string_from_ascii() == "glTF"
+            cached.close()
+            if valid_cache:
+                character_ready.emit(character_id, target)
+                return target
+    if _downloading:
+        operation_failed.emit("Загрузка другого персонажа уже выполняется.")
+        return ""
+    _active_character = info
+    _active_path = target
+    _downloading = true
+    DirAccess.make_dir_recursive_absolute(absolute_target.get_base_dir())
+    var partial := target + ".download"
+    if FileAccess.file_exists(partial):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(partial))
+    _download_request.download_file = partial
+    var error := _download_request.request(str(info.get("url", "")), ["User-Agent: HERO-STRIKE-CLOUD/1.0"])
+    if error != OK:
+        _download_request.download_file = ""
+        _downloading = false
+        operation_failed.emit("Не удалось начать загрузку персонажа: %s" % error)
+        return ""
+    while _downloading:
+        await get_tree().process_frame
+    if FileAccess.file_exists(target):
+        character_ready.emit(character_id, target)
+        return target
+    return ""
+
+func _process(_delta: float) -> void:
+    if not _downloading or _download_request.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+        return
+    var downloaded := _download_request.get_downloaded_bytes()
+    var total := int(_active_character.get("size", 0))
+    character_download_progress.emit(str(_active_character.get("id", "")), downloaded, total)
+
+func _on_download_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+    var partial := _active_path + ".download"
+    _download_request.download_file = ""
+    var character_id := str(_active_character.get("id", ""))
+    if result != HTTPRequest.RESULT_SUCCESS or response_code != 200 or not FileAccess.file_exists(partial):
+        _fail_download("Скачивание персонажа завершилось ошибкой (HTTP %d, код %d)." % [response_code, result], partial)
+        return
+    var file := FileAccess.open(partial, FileAccess.READ)
+    if file == null:
+        _fail_download("Не удалось открыть скачанную модель.", partial)
+        return
+    var actual_size := file.get_length()
+    var magic := file.get_buffer(4).get_string_from_ascii()
+    file.close()
+    if actual_size != int(_active_character.get("size", 0)) or magic != "glTF":
+        _fail_download("Модель не прошла проверку размера или GLB-заголовка.", partial)
+        return
+    var final_abs := ProjectSettings.globalize_path(_active_path)
+    if FileAccess.file_exists(_active_path):
+        DirAccess.remove_absolute(final_abs)
+    var rename_error := DirAccess.rename_absolute(ProjectSettings.globalize_path(partial), final_abs)
+    if rename_error != OK:
+        _fail_download("Не удалось сохранить модель в память приложения Android.", partial)
+        return
+    _downloading = false
+    character_download_finished.emit(character_id, _active_path)
+    character_ready.emit(character_id, _active_path)
+
+func _fail_download(message: String, partial: String) -> void:
+    if FileAccess.file_exists(partial):
+        DirAccess.remove_absolute(ProjectSettings.globalize_path(partial))
+    _downloading = false
+    operation_failed.emit(message)
+
+func get_character_path(character_id: String) -> String:
+    var path := RESOURCE_ROOT.path_join(character_id).path_join("character.glb")
+    if FileAccess.file_exists(path):
+        return path
+    return ""
+
+func _valid_id(value: String) -> bool:
+    if value.is_empty() or value.length() > 64:
+        return false
+    for character in value:
+        if not "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-".contains(character):
+            return false
+    return true
