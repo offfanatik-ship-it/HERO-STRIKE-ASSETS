@@ -40,22 +40,31 @@ jobs:
           sudo install -m 0755 /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
           godot --version
 
-      - name: Download and verify published game map
+      - name: Download current LOW map resource from public catalog
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/hero-map
-          for part in 000 001 002; do
-            curl --fail --location --retry 3 "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/maps/widestreet-warface-voxel/part-${part}.bin" -o "/tmp/hero-map/part-${part}.bin"
-          done
-          cat /tmp/hero-map/part-000.bin /tmp/hero-map/part-001.bin /tmp/hero-map/part-002.bin > /tmp/hero-map/map.zip
-          echo "5faacee98baa95f0f4679b91a8868f0f70dbfd0e11e1de5a003c8660f74048c3  /tmp/hero-map/map.zip" | sha256sum --check
-          mkdir -p /tmp/hero-map/extracted
-          unzip -q /tmp/hero-map/map.zip -d /tmp/hero-map/extracted
-          MAP_JSON="$(find /tmp/hero-map/extracted -name map.json -print -quit)"
-          test -n "$MAP_JSON"
-          echo "MAP_DIR=$(dirname "$MAP_JSON")" >> "$GITHUB_ENV"
-          echo "Map archive verified and extracted: $(dirname "$MAP_JSON")"
+          curl --fail --location --retry 4 "https://offfanatik-ship-it.github.io/HERO-STRIKE-ASSETS/manifest.json" -o /tmp/hero-manifest.json
+          python3 - <<'PY'
+          import json, os
+          data=json.load(open("/tmp/hero-manifest.json",encoding="utf-8"))
+          maps=data.get("maps",[])
+          if not maps: raise SystemExit("No published map entries in catalog")
+          item=maps[0]
+          if item.get("id") != "morthea": raise SystemExit("Expected current published map entry was not found")
+          if not item.get("archive_url","").startswith("https://"): raise SystemExit("Map archive URL is invalid")
+          with open(os.environ["GITHUB_ENV"],"a") as env:
+              env.write("MAP_ARCHIVE_URL="+item["archive_url"]+"\\n")
+              env.write("MAP_ENTRY_SCENE="+item["entry_scene"]+"\\n")
+          PY
+          curl --fail --location --retry 4 "$MAP_ARCHIVE_URL" -o /tmp/hero-low-map.zip
+          unzip -tq /tmp/hero-low-map.zip
+          mkdir -p /tmp/hero-low-map
+          unzip -q /tmp/hero-low-map.zip -d /tmp/hero-low-map
+          PCK="$(find /tmp/hero-low-map -type f -name '*.pck' -print -quit)"
+          test -n "$PCK"
+          echo "MAP_PCK_PATH=$PCK" >> "$GITHUB_ENV"
+          echo "Verified current catalog LOW PCK: $PCK"
 
       - name: Import project resources
         run: godot --headless --path GodotProject --editor --quit
