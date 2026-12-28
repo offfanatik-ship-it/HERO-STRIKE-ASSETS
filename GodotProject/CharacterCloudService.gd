@@ -201,7 +201,7 @@ func _is_cached_character_valid(info: Dictionary, target: String) -> bool:
     return true
 
 func get_character_path(character_id: String) -> String:
-    if character_id == "sung-jin-woo" and Settings.quality != Settings.QUALITY_LOW:
+    if Settings.quality != Settings.QUALITY_LOW:
         var hd_path := CloudHDResourceService.get_character_path(character_id, Settings.quality)
         if not hd_path.is_empty():
             return hd_path
