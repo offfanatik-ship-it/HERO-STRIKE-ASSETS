@@ -1,5 +1,5 @@
 extends SceneTree
-## Loads each quality variant through Godot and checks meshes, humanoid rigs and non-empty animation clips.
+## Loads downloaded/source GLB files directly, without importing them into res:// or the APK.
 
 const CHARACTERS := ["saitama", "yuji", "meliodas", "gabimaru", "ichigo", "albedo", "naruto"]
 const TIERS := ["low", "medium", "ultra"]
@@ -11,19 +11,22 @@ func _run() -> void:
     var failures: Array[String] = []
     for character in CHARACTERS:
         for tier in TIERS:
-            var path := "res://Assets/Characters/Variants/%s/%s.glb" % [character, tier]
-            if not FileAccess.file_exists(path):
-                failures.append("%s: missing %s variant" % [character, tier])
+            var relative_path := "res://Assets/Characters/Variants/%s/%s.glb" % [character, tier]
+            var absolute_path := ProjectSettings.globalize_path(relative_path)
+            if not FileAccess.file_exists(absolute_path):
+                failures.append("%s/%s: source GLB is missing" % [character, tier])
                 continue
-            var packed := ResourceLoader.load(path) as PackedScene
-            if packed == null:
-                failures.append("%s: Godot failed to import %s" % [character, tier])
+            var document := GLTFDocument.new()
+            var state := GLTFState.new()
+            var parse_error := document.append_from_file(absolute_path, state)
+            if parse_error != OK:
+                failures.append("%s/%s: GLTFDocument parse failed (%d)" % [character, tier, parse_error])
                 continue
-            var instance := packed.instantiate()
+            var instance := document.generate_scene(state)
             if instance == null:
-                failures.append("%s: could not instantiate %s" % [character, tier])
+                failures.append("%s/%s: could not instantiate downloaded GLB" % [character, tier])
                 continue
-            var stats := {"meshes": 0, "skeletons": 0, "bones": 0, "animation_players": 0, "animations": 0, "animated_tracks": 0}
+            var stats := {"meshes": 0, "skeletons": 0, "bones": 0, "animations": 0, "animated_tracks": 0}
             _walk(instance, stats)
             print("CHARACTER_VARIANT %s/%s %s" % [character, tier, JSON.stringify(stats)])
             if int(stats["meshes"]) < 1:
@@ -48,7 +51,6 @@ func _walk(node: Node, stats: Dictionary) -> void:
         stats["skeletons"] = int(stats["skeletons"]) + 1
         stats["bones"] = int(stats["bones"]) + node.get_bone_count()
     if node is AnimationPlayer:
-        stats["animation_players"] = int(stats["animation_players"]) + 1
         for library_name in node.get_animation_library_list():
             var library: AnimationLibrary = node.get_animation_library(library_name)
             for animation_name in library.get_animation_list():
