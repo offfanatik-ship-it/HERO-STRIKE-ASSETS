@@ -77,6 +77,7 @@ check("Map choice shows development notice without launching gameplay", "ИГР�
 check("Notice has understood and back actions", '"ПОНЯТНО"' in menu_text and '"НАЗАД"' in menu_text)
 check("Settings manager persists quality, FPS, map and character", 'SETTINGS_PATH: String = "user://settings.cfg"' in settings_text and "config.save(SETTINGS_PATH)" in settings_text and '"selected_character"' in settings_text)
 check("Main menu waits for mandatory cloud models before showing", "await _install_required_models()" in menu_text and "await CharacterCloud.install_base_models()" in menu_text and "if success:" in menu_text)
+check("Main menu hit targets stay hidden during mandatory cloud install", 'func _install_required_models() -> void:\\n    for button in _main_buttons:\\n        button.hide()' in menu_text)
 check("Cloud installer validates SHA256 and GLB signatures", "_sha256(body)" in cloud_text and '"glTF"' in cloud_text and "expected_size" in cloud_text)
 check("Cloud installer blocks menu until all required characters are present", "required_character_count" in cloud_text and "Не хватает моделей" in cloud_text)
 check("Character selection appears before map selection", '_add_artwork_button("play", _show_characters)' in menu_text and "_on_character_selected" in menu_text and "_show_maps()" in menu_text)
