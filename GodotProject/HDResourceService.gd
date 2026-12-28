@@ -10,6 +10,7 @@ const ROOT := "user://resources/hd"
 const ZIP_PATH := "user://downloads/hd-resources.zip"
 const MAX_ARCHIVE_BYTES := 2147483648
 const MAX_EXPANDED_BYTES := 4294967296
+const REQUIRED_CHARACTER_IDS: Array[String] = ["saitama", "yuji-itadori", "meliodas", "gabimaru", "ichigo", "albedo", "naruto", "sung-jin-woo"]
 var metadata: Dictionary = {}
 var _manifest_request: HTTPRequest
 var _download_request: HTTPRequest
@@ -50,7 +51,7 @@ func is_installed() -> bool:
 	var marker: Variant = JSON.parse_string(FileAccess.get_file_as_string(marker_path))
 	var cached_hash := str(marker.get("sha256", "")) if marker is Dictionary else ""
 	var catalog_hash := str(metadata.get("sha256", ""))
-	return marker is Dictionary and (catalog_hash.is_empty() or cached_hash == catalog_hash) and not get_pack_path("MEDIUM").is_empty() and not get_pack_path("ULTRA").is_empty() and not get_character_path("MEDIUM").is_empty() and not get_character_path("ULTRA").is_empty()
+	return marker is Dictionary and (catalog_hash.is_empty() or cached_hash == catalog_hash) and not get_pack_path("MEDIUM").is_empty() and not get_pack_path("ULTRA").is_empty() and _all_character_variants_present()
 
 func download_hd_resources() -> void:
 	if _busy:
@@ -151,12 +152,29 @@ func _extract_hd_archive() -> bool:
 		_remove_tree(staging_abs)
 		operation_failed.emit("Манифест HD-пакета имеет неверный формат.")
 		return false
-	for key in ["medium_pck", "ultra_pck", "medium_character", "ultra_character"]:
+	for key in ["medium_pck", "ultra_pck"]:
 		var relative := str(package.get(key, ""))
 		if not _safe_path(relative) or not FileAccess.file_exists(staging.path_join(relative)):
 			_remove_tree(staging_abs)
 			operation_failed.emit("В HD-пакете отсутствует вариант графики: " + key)
 			return false
+	var character_variants: Variant = package.get("characters", {})
+	if not character_variants is Dictionary:
+		_remove_tree(staging_abs)
+		operation_failed.emit("В HD-пакете отсутствует каталог вариантов персонажей.")
+		return false
+	for character_id in REQUIRED_CHARACTER_IDS:
+		var variants: Variant = character_variants.get(character_id, {})
+		if not variants is Dictionary:
+			_remove_tree(staging_abs)
+			operation_failed.emit("В HD-пакете отсутствует персонаж: " + character_id)
+			return false
+		for quality in ["medium", "ultra"]:
+			var relative := str(variants.get(quality, ""))
+			if not _safe_path(relative) or not FileAccess.file_exists(staging.path_join(relative)):
+				_remove_tree(staging_abs)
+				operation_failed.emit("В HD-пакете отсутствует %s-модель персонажа %s." % [quality, character_id])
+				return false
 	var marker := FileAccess.open(staging.path_join("install.json"), FileAccess.WRITE)
 	if marker == null:
 		_remove_tree(staging_abs)
@@ -188,19 +206,37 @@ func get_pack_path(quality: String) -> String:
 	var path := ROOT.path_join(relative)
 	return path if FileAccess.file_exists(path) else ""
 
-func get_character_path(quality: String) -> String:
+func get_character_path(character_id: String, quality: String) -> String:
 	var manifest_path := ROOT.path_join("quality_pack.json")
 	if not FileAccess.file_exists(manifest_path):
 		return ""
 	var package: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
 	if not package is Dictionary:
 		return ""
-	var key := "ultra_character" if quality.to_upper() in ["ULTRA", "HIGH"] else "medium_character"
-	var relative := str(package.get(key, ""))
+	var characters: Variant = package.get("characters", {})
+	if not characters is Dictionary:
+		return ""
+	var variants: Variant = characters.get(character_id, {})
+	if not variants is Dictionary:
+		return ""
+	var key := "ultra" if quality.to_upper() in ["ULTRA", "HIGH"] else "medium"
+	var relative := str(variants.get(key, ""))
 	if not _safe_path(relative):
 		return ""
 	var path := ROOT.path_join(relative)
 	return path if FileAccess.file_exists(path) else ""
+
+func _all_character_variants_present() -> bool:
+	var manifest_path := ROOT.path_join("quality_pack.json")
+	if not FileAccess.file_exists(manifest_path):
+		return false
+	var package: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest_path))
+	if not package is Dictionary:
+		return false
+	for character_id in REQUIRED_CHARACTER_IDS:
+		if get_character_path(character_id, "MEDIUM").is_empty() or get_character_path(character_id, "ULTRA").is_empty():
+			return false
+	return true
 
 func _sha256_file(path: String) -> String:
 	var file := FileAccess.open(path, FileAccess.READ)
