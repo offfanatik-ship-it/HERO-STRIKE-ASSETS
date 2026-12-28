@@ -123,6 +123,7 @@ func _animate_button(button: TextureButton, state: String) -> void:
         _:
             target_scale = Vector2.ONE
             target_color = Color.WHITE
+            duration = 0.12
     var old_tween: Tween = button.get_meta("visual_tween", null)
     if old_tween != null and old_tween.is_running():
         old_tween.kill()
