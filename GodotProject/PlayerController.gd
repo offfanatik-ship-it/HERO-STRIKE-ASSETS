@@ -20,6 +20,7 @@ var _animation_player: AnimationPlayer
 var _procedural_time := 0.0
 var _locomotion_speed := 0.0
 var _has_embedded_locomotion := false
+var _active_animation_name := ""
 
 func _ready() -> void:
     name = "Player"
@@ -173,14 +174,19 @@ func _setup_embedded_animations(root: Node) -> void:
 func _play_embedded_locomotion() -> void:
     if _animation_player == null:
         return
+    var desired := ""
     for animation_name in _animation_player.get_animation_list():
         var lowered := animation_name.to_lower()
         if _locomotion_speed > 0.15 and (lowered.contains("walk") or lowered.contains("run")):
-            _animation_player.play(animation_name)
-            return
-        if _locomotion_speed <= 0.15 and lowered.contains("idle"):
-            _animation_player.play(animation_name)
-            return
+            desired = animation_name
+            if lowered.contains("walk"):
+                break
+        elif _locomotion_speed <= 0.15 and lowered.contains("idle"):
+            desired = animation_name
+            break
+    if not desired.is_empty() and desired != _active_animation_name:
+        _active_animation_name = desired
+        _animation_player.play(desired)
 
 func _add_fallback_visual() -> void:
     if _character_root != null:
