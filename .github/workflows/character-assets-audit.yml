@@ -63,7 +63,7 @@ jobs:
       - name: Build LOW, MEDIUM and ULTRA variants for all seven available rigged models
         run: |
           set -euo pipefail
-          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --factory-startup --python tools/build_character_variants.py
+          "$BLENDER_BIN" --background --factory-startup --python tools/build_character_variants.py
 
       - name: Generate cloud manifest with SHA256 checksums
         run: python3 tools/generate_character_manifest.py
