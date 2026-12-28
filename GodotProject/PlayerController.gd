@@ -92,22 +92,22 @@ func _add_touch_controls() -> void:
     safe_area.add_child(look_hint)
 
 func _add_spawn_ring() -> void:
-	var ring := MeshInstance3D.new()
-	ring.name = "VisiblePlayerSpawnPoint"
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.62
-	torus.outer_radius = 0.78
-	ring.mesh = torus
-	ring.rotation_degrees.x = 90.0
-	ring.position.y = 0.035
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.22, 0.62, 1.0, 0.78)
-	material.emission_enabled = true
-	material.emission = Color(0.08, 0.28, 1.0)
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring.material_override = material
-	add_child(ring)
-	_spawn_ring = ring
+    var ring := MeshInstance3D.new()
+    ring.name = "VisiblePlayerSpawnPoint"
+    var torus := TorusMesh.new()
+    torus.inner_radius = 0.62
+    torus.outer_radius = 0.78
+    ring.mesh = torus
+    ring.rotation_degrees.x = 90.0
+    ring.position.y = 0.035
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.22, 0.62, 1.0, 0.78)
+    material.emission_enabled = true
+    material.emission = Color(0.08, 0.28, 1.0)
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    ring.material_override = material
+    add_child(ring)
+    _spawn_ring = ring
 
 func _load_cloud_character() -> void:
     var model_path := await CloudCharacterService.ensure_character("sung-jin-woo")
