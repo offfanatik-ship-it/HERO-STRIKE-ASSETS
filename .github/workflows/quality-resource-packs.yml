@@ -243,7 +243,7 @@ jobs:
           HD_ZIP_PATH="$GITHUB_WORKSPACE/build/HERO-STRIKE-HD.zip" \
           HD_SHA256="$HD_SHA" \
           LOW_CHARACTER_PATH="$GITHUB_WORKSPACE/build/Sung-Jin-Woo-Low.glb" \
-          LOW_CHARACTER_DIR="$GITHUB_WORKSPACE/build/roster/low" \\
+          LOW_CHARACTER_DIR="$GITHUB_WORKSPACE/build/roster/low" \
           "$GODOT_BIN" --headless --path GodotProject --script res://tests/test_quality_pack_install.gd
 
       - name: Publish versioned quality resource release
