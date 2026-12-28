@@ -38,6 +38,7 @@ func _run_capture() -> void:
     menu.call("_show_settings")
     await process_frame
     await process_frame
+    await create_timer(2.0).timeout
     _save_viewport("02-settings.png")
     menu.call("_show_maps")
     await process_frame
