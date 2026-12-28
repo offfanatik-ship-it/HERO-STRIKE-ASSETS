@@ -54,7 +54,8 @@ func _on_manifest_completed(result: int, response_code: int, _headers: PackedStr
         var character_id := str(item.get("id", ""))
         var url := str(item.get("url", ""))
         var size := int(item.get("size", 0))
-        if _valid_id(character_id) and url.begins_with("https://") and size > 4 and size <= MAX_CHARACTER_BYTES and str(item.get("format", "")).to_lower() == "glb":
+        var digest := str(item.get("sha256", ""))
+        if _valid_id(character_id) and url.begins_with("https://") and size > 4 and size <= MAX_CHARACTER_BYTES and _valid_sha256(digest) and str(item.get("format", "")).to_lower() == "glb":
             character_catalog.append(item)
     if character_catalog.is_empty():
         operation_failed.emit("В каталоге нет подходящих GLB-персонажей.")
@@ -138,6 +139,10 @@ func _on_download_completed(result: int, response_code: int, _headers: PackedStr
     if actual_size != int(_active_character.get("size", 0)) or magic != "glTF":
         _fail_download("Модель не прошла проверку размера или GLB-заголовка.", partial)
         return
+    var actual_hash := _sha256_file(partial)
+    if actual_hash != str(_active_character.get("sha256", "")).to_lower():
+        _fail_download("SHA-256 модели не совпадает с облачным каталогом.", partial)
+        return
     var final_abs := ProjectSettings.globalize_path(_active_path)
     if FileAccess.file_exists(_active_path):
         DirAccess.remove_absolute(final_abs)
@@ -160,6 +165,27 @@ func get_character_path(character_id: String) -> String:
     if FileAccess.file_exists(path):
         return path
     return ""
+
+func _sha256_file(path: String) -> String:
+    var file := FileAccess.open(path, FileAccess.READ)
+    if file == null:
+        return ""
+    var context := HashingContext.new()
+    if context.start(HashingContext.HASH_SHA256) != OK:
+        file.close()
+        return ""
+    while file.get_position() < file.get_length():
+        context.update(file.get_buffer(mini(1024 * 1024, file.get_length() - file.get_position())))
+    file.close()
+    return context.finish().hex_encode()
+
+func _valid_sha256(value: String) -> bool:
+    if value.length() != 64:
+        return false
+    for character in value.to_lower():
+        if not "0123456789abcdef".contains(character):
+            return false
+    return true
 
 func _valid_id(value: String) -> bool:
     if value.is_empty() or value.length() > 64:
