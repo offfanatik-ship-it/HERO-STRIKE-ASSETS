@@ -62,8 +62,10 @@ def safe_extract_zip(archive: Path, destination: Path) -> int:
             raise RuntimeError(f"ZIP CRC error in {archive}: {bad}")
         for item in source.infolist():
             name = item.filename.replace("\\", "/")
+            if name in ("/", "./", ""):
+                continue
             relative = PurePosixPath(name)
-            if not name or relative.is_absolute() or ".." in relative.parts:
+            if relative.is_absolute() or ".." in relative.parts:
                 raise RuntimeError(f"Unsafe ZIP path in {archive}: {name!r}")
             mode = (item.external_attr >> 16) & 0o170000
             if mode not in (0, 0o100000, 0o040000):

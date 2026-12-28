@@ -113,8 +113,10 @@ jobs:
                   raise SystemExit(f"Skin source ZIP CRC error: {bad}")
               for item in source.infolist():
                   name = item.filename.replace("\\", "/")
+                  if name in ("/", "./", ""):
+                      continue
                   relative = PurePosixPath(name)
-                  if not name or relative.is_absolute() or ".." in relative.parts:
+                  if relative.is_absolute() or ".." in relative.parts:
                       raise SystemExit(f"Unsafe Dropbox ZIP entry: {name!r}")
                   target = root.joinpath(*relative.parts)
                   if item.is_dir():
