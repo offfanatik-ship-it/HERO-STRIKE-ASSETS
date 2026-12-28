@@ -1,8 +1,9 @@
 name: Godot Android APK and Web build
 
 on:
-  # Deliberately manual: APK/Web export is allowed only after character assets,
-  # cloud installation and validation are complete.
+  # Build once on main after the APK exclusion/audit changes are committed.
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
