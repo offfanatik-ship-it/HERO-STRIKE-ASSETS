@@ -1,0 +1,40 @@
+name: Inspect Sung Jin-Woo skeleton hierarchy
+on:
+  push:
+    branches: [hero-strike-cloud-site]
+    paths:
+      - ".github/workflows/inspect-sung-jin-woo-hierarchy.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: sung-jin-woo-hierarchy
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download model
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --connect-timeout 30 --max-time 1800 "https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&st=5erohmhe&dl=1" -o model.glb
+      - name: Report node hierarchy and local transforms
+        run: |
+          python3 - <<'PY'
+          import json, struct
+          with open("model.glb","rb") as f:
+              f.read(12)
+              size, kind = struct.unpack("<I4s",f.read(8))
+              doc=json.loads(f.read(size).decode("utf-8").rstrip(" \\0"))
+          nodes=doc.get("nodes",[])
+          parents={}
+          for i,n in enumerate(nodes):
+              for c in n.get("children",[]): parents[c]=i
+          for skin_index,skin in enumerate(doc.get("skins",[])):
+              print("=== SKIN",skin_index,"===")
+              joints=set(skin.get("joints",[]))
+              for i in skin.get("joints",[]):
+                  n=nodes[i]
+                  parent=parents.get(i,-1)
+                  print("JOINT",i,"PARENT",parent,"NAME",n.get("name","unnamed"),"T",n.get("translation",[0,0,0]),"CHILDREN",[c for c in n.get("children",[]) if c in joints])
+          PY
