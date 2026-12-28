@@ -6,22 +6,20 @@
       "id": "morthea",
       "title": "Morthéa Gothic Village",
       "description": "Оригинальная ночная готическая деревня Morthéa: исходные здания, стены, ворота, деревья, фиолетовое освещение, туман и три светящихся водоёма.",
-      "version": "1.0.0",
-      "size": 75383922,
-      "sha256": "ba2b04612deb9bab94fe9920d4935b28dd6d7e802f55d104ee87f9bbd028a317",
-      "archive_url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-original-v1-mobile/Morthea-Original.zip",
-      "resource_pack": "Morthea-Original.pck",
+      "version": "2.0.0",
+      "size": 39837872,
+      "sha256": "4a39b6a02e22752e3743b60893a6dde6bfd02748e93e47486c49cdeb794daab3",
+      "archive_url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/Morthea-Low.zip",
+      "resource_pack": "Morthea-Low.pck",
       "entry_scene": "res://scenes/maps/Morthea.tscn",
       "files": [
         {
-          "variant": "high",
-          "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-original-v1-mobile/Morthea-Original.zip",
-          "size": 75383922,
-          "sha256": "ba2b04612deb9bab94fe9920d4935b28dd6d7e802f55d104ee87f9bbd028a317"
+          "variant": "low",
+          "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/Morthea-Low.zip",
+          "size": 39837872,
+          "sha256": "4a39b6a02e22752e3743b60893a6dde6bfd02748e93e47486c49cdeb794daab3"
         }
-      ],
-      "resource_pack_size": 75383784,
-      "resource_pack_sha256": "3332a14cef82bde436394316bdeccdb576ff53f7ca5923f46b0d086ae97e948c"
+      ]
     }
   ],
   "characters": [
@@ -30,11 +28,30 @@
       "title": "Sung Jin-Woo",
       "description": "Cloud-installed playable character model. Runtime animation uses embedded GLB clips when available and procedural skeletal locomotion as fallback.",
       "version": "1.0.0",
-      "url": "https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&st=5erohmhe&dl=1",
-      "size": 129129836,
+      "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/Sung-Jin-Woo-Low.glb",
+      "size": 55350420,
       "format": "glb",
       "license_note": "User-provided asset",
-      "sha256": "0a8b5d4c34c9f6dfa0e2f785b5f568f52d1f9eaa32b04daad90512edcb0a4ae9"
+      "sha256": "923c4ff6e5bb252b14fbf11f8ddbe99006090cd8244855957fe18ed8f74c5ffa",
+      "variants": {
+        "low": "Sung-Jin-Woo-Low.glb",
+        "medium": "sung-jin-woo-medium.glb",
+        "ultra": "sung-jin-woo-ultra.glb"
+      }
     }
-  ]
+  ],
+  "hd_resources": {
+    "version": "2.0.0",
+    "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/morthea-quality-v2/HERO-STRIKE-HD.zip",
+    "size": 297887514,
+    "sha256": "1c56326ab53cbebfe1c3686babdc23f909a10a51b7b32234d5cc84212a235ea4",
+    "variants": [
+      "medium",
+      "ultra"
+    ],
+    "includes": [
+      "map-resource-packs",
+      "sung-jin-woo-models"
+    ]
+  }
 }
