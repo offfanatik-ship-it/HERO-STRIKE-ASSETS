@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Convert extracted FBX anime characters to GLB and record rig/animation data."""
-import argparse, json
+import argparse, json, sys
 from pathlib import Path
 import bpy
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--input-root", required=True)
 parser.add_argument("--output-root", required=True)
-args = parser.parse_args()
+argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
+args = parser.parse_args(argv)
 input_root = Path(args.input_root)
 output_root = Path(args.output_root)
 output_root.mkdir(parents=True, exist_ok=True)
