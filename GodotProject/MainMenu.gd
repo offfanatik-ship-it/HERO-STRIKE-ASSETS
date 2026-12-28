@@ -58,26 +58,44 @@ class ArtworkHitButton extends Control:
 			return false
 		return Geometry2D.is_point_in_polygon(point / size, hit_polygon)
 
+	func _draw() -> void:
+		if not _pointer_down or hit_polygon.is_empty():
+			return
+		var points := PackedVector2Array()
+		for point in hit_polygon:
+			points.append(point * size)
+		draw_colored_polygon(points, Color(0.55, 0.82, 1.0, 0.20))
+		points.append(points[0])
+		draw_polyline(points, Color(0.78, 0.92, 1.0, 0.82), 2.0, true)
+
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				_pointer_down = true
+				queue_redraw()
 				accept_event()
 			elif _pointer_down:
 				_pointer_down = false
+				queue_redraw()
 				pressed.emit()
 				accept_event()
 		elif event is InputEventScreenTouch:
 			if event.pressed:
 				_pointer_down = true
+				queue_redraw()
 				accept_event()
 			elif _pointer_down:
 				_pointer_down = false
+				queue_redraw()
 				pressed.emit()
 				accept_event()
 		elif event is InputEventKey and event.pressed and not event.echo:
 			if event.keycode == KEY_ENTER or event.keycode == KEY_SPACE:
+				_pointer_down = true
+				queue_redraw()
 				pressed.emit()
+				_pointer_down = false
+				queue_redraw()
 				accept_event()
 
 
@@ -171,6 +189,11 @@ func _build_artwork_canvas() -> void:
 		video_player.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		video_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_artwork_area.add_child(video_player)
+		# Keep looping even if the decoder emits finished at the end of the stream.
+		video_player.finished.connect(func() -> void:
+			if is_instance_valid(video_player):
+				video_player.play()
+		)
 		video_player.play()
 	else:
 		push_warning("Animated menu video is unavailable; using static artwork.")
