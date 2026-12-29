@@ -2,6 +2,7 @@ name: Audit real character animation clips
 # Triggered after robust fallback skin-weight repair and retarget probe fixes.
 # Visual validation samples Blender mesh collections by explicit indices (no bpy_prop_collection slicing).
 # Ensure Blender 5.x validation initializes a World datablock before setting its color.
+# Install Mesa EGL/OpenGL runtime: headless EEVEE render requires libEGL.so.1 on GitHub runners.
 on:
   push:
     branches: [combat-animations]
@@ -40,12 +41,14 @@ jobs:
           echo "INSTALL_PHASE apt-update start $(date -u +%FT%TZ)"
           timeout --signal=TERM --kill-after=30s 8m sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30
           echo "INSTALL_PHASE blender start $(date -u +%FT%TZ)"
-          timeout --signal=TERM --kill-after=30s 12m sudo apt-get install -y --no-install-recommends blender python3-numpy
+          timeout --signal=TERM --kill-after=30s 12m sudo apt-get install -y --no-install-recommends blender python3-numpy libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri libgles2 libxrender1 libxfixes3 libxi6 libxkbcommon0 libsm6
           echo "INSTALL_PHASE gltf-transform start $(date -u +%FT%TZ)"
           timeout --signal=TERM --kill-after=30s 5m npm install --global --no-audit --no-fund @gltf-transform/cli@4.2.1
           echo "INSTALL_PHASE verification start $(date -u +%FT%TZ)"
           command -v blender
           command -v gltf-transform
+          ldconfig -p | grep -F 'libEGL.so.1' || { echo '::error::libEGL.so.1 is still unavailable after installing Mesa EGL runtime'; exit 1; }
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-expr "import bpy; s=bpy.context.scene; s.render.engine='BLENDER_EEVEE_NEXT'; s.render.resolution_x=32; s.render.resolution_y=32; bpy.ops.render.render(write_still=False); print('EGL_EEVEE_RENDER_SMOKE_TEST_OK')"
           echo 'PYTHONPATH=/usr/lib/python3/dist-packages' >> "$GITHUB_ENV"
           PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-expr "import bpy, numpy; print('BLENDER_READY', bpy.app.version_string, 'NUMPY_READY', numpy.__version__)"
           gltf-transform --version
