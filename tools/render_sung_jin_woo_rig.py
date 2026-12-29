@@ -19,6 +19,8 @@ def main():
     bpy.ops.import_scene.gltf(filepath=args.target)
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("RigReviewWorld")
     scene.render.resolution_x = 900
     scene.render.resolution_y = 1200
     scene.render.resolution_percentage = 100
