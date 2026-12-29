@@ -594,8 +594,8 @@ func _create_combat_button(parent: Control, key: String, title: String, anchor: 
 func _add_combat_hud() -> void:
     _combat_hud = preload("res://CombatHUD.gd").new()
     add_child(_combat_hud)
-    _combat_hud.update_health(_health, _max_health)
-    _combat_hud.update_objective(1, 0, _combat_kills)
+    _combat_hud.call("update_health", _health, _max_health)
+    _combat_hud.call("update_objective", 1, 0, _combat_kills)
 
 
 func _setup_combat_weapon(character_id: String) -> void:
@@ -603,7 +603,7 @@ func _setup_combat_weapon(character_id: String) -> void:
         _weapon_pivot.queue_free()
     _weapon_pivot = preload("res://CombatWeapon.gd").new()
     _weapon_pivot.name = "HeroWeaponPivot"
-    _weapon_pivot.setup(character_id)
+    _weapon_pivot.call("setup", character_id)
     _weapon_pivot.position = Vector3(0.42, 1.02, -0.24)
     _weapon_pivot.rotation_degrees = Vector3(8.0, -16.0, -42.0)
     add_child(_weapon_pivot)
@@ -713,7 +713,7 @@ func receive_damage(amount: float, _source: Node = null) -> void:
         return
     _health = maxf(0.0, _health - amount)
     if _combat_hud != null:
-        _combat_hud.update_health(_health, _max_health)
+        _combat_hud.call("update_health", _health, _max_health)
     if _health <= 0.0:
         _is_dead = true
         _fire_held = false
@@ -724,7 +724,7 @@ func register_combat_kill() -> void:
     _combat_kills += 1
     _enemies_alive = get_tree().get_nodes_in_group("combat_enemy").size()
     if _combat_hud != null:
-        _combat_hud.update_objective(_current_wave, _enemies_alive, _combat_kills)
+        _combat_hud.call("update_objective", _current_wave, _enemies_alive, _combat_kills)
 
 
 func update_battle_status(wave: int, enemies_alive: int, kills: int) -> void:
@@ -732,12 +732,12 @@ func update_battle_status(wave: int, enemies_alive: int, kills: int) -> void:
     _enemies_alive = enemies_alive
     _combat_kills = kills
     if _combat_hud != null:
-        _combat_hud.update_objective(_current_wave, _enemies_alive, _combat_kills)
+        _combat_hud.call("update_objective", _current_wave, _enemies_alive, _combat_kills)
 
 
 func show_combat_message(message: String, color: Color = Color(1.0, 0.88, 0.48)) -> void:
     if _combat_hud != null:
-        _combat_hud.show_message(message, color)
+        _combat_hud.call("show_message", message, color)
 
 
 func _hero_energy_color() -> Color:
