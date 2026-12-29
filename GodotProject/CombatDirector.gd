@@ -40,9 +40,9 @@ func _spawn_next_wave() -> void:
 		if hero_id != Settings.selected_character:
 			candidates.append(hero_id)
 	var active_ids: Array[String] = []
-	var rotation := (current_wave - 1) % max(1, candidates.size())
+	var rotation_index: int = (current_wave - 1) % maxi(1, candidates.size())
 	for index in range(mini(ENEMIES_PER_WAVE, candidates.size())):
-		active_ids.append(candidates[(index + rotation) % candidates.size()])
+		active_ids.append(candidates[(index + rotation_index) % candidates.size()])
 
 	active_enemies = 0
 	for index in range(active_ids.size()):
