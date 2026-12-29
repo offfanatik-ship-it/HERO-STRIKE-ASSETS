@@ -265,7 +265,8 @@ func _play_animation(wanted: String) -> void:
 		_active_animation = chosen
 		_animation_player.play(chosen)
 		if wanted == "death":
-			_animation_player.pause()
+			var death_clip: Animation = _animation_player.get_animation(chosen)
+			death_clip.loop_mode = Animation.LOOP_NONE
 
 func _physics_process(delta: float) -> void:
 	if _dead:
