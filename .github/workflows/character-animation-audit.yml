@@ -22,12 +22,22 @@ jobs:
         with:
           lfs: true
       - name: Install cloud conversion tools
+        timeout-minutes: 30
         run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y python3-pil python3-numpy blender
-          npm install --global @gltf-transform/cli@4.2.1
+          set -Eeuo pipefail
+          set -x
+          echo "INSTALL_PHASE apt-update start $(date -u +%FT%TZ)"
+          timeout --signal=TERM --kill-after=30s 8m sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30
+          echo "INSTALL_PHASE blender start $(date -u +%FT%TZ)"
+          timeout --signal=TERM --kill-after=30s 12m sudo apt-get install -y --no-install-recommends blender
+          echo "INSTALL_PHASE gltf-transform start $(date -u +%FT%TZ)"
+          timeout --signal=TERM --kill-after=30s 5m npm install --global --no-audit --no-fund @gltf-transform/cli@4.2.1
+          echo "INSTALL_PHASE verification start $(date -u +%FT%TZ)"
+          command -v blender
+          command -v gltf-transform
           blender --background --python-expr "import bpy; print('BLENDER_READY', bpy.app.version_string)"
+          gltf-transform --version
+          echo "INSTALL_PHASE complete $(date -u +%FT%TZ)"
       - name: Download original eight-character sources
         env:
           DROPBOX_SKINS_URL: "https://www.dropbox.com/scl/fo/8or5zeav0b63vzxk6zzsk/ADQcClREARmEjNgWyUWyJeQ?rlkey=6qbzq8pctpv54nmccu0amwnfz&dl=1"
