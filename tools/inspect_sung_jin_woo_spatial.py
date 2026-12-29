@@ -94,6 +94,40 @@ def profile(path: Path):
             })
         skins.append({"skin_index": skin_index, "name": skin.get("name", ""), "joint_count": len(joints), "joints": joints})
 
+    animated_node_indices = set()
+    animation_tracks = []
+    for animation in doc.get("animations", []):
+        for channel in animation.get("channels", []):
+            target = channel.get("target", {})
+            node_index = target.get("node")
+            if isinstance(node_index, int) and 0 <= node_index < len(nodes):
+                animated_node_indices.add(node_index)
+                animation_tracks.append({
+                    "animation": animation.get("name", "unnamed"),
+                    "node_index": node_index,
+                    "node_name": nodes[node_index].get("name", f"node_{node_index}"),
+                    "path": target.get("path", ""),
+                })
+    all_nodes = []
+    for index, node in enumerate(nodes):
+        if index not in joint_indices and index not in animated_node_indices:
+            continue
+        wt, wq, ws = world(index)
+        parent = parents.get(index)
+        all_nodes.append({
+            "index": index,
+            "name": node.get("name", f"node_{index}"),
+            "parent_index": parent,
+            "parent_name": nodes[parent].get("name", f"node_{parent}") if parent is not None else None,
+            "children": [{"index": c, "name": nodes[c].get("name", f"node_{c}")} for c in node.get("children", [])],
+            "local_translation": node.get("translation", [0, 0, 0]),
+            "global_position": wt,
+            "global_rotation": wq,
+            "global_scale": ws,
+            "is_skin_joint": index in joint_indices,
+            "is_animation_target": index in animated_node_indices,
+        })
+
     mesh_nodes = []
     for index, node in enumerate(nodes):
         if "mesh" not in node:
@@ -126,9 +160,11 @@ def profile(path: Path):
         "skin_count": len(skins),
         "joint_count": len(joint_indices),
         "skins": skins,
+        "nodes": all_nodes,
         "mesh_nodes": mesh_nodes,
         "joint_bounds": bounds,
         "animation_names": [a.get("name", "unnamed") for a in doc.get("animations", [])],
+        "animation_tracks": animation_tracks,
     }
 
 
