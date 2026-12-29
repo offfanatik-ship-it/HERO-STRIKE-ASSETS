@@ -243,6 +243,7 @@ jobs:
           print(json.dumps(out, indent=2))
           PY
       - name: Upload animation audit
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: HERO-STRIKE-CHARACTER-ANIMATION-AUDIT
