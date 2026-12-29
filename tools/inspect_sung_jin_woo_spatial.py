@@ -21,22 +21,32 @@ def read_glb(path: Path):
     raise RuntimeError(f"GLB JSON chunk missing: {path}")
 
 
-def qmul(a, b):
-    ax, ay, az, aw = a
-    bx, by, bz, bw = b
-    return [
-        aw*bx + ax*bw + ay*bz - az*by,
-        aw*by - ax*bz + ay*bw + az*bx,
-        aw*bz + ax*by - ay*bx + az*bw,
-        aw*bw - ax*bx - ay*by - az*bz,
+def identity4():
+    return [[1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+
+
+def matmul4(a, b):
+    return [[sum(a[r][k] * b[k][c] for k in range(4)) for c in range(4)] for r in range(4)]
+
+
+def local_matrix(node):
+    if "matrix" in node:
+        values = node["matrix"]
+        return [[float(values[c * 4 + r]) for c in range(4)] for r in range(4)]
+    tx, ty, tz = node.get("translation", [0.0, 0.0, 0.0])
+    x, y, z, w = node.get("rotation", [0.0, 0.0, 0.0, 1.0])
+    sx, sy, sz = node.get("scale", [1.0, 1.0, 1.0])
+    rotation = [
+        [1.0 - 2.0*(y*y + z*z), 2.0*(x*y - z*w), 2.0*(x*z + y*w)],
+        [2.0*(x*y + z*w), 1.0 - 2.0*(x*x + z*z), 2.0*(y*z - x*w)],
+        [2.0*(x*z - y*w), 2.0*(y*z + x*w), 1.0 - 2.0*(x*x + y*y)],
     ]
-
-
-def qrotate(q, v):
-    p = [v[0], v[1], v[2], 0.0]
-    qi = [-q[0], -q[1], -q[2], q[3]]
-    r = qmul(qmul(q, p), qi)
-    return r[:3]
+    result = identity4()
+    for r in range(3):
+        for c, scale in enumerate((sx, sy, sz)):
+            result[r][c] = rotation[r][c] * scale
+    result[0][3], result[1][3], result[2][3] = float(tx), float(ty), float(tz)
+    return result
 
 
 def profile(path: Path):
@@ -51,26 +61,15 @@ def profile(path: Path):
     def world(index):
         if index in cache:
             return cache[index]
-        node = nodes[index]
-        t = node.get("translation", [0.0, 0.0, 0.0])
-        q = node.get("rotation", [0.0, 0.0, 0.0, 1.0])
-        scale = node.get("scale", [1.0, 1.0, 1.0])
-        if "matrix" in node:
-            matrix = node["matrix"]
-            t = [matrix[12], matrix[13], matrix[14]]
-            q = [0.0, 0.0, 0.0, 1.0]
-            scale = [1.0, 1.0, 1.0]
+        local = local_matrix(nodes[index])
         parent = parents.get(index)
-        if parent is None:
-            result = (list(t), list(q), list(scale))
-        else:
-            pt, pq, ps = world(parent)
-            scaled = [t[i] * ps[i] for i in range(3)]
-            rotated = qrotate(pq, scaled)
-            wt = [pt[i] + rotated[i] for i in range(3)]
-            result = (wt, qmul(pq, q), [ps[i] * scale[i] for i in range(3)])
+        result = local if parent is None else matmul4(world(parent), local)
         cache[index] = result
         return result
+
+    def world_position(index):
+        matrix = world(index)
+        return [matrix[0][3], matrix[1][3], matrix[2][3]]
 
     skins = []
     joint_indices = set()
@@ -78,7 +77,8 @@ def profile(path: Path):
         joints = []
         for index in skin.get("joints", []):
             joint_indices.add(index)
-            wt, wq, ws = world(index)
+            wm = world(index)
+            wt = [wm[0][3], wm[1][3], wm[2][3]]
             parent = parents.get(index)
             children = [c for c in nodes[index].get("children", []) if c in skin.get("joints", [])]
             joints.append({
@@ -89,8 +89,7 @@ def profile(path: Path):
                 "children": [{"index": c, "name": nodes[c].get("name", f"node_{c}")} for c in children],
                 "local_translation": nodes[index].get("translation", [0, 0, 0]),
                 "global_position": wt,
-                "global_rotation": wq,
-                "global_scale": ws,
+                "global_matrix": wm,
             })
         skins.append({"skin_index": skin_index, "name": skin.get("name", ""), "joint_count": len(joints), "joints": joints})
 
@@ -112,7 +111,8 @@ def profile(path: Path):
     for index, node in enumerate(nodes):
         if index not in joint_indices and index not in animated_node_indices:
             continue
-        wt, wq, ws = world(index)
+        wm = world(index)
+        wt = [wm[0][3], wm[1][3], wm[2][3]]
         parent = parents.get(index)
         all_nodes.append({
             "index": index,
@@ -122,8 +122,7 @@ def profile(path: Path):
             "children": [{"index": c, "name": nodes[c].get("name", f"node_{c}")} for c in node.get("children", [])],
             "local_translation": node.get("translation", [0, 0, 0]),
             "global_position": wt,
-            "global_rotation": wq,
-            "global_scale": ws,
+            "global_matrix": wm,
             "is_skin_joint": index in joint_indices,
             "is_animation_target": index in animated_node_indices,
         })
@@ -145,6 +144,7 @@ def profile(path: Path):
             "node_name": node.get("name", f"node_{index}"),
             "mesh_name": mesh.get("name", f"mesh_{mesh_index}"),
             "skin_index": node.get("skin"),
+            "global_matrix": world(index),
             "primitive_position_bounds": position_bounds,
         })
     points = [j["global_position"] for skin in skins for j in skin["joints"]]
