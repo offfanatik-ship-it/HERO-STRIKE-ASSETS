@@ -101,7 +101,7 @@ def main():
         bpy.ops.object.light_add(type="AREA",location=loc)
         light=bpy.context.object; light.data.energy=power; light.data.shape="DISK"; light.data.size=size
         light.rotation_euler=(center-light.location).to_track_quat("-Z","Y").to_euler()
-    scene.render.engine="BLENDER_EEVEE_NEXT"
+    engine_ids={item.identifier for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items}\n    scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engine_ids else "BLENDER_EEVEE"
     scene.render.resolution_x=720; scene.render.resolution_y=720; scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"
     scene.render.film_transparent=False
