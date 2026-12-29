@@ -79,6 +79,17 @@ jobs:
             exit 1
           fi
 
+      - name: Run combat integration smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path GodotProject --script res://tests/test_combat_system.gd 2>&1 | tee /tmp/combat-test.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" /tmp/combat-test.log; then
+            echo "Combat integration smoke test reported an error."
+            exit 1
+          fi
+          grep -F "COMBAT_SMOKE_OK" /tmp/combat-test.log
+
       - name: Launch main menu scene headlessly
         shell: bash
         run: |
