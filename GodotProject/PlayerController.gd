@@ -778,6 +778,9 @@ func _update_combat_pose(delta: float) -> void:
         _apply_bone_group("left_arm", swing * 0.55)
 
 
+func is_combat_defeated() -> bool:
+    return _is_dead
+
 func receive_damage(amount: float, _source: Node = null) -> void:
     if _is_dead or amount <= 0.0:
         return
