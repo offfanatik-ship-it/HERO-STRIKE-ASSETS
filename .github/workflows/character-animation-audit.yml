@@ -44,31 +44,82 @@ jobs:
           PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-expr "import bpy, numpy; print('BLENDER_READY', bpy.app.version_string, 'NUMPY_READY', numpy.__version__)"
           gltf-transform --version
           echo "INSTALL_PHASE complete $(date -u +%FT%TZ)"
-      - name: Download original eight-character sources
+      - name: Download original eight-character sources through Dropbox API
         env:
-          DROPBOX_SKINS_URL: "https://www.dropbox.com/scl/fo/8or5zeav0b63vzxk6zzsk/ADQcClREARmEjNgWyUWyJeQ?rlkey=6qbz8pctpv54nmccu0amwnfz&dl=1"
+          DROPBOX_ACCESS_TOKEN: ${{ secrets.DROPBOX_ACCESS_TOKEN }}
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          test -n "${DROPBOX_ACCESS_TOKEN:-}" || { echo "::error::DROPBOX_ACCESS_TOKEN secret is not configured"; exit 1; }
           mkdir -p source/characters
-          curl --fail --location --retry 4 --retry-delay 4 --connect-timeout 30 --max-time 2400 "$DROPBOX_SKINS_URL" -o /tmp/skins.zip
           python3 - <<'PY'
-          import zipfile
+          import hashlib, json, os, urllib.request, zipfile
           from pathlib import Path, PurePosixPath
-          root=Path("source/characters")
-          with zipfile.ZipFile("/tmp/skins.zip") as z:
-              bad=z.testzip()
-              if bad: raise SystemExit(f"ZIP CRC failure: {bad}")
-              for item in z.infolist():
-                  name=item.filename.replace("\\","/")
-                  if name in ("", "/", "./"): continue
-                  rel=PurePosixPath(name)
-                  if rel.is_absolute() or ".." in rel.parts: raise SystemExit(f"Unsafe path: {name}")
-                  target=root.joinpath(*rel.parts)
-                  if item.is_dir(): target.mkdir(parents=True,exist_ok=True)
-                  else:
-                      target.parent.mkdir(parents=True,exist_ok=True)
-                      with z.open(item) as src,target.open("wb") as dst:
-                          while chunk:=src.read(8*1024*1024): dst.write(chunk)
+
+          token = os.environ["DROPBOX_ACCESS_TOKEN"]
+          folder = "/HERO STRIKE 5V5 BACKUP/HERO STRIKE CLOUD/Скины"
+          api = "https://api.dropboxapi.com/2/files/list_folder"
+          headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+          request = urllib.request.Request(api, data=json.dumps({
+              "path": folder, "recursive": True, "include_deleted": False, "limit": 2000
+          }).encode(), headers=headers, method="POST")
+          with urllib.request.urlopen(request, timeout=90) as response:
+              listing = json.load(response)
+          entries = list(listing.get("entries", []))
+          while listing.get("has_more"):
+              request = urllib.request.Request(
+                  "https://api.dropboxapi.com/2/files/list_folder/continue",
+                  data=json.dumps({"cursor": listing["cursor"]}).encode(),
+                  headers=headers, method="POST")
+              with urllib.request.urlopen(request, timeout=90) as response:
+                  listing = json.load(response)
+              entries.extend(listing.get("entries", []))
+
+          supported = {".glb", ".gltf", ".fbx", ".dae", ".obj", ".blend", ".zip"}
+          root = Path("source/characters")
+          files = [e for e in entries if e.get(".tag") == "file"
+                   and Path(e.get("name", "")).suffix.lower() in supported]
+          if not files:
+              raise SystemExit("Dropbox folder returned no supported character assets.")
+          total = 0
+          for entry in files:
+              display = entry.get("path_display") or entry.get("path_lower")
+              prefix = folder.lower()
+              if not display or not display.lower().startswith(prefix + "/"):
+                  raise SystemExit(f"Unexpected Dropbox path outside approved folder: {display}")
+              relative = PurePosixPath(display[len(folder):].lstrip("/"))
+              if relative.is_absolute() or ".." in relative.parts:
+                  raise SystemExit(f"Unsafe Dropbox relative path: {display}")
+              destination = root.joinpath(*relative.parts)
+              destination.parent.mkdir(parents=True, exist_ok=True)
+              arg = json.dumps({"path": entry["id"]}, separators=(",", ":"))
+              download_headers = {
+                  "Authorization": f"Bearer {token}",
+                  "Dropbox-API-Arg": arg
+              }
+              request = urllib.request.Request(
+                  "https://content.dropboxapi.com/2/files/download",
+                  headers=download_headers, method="POST")
+              with urllib.request.urlopen(request, timeout=1800) as response:
+                  payload = response.read()
+              expected = int(entry.get("size", -1))
+              if expected >= 0 and len(payload) != expected:
+                  raise SystemExit(f"Size mismatch for {display}: {len(payload)} != {expected}")
+              suffix = destination.suffix.lower()
+              if suffix == ".glb" and payload[:4] != b"glTF":
+                  raise SystemExit(f"Downloaded GLB has invalid magic bytes: {display}")
+              if suffix == ".zip":
+                  import io
+                  if not zipfile.is_zipfile(io.BytesIO(payload)):
+                      raise SystemExit(f"Downloaded archive is not ZIP data: {display}")
+                  with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+                      bad = archive.testzip()
+                      if bad:
+                          raise SystemExit(f"ZIP CRC failure in {display}: {bad}")
+              destination.write_bytes(payload)
+              digest = hashlib.sha256(payload).hexdigest()
+              total += len(payload)
+              print(f"DROPBOX_ASSET_OK path={relative.as_posix()} bytes={len(payload)} sha256={digest}")
+          print(f"DROPBOX_ASSET_INVENTORY files={len(files)} bytes={total}")
           PY
           curl --fail --location --retry 4 --max-time 1800 'https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&dl=1' -o source/characters/fanatik-Off-arise_solo_leveling.glb
           test "$(stat -c%s source/characters/fanatik-Off-arise_solo_leveling.glb)" -eq 129129836
