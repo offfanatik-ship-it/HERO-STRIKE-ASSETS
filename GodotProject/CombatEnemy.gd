@@ -339,7 +339,7 @@ func _apply_gravity(delta: float) -> void:
 func _fire_energy_bolt(direction: Vector3) -> void:
 	_ranged_cooldown = 3.8
 	var bolt := preload("res://CombatProjectile.gd").new() as Area3D
-	bolt.call("configure", global_position + Vector3.UP * 1.18 + direction * 0.9, direction, "red", 8.0, Color(1.0, 0.18, 0.24), self)
+	bolt.call("configure", global_position + Vector3.UP * 1.18 + direction * 0.9, direction, "blue" if faction == "ally" else "red", 8.0, Color(1.0, 0.18, 0.24) if faction == "enemy" else Color(0.25, 0.72, 1.0), self)
 	get_parent().add_child(bolt)
 	CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.18 + direction * 0.65, Color(1.0, 0.2, 0.25), 0.4)
 
