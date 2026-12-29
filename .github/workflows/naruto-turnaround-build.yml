@@ -1,0 +1,44 @@
+name: Build Naruto turnaround character
+on:
+  push:
+    branches: [combat-animations]
+    paths:
+      - 'tools/build_naruto_from_turnaround.py'
+      - '.github/workflows/naruto-turnaround-build.yml'
+      - 'GodotProject/shaders/naruto_toon.gdshader'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: naruto-turnaround-character-build
+  cancel-in-progress: false
+jobs:
+  blender-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install Blender and render dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+      - name: Build GLB and render turnaround views
+        run: |
+          mkdir -p build/naruto/renders
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/build_naruto_from_turnaround.py -- --out build/naruto/Naruto.glb --renders build/naruto/renders
+          test -s build/naruto/Naruto.glb
+          test -s build/naruto/renders/FRONT.png
+          test -s build/naruto/renders/SIDE.png
+          test -s build/naruto/renders/BACK.png
+          test -s build/naruto/renders/THREE_QUARTER.png
+          test -s build/naruto/renders/FACE.png
+          file build/naruto/Naruto.glb
+          ls -lh build/naruto/Naruto.glb build/naruto/renders/*.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Naruto-Godot48-GLB-and-turnaround-renders
+          path: build/naruto/
+          if-no-files-found: error
+          retention-days: 30
