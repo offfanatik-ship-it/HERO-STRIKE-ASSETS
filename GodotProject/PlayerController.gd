@@ -709,7 +709,8 @@ func _play_combat_animation(kind: String) -> void:
         _action_animation_until = 0.85 if kind in ["special", "combo", "death"] else 0.48
         _animation_player.play(chosen)
         if kind == "death":
-            _animation_player.pause()
+            var death_clip: Animation = _animation_player.get_animation(chosen)
+            death_clip.loop_mode = Animation.LOOP_NONE
     elif kind in ["attack", "combo", "special", "block", "dodge", "hit", "death", "jump"]:
         _action_animation_until = 0.85 if kind in ["special", "combo", "death"] else 0.48
         _active_animation_name = ""
