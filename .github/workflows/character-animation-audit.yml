@@ -10,6 +10,7 @@ on:
       - 'tools/build_animation_retarget_map.py'
       - 'tools/validate_animation_retarget.py'
       - 'tools/inspect_gltf_retarget_scene.py'
+      - 'tools/retarget_gltf_nodes_to_armature.py'
       - 'tools/build_character_roster.py'
       - 'tools/export_character_glb.py'
       - 'tools/rig_unskinned_characters.py'
@@ -205,6 +206,23 @@ jobs:
           mkdir -p build/retarget-probe
           PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/inspect_gltf_retarget_scene.py -- --target build/character-audit/ichigo.glb --motion source/cc0-animations/GLB/Idle_relaxed.glb --output build/retarget-probe/ichigo-idle-import.json
           test -s build/retarget-probe/ichigo-idle-import.json
+      - name: Retarget Ichigo Idle_relaxed onto the skinned armature
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/retarget-test
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/retarget_gltf_nodes_to_armature.py -- --target build/character-audit/ichigo.glb --motion source/cc0-animations/GLB/Idle_relaxed.glb --mapping build/character-retarget-map.json --output build/retarget-test/ichigo-idle-retarget.glb --report build/retarget-test/ichigo-idle-retarget.json
+          test -s build/retarget-test/ichigo-idle-retarget.glb
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("build/retarget-test/ichigo-idle-retarget.json")
+          r=json.loads(p.read_text())
+          if r["mapped_pairs"] < 16 or r["sampled_frames"] < 2:
+              raise SystemExit("Retarget output failed minimum mapping/frame checks")
+          if r["peak_source_delta_radians"] < 1e-5:
+              raise SystemExit("Retarget output contains no meaningful rotation")
+          print("ICHIGO_RETARGET_EXPORT_PRESENT_REQUIRES_VISUAL_VALIDATION")
+          PY
       - name: Upload animation audit
         uses: actions/upload-artifact@v4
         with:
@@ -215,6 +233,8 @@ jobs:
             build/character-retarget-map.json
             build/character-retarget-validation.json
             build/retarget-probe/*.json
+            build/retarget-test/*.json
+            build/retarget-test/*.glb
             build/rigged-characters/*.glb
             build/character-audit/*.glb
             build/roster/roster-build-report.json
