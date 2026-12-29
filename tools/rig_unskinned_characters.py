@@ -76,21 +76,10 @@ bpy.ops.object.mode_set(mode="OBJECT")
 rig.show_in_front = True
 rig.data.display_type = "OCTAHEDRAL"
 
-# Bind every mesh to the new armature with Blender's heat-weight solver.
-# Keep the original mesh transforms and materials intact.
-bpy.ops.object.select_all(action="DESELECT")
-rig.select_set(True)
-for obj in meshes:
-    obj.select_set(True)
-bpy.context.view_layer.objects.active = rig
-try:
-    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-except Exception as exc:
-    raise RuntimeError(f"Automatic skin weighting failed for {src.name}: {exc}") from exc
-
-# Blender's heat solver can fail on disconnected, thin, or overlapping parts.
-# For those meshes, fall back to deterministic nearest-bone segment weights so
-# every vertex is still deformable and the GLB exporter can emit a valid skin.
+# Bind using a deterministic, smooth multi-bone distance field.
+# The former nearest-bone-only fallback assigned every vertex to exactly one bone;
+# that produces hard seams and detached-looking fragments on disconnected meshes.
+# Use up to four nearest deform-bone segments with normalized inverse-square weights.
 def point_segment_distance(point, a, b):
     ab = b - a
     denom = ab.length_squared
@@ -99,24 +88,36 @@ def point_segment_distance(point, a, b):
     t = max(0.0, min(1.0, (point - a).dot(ab) / denom))
     return (point - (a + t * ab)).length
 
+bone_segments = [
+    (b.name, rig.matrix_world @ b.head_local, rig.matrix_world @ b.tail_local)
+    for b in rig.data.bones if b.use_deform
+]
+if len(bone_segments) < 18:
+    raise RuntimeError(f"Generated humanoid rig has too few deform bones: {len(bone_segments)}")
+
 for obj in meshes:
-    has_weights = any(v.groups for v in obj.data.vertices)
-    if has_weights:
-        continue
+    groups_by_name = {name: obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name)
+                      for name, _, _ in bone_segments}
+    # Rebuild weights consistently; mixing heat weights with a nearest-bone fallback
+    # caused different disconnected mesh parts to deform under incompatible schemes.
     for group in list(obj.vertex_groups):
-        obj.vertex_groups.remove(group)
-    groups_by_name = {name: obj.vertex_groups.new(name=name) for name in bones}
-    bone_segments = [
-        (b.name, rig.matrix_world @ b.head_local, rig.matrix_world @ b.tail_local)
-        for b in rig.data.bones if b.use_deform
-    ]
+        if group.name in groups_by_name:
+            obj.vertex_groups.remove(group)
+    groups_by_name = {name: obj.vertex_groups.new(name=name) for name, _, _ in bone_segments}
     for vertex in obj.data.vertices:
         world_point = obj.matrix_world @ vertex.co
-        nearest_name = min(
-            bone_segments,
-            key=lambda item: point_segment_distance(world_point, item[1], item[2])
-        )[0]
-        groups_by_name[nearest_name].add([vertex.index], 1.0, "REPLACE")
+        ranked = sorted(
+            ((point_segment_distance(world_point, head, tail), name)
+             for name, head, tail in bone_segments),
+            key=lambda item: item[0]
+        )[:4]
+        # A small epsilon avoids infinite weights for vertices lying on a bone segment.
+        raw = [(name, 1.0 / max(distance, 0.015) ** 2) for distance, name in ranked]
+        total = sum(weight for _, weight in raw)
+        for name, weight in raw:
+            normalized = weight / total
+            if normalized >= 0.015:
+                groups_by_name[name].add([vertex.index], normalized, "REPLACE")
 
 weighted = []
 for obj in meshes:
