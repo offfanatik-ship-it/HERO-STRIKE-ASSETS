@@ -9,7 +9,9 @@ const MAX_HEALTH := 115.0
 
 var character_id := ""
 var model_path := ""
+var faction := "enemy"
 var target: CharacterBody3D
+var _target_refresh := 0.0
 var health := MAX_HEALTH
 var _dead := false
 var _attack_cooldown := 1.1
@@ -28,15 +30,16 @@ var _has_attack_animation := false
 var _procedural_time := 0.0
 var _attack_pose_time := 0.0
 
-func setup(hero_id: String, glb_path: String, player_target: CharacterBody3D) -> void:
+func setup(hero_id: String, glb_path: String, player_target: CharacterBody3D, team: String = "enemy") -> void:
 	character_id = hero_id
 	model_path = glb_path
 	target = player_target
+	faction = team
 	_display_name = hero_id.replace("-", " ").to_upper()
 
 func _ready() -> void:
-	name = "Enemy_" + character_id
-	add_to_group("combat_enemy")
+	name = ("Ally_" if faction == "ally" else "Enemy_") + character_id
+	add_to_group("combat_ally" if faction == "ally" else "combat_enemy")
 	collision_layer = 1
 	collision_mask = 1
 	_add_collision()
@@ -273,7 +276,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	_ranged_cooldown = maxf(0.0, _ranged_cooldown - delta)
-	if target == null or not is_instance_valid(target) or bool(target.get("_is_dead")):
+	_target_refresh = maxf(0.0, _target_refresh - delta)
+	if _target_refresh <= 0.0 or target == null or not is_instance_valid(target) or (target.has_method("is_combat_defeated") and target.call("is_combat_defeated")):
+		target = _find_combat_target()
+		_target_refresh = 0.25
+	if target == null or not is_instance_valid(target):
 		velocity.x = move_toward(velocity.x, 0.0, MOVE_SPEED * delta)
 		velocity.z = move_toward(velocity.z, 0.0, MOVE_SPEED * delta)
 		_apply_gravity(delta)
@@ -303,6 +310,25 @@ func _physics_process(delta: float) -> void:
 	_apply_gravity(delta)
 	move_and_slide()
 	_animate_rig(delta, is_moving)
+
+func _find_combat_target() -> CharacterBody3D:
+	var groups: Array[String] = ["combat_enemy"] if faction == "ally" else ["combat_player", "combat_ally"]
+	var nearest: CharacterBody3D = null
+	var nearest_distance := INF
+	for group_name in groups:
+		for candidate in get_tree().get_nodes_in_group(group_name):
+			if candidate == self or not (candidate is CharacterBody3D):
+				continue
+			if candidate.has_method("is_combat_defeated") and candidate.call("is_combat_defeated"):
+				continue
+			var distance := global_position.distance_squared_to((candidate as Node3D).global_position)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				nearest = candidate as CharacterBody3D
+	return nearest
+
+func is_combat_defeated() -> bool:
+	return _dead
 
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
@@ -356,7 +382,7 @@ func _die() -> void:
 		return
 	_dead = true
 	_play_animation("death")
-	remove_from_group("combat_enemy")
+	remove_from_group("combat_ally" if faction == "ally" else "combat_enemy")
 	defeated.emit(self)
 	CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.0, Color(1.0, 0.42, 0.18), 1.4)
 	var tween := create_tween()
