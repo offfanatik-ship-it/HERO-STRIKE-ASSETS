@@ -12,7 +12,7 @@ var life_left := 3.0
 var _spent := false
 
 func configure(origin: Vector3, travel_direction: Vector3, team: String, damage_amount: float, color: Color, source_node: Node = null) -> void:
-	global_position = origin
+	spawn_origin = origin
 	direction = travel_direction.normalized()
 	if direction.length_squared() < 0.01:
 		direction = Vector3.FORWARD
