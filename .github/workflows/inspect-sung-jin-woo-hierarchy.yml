@@ -18,6 +18,25 @@ jobs:
         run: |
           set -euo pipefail
           curl --fail --location --retry 3 --connect-timeout 30 --max-time 1800 "https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&st=5erohmhe&dl=1" -o model.glb
+      - name: Download canonical CC0 humanoid rest pose
+        run: |
+          set -euo pipefail
+          mkdir -p source/cc0-animations
+          curl --fail --location --retry 4 'https://github.com/Kinemiq/free-game-animations/releases/download/v1.0/KinemIQ_Free_Animations_CC0_GLB.zip' -o /tmp/cc0-animations.zip
+          unzip -tq /tmp/cc0-animations.zip
+          unzip -q /tmp/cc0-animations.zip -d source/cc0-animations
+          test -s source/cc0-animations/GLB/Idle_relaxed.glb
+      - name: Calculate global rest-pose coordinates for all skins
+        run: |
+          set -euo pipefail
+          python3 tools/inspect_sung_jin_woo_spatial.py --target model.glb --motion source/cc0-animations/GLB/Idle_relaxed.glb --output sung-jin-woo-spatial-profile.json
+      - name: Upload global rest-pose profile
+        uses: actions/upload-artifact@v4
+        with:
+          name: SUNG-JIN-WOO-SPATIAL-REST-POSE
+          path: sung-jin-woo-spatial-profile.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Report node hierarchy and local transforms
         run: |
           python3 - <<'PY'
