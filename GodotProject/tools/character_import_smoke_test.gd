@@ -26,7 +26,7 @@ func _run() -> void:
             if instance == null:
                 failures.append("%s/%s: could not instantiate downloaded GLB" % [character, tier])
                 continue
-            var stats := {"meshes": 0, "skeletons": 0, "bones": 0, "animations": 0, "animated_tracks": 0}
+            var stats := {"meshes": 0, "skeletons": 0, "bones": 0, "animations": 0, "animated_tracks": 0, "animation_names": []}
             _walk(instance, stats)
             print("CHARACTER_VARIANT %s/%s %s" % [character, tier, JSON.stringify(stats)])
             if int(stats["meshes"]) < 1:
@@ -35,6 +35,8 @@ func _run() -> void:
                 failures.append("%s/%s: missing usable humanoid Skeleton3D (15+ bones)" % [character, tier])
             if int(stats["animations"]) < 3 or int(stats["animated_tracks"]) < 3:
                 failures.append("%s/%s: expected three non-empty idle, run and attack clips" % [character, tier])
+            if character == "naruto" and int(stats["animations"]) < 12:
+                failures.append("naruto/%s: expected 12 named combat/movement clips, found %d" % [tier, int(stats["animations"])])
             instance.free()
     if not failures.is_empty():
         for failure in failures:
@@ -56,6 +58,7 @@ func _walk(node: Node, stats: Dictionary) -> void:
             for animation_name in library.get_animation_list():
                 var animation: Animation = library.get_animation(animation_name)
                 stats["animations"] = int(stats["animations"]) + 1
+                stats["animation_names"].append(animation_name)
                 if animation.get_track_count() > 0:
                     stats["animated_tracks"] = int(stats["animated_tracks"]) + 1
     for child in node.get_children():
