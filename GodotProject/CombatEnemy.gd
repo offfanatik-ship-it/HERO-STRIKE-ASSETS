@@ -288,7 +288,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = move_toward(velocity.x, 0.0, MOVE_SPEED * 5.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, MOVE_SPEED * 5.0 * delta)
-		_play_animation("idle")
+		if _attack_pose_time <= 0.0:
+			_play_animation("idle")
 		if _attack_cooldown <= 0.0:
 			_attack_player(direction)
 	_apply_gravity(delta)
