@@ -40,14 +40,18 @@ def main():
     p.add_argument("--animation-dir", type=Path, required=True)
     p.add_argument("--output", type=Path, required=True)
     a = p.parse_args()
-    chars = [read_glb(x) for x in sorted(a.characters_dir.glob("*.glb"))]
+    chars = [read_glb(x) for x in sorted(a.characters_dir.rglob("*.glb"))]
     motions = [read_glb(x) for x in sorted(a.animation_dir.rglob("*.glb"))]
     report = {"schema": 1, "character_models": chars, "cc0_motion_assets": motions,
               "totals": {"characters": len(chars), "characters_with_clips": sum(bool(x["animation_count"]) for x in chars),
                          "character_clips": sum(x["animation_count"] for x in chars),
                          "motion_files": len(motions), "motion_clips": sum(x["animation_count"] for x in motions)}}
     if len(chars) != 8:
-        raise SystemExit(f"Expected 8 character GLBs, found {len(chars)}")
+        found = [x["file"] for x in chars]
+        raise SystemExit(f"Expected 8 character GLBs recursively, found {len(chars)}: {found}")
+    stems = [Path(x["file"]).stem.lower() for x in chars]
+    if len(set(stems)) != 8:
+        raise SystemExit(f"Duplicate character GLB basenames: {stems}")
     a.output.parent.mkdir(parents=True, exist_ok=True)
     a.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False, indent=2))
