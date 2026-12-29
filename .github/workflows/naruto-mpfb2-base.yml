@@ -41,16 +41,18 @@ jobs:
       - name: Install and register MPFB2 in Blender headless
         run: |
           set -euxo pipefail
-          MPFB_ROOT="$MPFB_SRC"
-          blender --background --python-expr "import sys; sys.path.insert(0, r'$MPFB_ROOT'); import mpfb; mpfb.register(); print('MPFB2_REGISTERED', mpfb.VERSION)"
+          MPFB_EXT="$HOME/.config/blender/4.5/extensions/user_default/mpfb"
+          mkdir -p "$(dirname "$MPFB_EXT")"
+          cp -a "$MPFB_SRC/mpfb" "$MPFB_EXT"
+          cp "$MPFB_SRC/../blender_manifest.toml" "$MPFB_EXT/blender_manifest.toml" 2>/dev/null || true
+          blender --background --python-expr "import importlib; m=importlib.import_module('bl_ext.user_default.mpfb'); m.register(); print('MPFB2_REGISTERED', getattr(m, 'VERSION', 'version metadata unavailable'))"
       - name: Generate real MPFB2 male humanoid, rig and turnaround
         env:
           NARUTO_OUT: build/naruto/mpfb_base
         run: |
           set -euxo pipefail
           mkdir -p build/naruto
-          MPFB_ROOT="$MPFB_SRC"
-          PYTHONPATH="$MPFB_ROOT" blender --background --python tools/blender/build_naruto_mpfb_base.py
+          blender --background --python tools/blender/build_naruto_mpfb_base.py
           test -s build/naruto/mpfb_base/MPFB2_Male_Base.glb
           for v in FRONT SIDE BACK THREE_QUARTER; do test -s "build/naruto/mpfb_base/renders/$v.png"; done
       - uses: actions/upload-artifact@v4
