@@ -19,6 +19,12 @@ var _visual_root: Node3D
 var _weapon_pivot: Node3D
 var _health_fill: MeshInstance3D
 var _display_name := ""
+var _skeletons: Array[Skeleton3D] = []
+var _bone_rest: Dictionary = {}
+var _bone_groups := {"left_arm": [], "right_arm": [], "left_leg": [], "right_leg": [], "left_forearm": [], "right_forearm": []}
+var _has_walk_animation := false
+var _procedural_time := 0.0
+var _attack_pose_time := 0.0
 
 func setup(hero_id: String, glb_path: String, player_target: CharacterBody3D) -> void:
 	character_id = hero_id
@@ -105,6 +111,7 @@ func _load_model() -> void:
 	_visual_root.add_child(generated)
 	_fit_model(generated)
 	_find_animation_player(generated)
+	_collect_rig(generated)
 	_weapon_pivot = CombatWeapon.new()
 	_weapon_pivot.setup(character_id)
 	_weapon_pivot.name = "EnemyWeapon"
@@ -145,6 +152,91 @@ func _find_animation_player(root: Node) -> void:
 			_animation_player = node as AnimationPlayer
 		for child in node.get_children():
 			pending.append(child)
+	if _animation_player != null:
+		for animation_name in _animation_player.get_animation_list():
+			var lowered := animation_name.to_lower()
+			if lowered.contains("walk") or lowered.contains("run"):
+				_has_walk_animation = true
+				break
+
+
+func _collect_rig(root: Node) -> void:
+	var pending: Array[Node] = [root]
+	var records: Array[Dictionary] = []
+	var min_y := INF
+	var max_y := -INF
+	var max_x := 0.0
+	var max_z := 0.0
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		if node is Skeleton3D:
+			var skeleton := node as Skeleton3D
+			_skeletons.append(skeleton)
+			for index in range(skeleton.get_bone_count()):
+				var key := skeleton.get_instance_id() * 100000 + index
+				_bone_rest[key] = skeleton.get_bone_pose_rotation(index)
+				var bone_name := skeleton.get_bone_name(index).to_lower().replace("-", "_").replace(" ", "_")
+				var rest_position := skeleton.get_bone_global_rest(index).origin
+				records.append({"skeleton": skeleton, "index": index, "name": bone_name, "position": rest_position})
+				min_y = minf(min_y, rest_position.y)
+				max_y = maxf(max_y, rest_position.y)
+				max_x = maxf(max_x, absf(rest_position.x))
+				max_z = maxf(max_z, absf(rest_position.z))
+		for child in node.get_children():
+			pending.append(child)
+	# First use semantic names; otherwise classify generic rigs by their rest-pose shape.
+	for record in records:
+		var bone_name: String = record.name
+		var side := ""
+		if bone_name.contains("left") or bone_name.ends_with("_l") or bone_name.begins_with("l_"):
+			side = "left_"
+		elif bone_name.contains("right") or bone_name.ends_with("_r") or bone_name.begins_with("r_"):
+			side = "right_"
+		if side.is_empty():
+			continue
+		var key := "arm" if bone_name.contains("arm") else ("forearm" if bone_name.contains("forearm") else ("leg" if bone_name.contains("leg") or bone_name.contains("thigh") else ""))
+		if not key.is_empty():
+			_bone_groups[side + key].append([record.skeleton, int(record.index)])
+	if not records.is_empty() and _bone_groups["left_arm"].is_empty() and _bone_groups["right_arm"].is_empty():
+		var use_x := max_x >= max_z
+		var height := maxf(0.001, max_y - min_y)
+		var lateral_limit := maxf(max_x, max_z) * 0.12
+		for record in records:
+			var pos: Vector3 = record.position
+			var lateral := pos.x if use_x else pos.z
+			if absf(lateral) < lateral_limit:
+				continue
+			var side := "left_" if lateral < 0.0 else "right_"
+			if pos.y >= min_y + height * 0.52:
+				_bone_groups[side + "arm"].append([record.skeleton, int(record.index)])
+			elif pos.y <= min_y + height * 0.48:
+				_bone_groups[side + "leg"].append([record.skeleton, int(record.index)])
+
+
+func _animate_rig(delta: float, moving: bool) -> void:
+	if _has_walk_animation or _skeletons.is_empty():
+		return
+	_procedural_time += delta * (8.0 if moving else 2.0)
+	var stride := sin(_procedural_time) * (0.62 if moving else 0.025)
+	var swing := sin(_procedural_time + PI) * (0.48 if moving else 0.02)
+	_apply_bone_group("left_leg", stride)
+	_apply_bone_group("right_leg", -stride)
+	_apply_bone_group("left_arm", swing)
+	_apply_bone_group("right_arm", -swing)
+	if _attack_pose_time > 0.0:
+		_attack_pose_time = maxf(0.0, _attack_pose_time - delta)
+		var punch := sin((1.0 - _attack_pose_time / 0.38) * PI) * 1.6
+		_apply_bone_group("right_arm", -punch)
+		_apply_bone_group("right_forearm", -punch * 0.6)
+
+
+func _apply_bone_group(group_name: String, angle: float) -> void:
+	for entry in _bone_groups[group_name]:
+		var skeleton: Skeleton3D = entry[0]
+		var index: int = entry[1]
+		var key := skeleton.get_instance_id() * 100000 + index
+		var base: Quaternion = _bone_rest.get(key, Quaternion.IDENTITY)
+		skeleton.set_bone_pose_rotation(index, base * Quaternion(Vector3.RIGHT, angle))
 
 func _play_animation(wanted: String) -> void:
 	if _animation_player == null:
@@ -180,7 +272,8 @@ func _physics_process(delta: float) -> void:
 	offset.y = 0.0
 	var distance := offset.length()
 	var direction := offset.normalized() if distance > 0.01 else Vector3.ZERO
-	if distance > 2.15:
+	var is_moving := distance > 2.15
+	if is_moving:
 		velocity.x = direction.x * MOVE_SPEED
 		velocity.z = direction.z * MOVE_SPEED
 		_play_animation("walk")
@@ -194,6 +287,7 @@ func _physics_process(delta: float) -> void:
 			_attack_player(direction)
 	_apply_gravity(delta)
 	move_and_slide()
+	_animate_rig(delta, is_moving)
 
 func _apply_gravity(delta: float) -> void:
 	if not is_on_floor():
@@ -203,6 +297,7 @@ func _apply_gravity(delta: float) -> void:
 
 func _attack_player(direction: Vector3) -> void:
 	_attack_cooldown = 1.45
+	_attack_pose_time = 0.38
 	_play_animation("attack")
 	if _weapon_pivot != null:
 		var tween := create_tween()
