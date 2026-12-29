@@ -238,6 +238,39 @@ jobs:
                   if enemy.get_node_or_null("EnemyVisual") == null:
                       _fail(16, "An AI fighter has no imported GLB model: " + str(enemy.name))
                       return
+              var initial_enemy_positions: Dictionary = {}
+              for enemy in enemies:
+                  initial_enemy_positions[enemy.get_instance_id()] = enemy.global_position
+              await create_timer(2.0).timeout
+              var moving_enemies := 0
+              for enemy in enemies:
+                  if is_instance_valid(enemy) and initial_enemy_positions.has(enemy.get_instance_id()):
+                      if enemy.global_position.distance_to(initial_enemy_positions[enemy.get_instance_id()]) > 0.25:
+                          moving_enemies += 1
+              if moving_enemies == 0:
+                  _fail(21, "Enemy AI did not move toward the player.")
+                  return
+
+              var forward := -player.global_transform.basis.z.normalized()
+              var test_enemy: Node3D = enemies[0] as Node3D
+              test_enemy.global_position = player.global_position + forward * 2.4
+              var melee_health_before := float(test_enemy.get("health"))
+              player.call("_perform_melee_attack")
+              await process_frame
+              if float(test_enemy.get("health")) >= melee_health_before:
+                  _fail(22, "Player melee attack did not register a hit on an enemy.")
+                  return
+
+              test_enemy.global_position = player.global_position + forward * 5.5
+              var projectile_health_before := float(test_enemy.get("health"))
+              var test_projectile := load("res://CombatProjectile.gd").new() as Area3D
+              test_projectile.call("configure", player.global_position + Vector3.UP * 1.25 + forward * 0.9, forward, "blue", 19.0, Color(0.25, 0.75, 1.0), player)
+              scene.add_child(test_projectile)
+              await create_timer(0.65).timeout
+              if float(test_enemy.get("health")) >= projectile_health_before:
+                  _fail(23, "Energy projectile did not collide with and damage an enemy.")
+                  return
+
               var player_camera := player.get_node_or_null("CameraPivot/PlayerCamera") as Camera3D
               if player_camera == null:
                   _fail(17, "Player third-person combat camera is missing.")
