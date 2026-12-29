@@ -23,6 +23,7 @@ var _skeletons: Array[Skeleton3D] = []
 var _bone_rest: Dictionary = {}
 var _bone_groups := {"left_arm": [], "right_arm": [], "left_leg": [], "right_leg": [], "left_forearm": [], "right_forearm": []}
 var _has_walk_animation := false
+var _has_attack_animation := false
 var _procedural_time := 0.0
 var _attack_pose_time := 0.0
 
@@ -157,7 +158,8 @@ func _find_animation_player(root: Node) -> void:
 			var lowered := animation_name.to_lower()
 			if lowered.contains("walk") or lowered.contains("run"):
 				_has_walk_animation = true
-				break
+			if lowered.contains("attack") or lowered.contains("slash") or lowered.contains("swing") or lowered.contains("punch"):
+				_has_attack_animation = true
 
 
 func _collect_rig(root: Node) -> void:
@@ -214,7 +216,7 @@ func _collect_rig(root: Node) -> void:
 
 
 func _animate_rig(delta: float, moving: bool) -> void:
-	if _has_walk_animation or _skeletons.is_empty():
+	if (_has_walk_animation and (_has_attack_animation or _attack_pose_time <= 0.0)) or _skeletons.is_empty():
 		return
 	_procedural_time += delta * (8.0 if moving else 2.0)
 	var stride := sin(_procedural_time) * (0.62 if moving else 0.025)
@@ -256,6 +258,10 @@ func _play_animation(wanted: String) -> void:
 	if not chosen.is_empty() and chosen != _active_animation:
 		_active_animation = chosen
 		_animation_player.play(chosen)
+	elif chosen.is_empty() and wanted == "attack" and not _has_attack_animation:
+		_active_animation = ""
+		if _animation_player.is_playing():
+			_animation_player.stop()
 
 func _physics_process(delta: float) -> void:
 	if _dead:
