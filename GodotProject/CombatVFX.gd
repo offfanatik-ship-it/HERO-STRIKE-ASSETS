@@ -1,4 +1,5 @@
 extends RefCounted
+class_name CombatVFX
 ## Lightweight combat effects built from runtime meshes for mobile performance.
 
 static func spawn_slash(parent: Node3D, world_position: Vector3, direction: Vector3, tint: Color) -> Node3D:
