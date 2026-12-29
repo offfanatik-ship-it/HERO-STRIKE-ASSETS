@@ -202,6 +202,7 @@ jobs:
             build/character-rig-profile.json
             build/character-retarget-map.json
             build/rigged-characters/*.glb
+            build/character-audit/*.glb
             build/roster/roster-build-report.json
             source/cc0-animations/**/*.glb
             source/cc0-animations/**/LICENSE*
