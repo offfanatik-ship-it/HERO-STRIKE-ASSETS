@@ -146,6 +146,7 @@ jobs:
             build/character-rig-profile.json
             build/rigged-characters/*.glb
             build/roster/roster-build-report.json
+            source/cc0-animations/**/*.glb
             source/cc0-animations/**/LICENSE*
             source/cc0-animations/**/README*
           if-no-files-found: warn
