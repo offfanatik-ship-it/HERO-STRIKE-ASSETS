@@ -1,4 +1,5 @@
 name: Audit real character animation clips
+# Triggered after robust fallback skin-weight repair.
 on:
   push:
     branches: [combat-animations]
