@@ -360,5 +360,7 @@ func _die() -> void:
 	defeated.emit(self)
 	CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.0, Color(1.0, 0.42, 0.18), 1.4)
 	var tween := create_tween()
+	# Keep the defeated model visible long enough for its non-looping death clip.
+	tween.tween_interval(0.9)
 	tween.tween_property(self, "scale", Vector3(0.01, 0.01, 0.01), 0.22)
 	tween.tween_callback(Callable(self, "queue_free"))
