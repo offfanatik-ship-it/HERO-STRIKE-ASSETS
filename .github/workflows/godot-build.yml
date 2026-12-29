@@ -190,15 +190,14 @@ jobs:
               if not service.is_map_installed(map_info):
                   _fail(8, "Morthéa is not marked installed after download")
                   return
-              # Install the selected hero and four real opponent models before the
-              # scene starts, matching the game's mandatory cloud-resource contract.
+              # Install the complete eight-character roster before starting a 5v5 match.
               var settings := root.get_node_or_null("Settings")
               var character_service := root.get_node_or_null("CloudCharacterService")
               if settings == null or character_service == null:
                   _fail(24, "Settings or CloudCharacterService autoload is unavailable in combat smoke test.")
                   return
               settings.call("set_selected_character", "sung-jin-woo")
-              var combat_test_roster: Array[String] = ["sung-jin-woo", "saitama", "yuji-itadori", "meliodas", "gabimaru"]
+              var combat_test_roster: Array[String] = ["sung-jin-woo", "saitama", "yuji-itadori", "meliodas", "gabimaru", "ichigo", "albedo", "naruto"]
               for hero_id in combat_test_roster:
                   var hero_path: String = await character_service.call("ensure_character", hero_id)
                   if hero_path.is_empty() or not FileAccess.file_exists(hero_path):
@@ -231,13 +230,14 @@ jobs:
               if player.get_node_or_null("PlayerCharacter_sung-jin-woo") == null:
                   _fail(20, "Selected Sung Jin-Woo GLB was not attached to the player.")
                   return
-              for frame in range(1200):
-                  if get_nodes_in_group("combat_enemy").size() >= 4:
+              for frame in range(1800):
+                  if get_nodes_in_group("combat_enemy").size() >= 5 and get_nodes_in_group("combat_ally").size() >= 4:
                       break
                   await process_frame
               var enemies := get_nodes_in_group("combat_enemy")
-              if enemies.size() < 4:
-                  _fail(15, "CombatDirector did not spawn four real roster-based AI enemies.")
+              var allies := get_nodes_in_group("combat_ally")
+              if enemies.size() < 5 or allies.size() < 4:
+                  _fail(15, "CombatDirector did not assemble five enemies and four allied fighters for a complete 5v5.")
                   return
               for enemy in enemies:
                   if enemy.get_node_or_null("EnemyVisual") == null:
@@ -311,7 +311,7 @@ jobs:
                       _fail(12, "Failed to save cloud runtime screenshot: " + file_path)
                       return
                   print("CLOUD_MORTHEA_SCREENSHOT: ", file_path, " ", frame.get_size())
-              print("CLOUD_MORTHEA_COMBAT_SMOKE_OK: map PCK, player, four real roster GLBs, enemy AI director, player camera and battle screenshot.")
+              print("CLOUD_MORTHEA_5V5_COMBAT_SMOKE_OK: map PCK, all eight roster GLBs, player plus four allies, five enemy AI fighters, melee/projectile damage, player camera and full battle screenshot.")
               quit(0)
           GDSCRIPT
           xvfb-run -a "$GODOT_BIN" --path GodotProject --rendering-method gl_compatibility --audio-driver Dummy --script res://tools/MortheaCloudSmokeTest.gd
