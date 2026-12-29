@@ -28,7 +28,7 @@ jobs:
       - name: Build GLB and render turnaround views
         run: |
           mkdir -p build/naruto/renders
-          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/build_naruto_from_turnaround.py -- --out build/naruto/Naruto.glb --renders build/naruto/renders
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/blender/build_naruto.py -- --out build/naruto/Naruto.glb --renders build/naruto/renders
           test -s build/naruto/Naruto.glb
           test -s build/naruto/renders/FRONT.png
           test -s build/naruto/renders/SIDE.png
