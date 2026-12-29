@@ -8,6 +8,7 @@ on:
       - 'tools/audit_glb_animations.py'
       - 'tools/analyze_character_rigs.py'
       - 'tools/build_animation_retarget_map.py'
+      - 'tools/validate_animation_retarget.py'
       - 'tools/build_character_roster.py'
       - 'tools/export_character_glb.py'
       - 'tools/rig_unskinned_characters.py'
