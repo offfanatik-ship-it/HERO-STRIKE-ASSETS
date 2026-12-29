@@ -53,7 +53,7 @@ func _spawn_next_wave() -> void:
 		if hero_id != Settings.selected_character:
 			candidates.append(hero_id)
 	var active_ids: Array[String] = []
-	var rotation_index: int = (current_wave - 1) % maxi(1, candidates.size())
+	var rotation_index: int = (current_wave + 2) % maxi(1, candidates.size()) # overlap allies so all seven non-player roster members appear in the opening 5v5
 	for index in range(ENEMIES_PER_WAVE):
 		active_ids.append(candidates[(index + rotation_index) % candidates.size()])
 
