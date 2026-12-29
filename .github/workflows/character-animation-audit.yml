@@ -1,5 +1,10 @@
 name: Audit real character animation clips
 on:
+  push:
+    branches: [combat-animations]
+    paths:
+      - '.github/workflows/character-animation-audit.yml'
+      - 'tools/audit_glb_animations.py'
   workflow_dispatch:
 permissions:
   contents: read
