@@ -28,6 +28,7 @@ def action_curves(action):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--character",default="ichigo")
+    ap.add_argument("--animation",default="Idle_relaxed",help="Imported source animation/action name")
     ap.add_argument("--target",required=True)
     ap.add_argument("--motion",required=True)
     ap.add_argument("--mapping",required=True)
@@ -48,8 +49,8 @@ def main():
     skinned=[o for o in bpy.context.scene.objects if o.type=="MESH" and any(m.type=="ARMATURE" and m.object==arm for m in o.modifiers)]
     if not skinned: raise SystemExit("Target has no mesh bound to imported armature")
     bpy.ops.import_scene.gltf(filepath=a.motion)
-    action=next((x for x in bpy.data.actions if x.name.startswith("Idle_relaxed")),None)
-    if not action: raise SystemExit("Idle_relaxed action not imported")
+    action=next((x for x in bpy.data.actions if x.name.lower().startswith(a.animation.lower())),None)
+    if not action: raise SystemExit(f"Requested animation action not imported: {a.animation}")
     scene=bpy.context.scene
     animated={}
     for obj in scene.objects:
@@ -74,7 +75,8 @@ def main():
     target_rest_arm={tgt:bone.matrix_local.copy() for src,tgt,obj,bone in pairs}
     # Create a clean action on the target armature.
     arm.animation_data_create()
-    retarget_action=bpy.data.actions.new(f"{a.character}_Idle_relaxed_Retarget")
+    safe_animation=a.animation.replace(" ","_").replace("/","_")
+    retarget_action=bpy.data.actions.new(f"{a.character}_{safe_animation}_Retarget")
     arm.animation_data.action=retarget_action
     for pb in arm.pose.bones:
         pb.rotation_mode="QUATERNION"
@@ -116,7 +118,7 @@ def main():
         raise SystemExit("Retarget GLB export missing or implausibly small")
     report={
       "status":"retarget_export_created_requires_visual_and_runtime_pose_validation",
-      "blender":bpy.app.version_string,"target":a.character,"motion":"Idle_relaxed",
+      "blender":bpy.app.version_string,"target":a.character,"motion":a.animation,
       "source_motion_representation":"animated_node_transforms",
       "target_armature":arm.name,"target_bone_count":len(arm.data.bones),
       "skinned_mesh_count":len(skinned),"mapped_pairs":len(pairs),
@@ -130,7 +132,7 @@ def main():
     Path(a.report).parent.mkdir(parents=True,exist_ok=True)
     Path(a.report).write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps({k:report[k] for k in ("mapped_pairs","sampled_frames","peak_source_delta_radians","export_bytes")},indent=2))
-    print(f"{a.character.upper()}_RETARGET_GLB_EXPORTED")
+    print(f"{a.character.upper()}_{safe_animation.upper()}_RETARGET_GLB_EXPORTED")
     if sample_count<2 or peak_angle<1e-5:
         raise SystemExit("Retarget produced no meaningful animated rotation; refusing false success")
 if __name__=="__main__": main()
