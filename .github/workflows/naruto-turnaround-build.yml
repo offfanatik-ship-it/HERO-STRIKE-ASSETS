@@ -3,12 +3,12 @@ on:
   push:
     branches: [combat-animations]
     paths:
-      - 'tools/build_naruto_from_turnaround.py'
+      - 'tools/blender/build_naruto.py'
       - '.github/workflows/naruto-turnaround-build.yml'
       - 'GodotProject/shaders/naruto_toon.gdshader'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: naruto-turnaround-character-build
   cancel-in-progress: false
@@ -24,6 +24,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y blender libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+          blender --version | head -1
       - name: Build GLB and render turnaround views
         run: |
           mkdir -p build/naruto/renders
@@ -36,6 +37,22 @@ jobs:
           test -s build/naruto/renders/FACE.png
           file build/naruto/Naruto.glb
           ls -lh build/naruto/Naruto.glb build/naruto/renders/*.png
+      - name: Commit generated GLB to character assets (Git LFS)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p GodotProject/assets/characters/naruto
+          cp build/naruto/Naruto.glb GodotProject/assets/characters/naruto/naruto.glb
+          git lfs install
+          git lfs track 'GodotProject/assets/characters/naruto/*.glb'
+          git add .gitattributes GodotProject/assets/characters/naruto/naruto.glb
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'Build Naruto GLB character asset'
+            git push
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: Naruto-Godot48-GLB-and-turnaround-renders
