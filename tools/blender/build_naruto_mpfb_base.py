@@ -14,10 +14,10 @@ renders=out/"renders"
 renders.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
 # Load MPFB2 directly from its official source distribution (src/ is on sys.path).
-import mpfb
+mpfb = importlib.import_module("bl_ext.user_default.mpfb")
 mpfb.register()
-from mpfb.services.humanservice import HumanService
-from mpfb.entities.objectproperties import HumanObjectProperties
+HumanService = dyn("mpfb.services.humanservice", "HumanService")
+HumanObjectProperties = dyn("mpfb.entities.objectproperties", "HumanObjectProperties")
 human=HumanService.create_human()
 # Male macro target; retain natural human proportions as the true volumetric base.
 try:
