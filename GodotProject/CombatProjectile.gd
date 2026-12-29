@@ -71,8 +71,13 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if _spent or body == source:
 		return
-	var target_group := "combat_enemy" if owner_team == "blue" else "combat_player"
-	if body.is_in_group(target_group) and body.has_method("receive_damage"):
+	var target_groups: Array[String] = ["combat_enemy"] if owner_team == "blue" else ["combat_player", "combat_ally"]
+	var is_opponent := false
+	for group_name in target_groups:
+		if body.is_in_group(group_name):
+			is_opponent = true
+			break
+	if is_opponent and body.has_method("receive_damage"):
 		body.call("receive_damage", damage, source)
 		CombatVFX.spawn_impact(get_parent() as Node3D, global_position, tint, 0.8)
 		_despawn()
