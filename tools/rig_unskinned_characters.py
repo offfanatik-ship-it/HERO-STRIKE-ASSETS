@@ -24,9 +24,15 @@ if not src.is_file():
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=str(src))
-meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and len(o.data.vertices)]
+all_meshes = [o for o in bpy.context.scene.objects if o.type == "MESH" and len(o.data.vertices)]
+# Some character downloads contain a decorative display plinth and outline meshes.
+# They are scene props, not deforming body parts: keep them in the GLB as static
+# meshes and never include them in humanoid bounds or skin-weight generation.
+STATIC_PROP_TOKENS = ("platform", "outline", "ground", "floor", "stage", "plinth")
+meshes = [o for o in all_meshes if not any(token in o.name.lower() for token in STATIC_PROP_TOKENS)]
+static_meshes = [o for o in all_meshes if o not in meshes]
 if not meshes:
-    raise RuntimeError(f"No usable mesh geometry in {src.name}")
+    raise RuntimeError(f"No usable character mesh geometry in {src.name}; meshes={[o.name for o in all_meshes]}")
 
 points = [o.matrix_world @ Vector(corner) for o in meshes for corner in o.bound_box]
 lo = Vector((min(p.x for p in points), min(p.y for p in points), min(p.z for p in points)))
@@ -155,5 +161,5 @@ print("HUMANOID_RIG_PASS " + json.dumps({
     "source":src.name,"output":str(dst),"bones":len(bones),
     "meshes":len(meshes),"weighted_meshes":len(weighted),
     "weighted_vertices":sum(x["weighted_vertices"] for x in weighted),
-    "mesh_report":weighted
+    "mesh_report":weighted,"static_prop_meshes":[o.name for o in static_meshes]
 }, ensure_ascii=False), flush=True)
