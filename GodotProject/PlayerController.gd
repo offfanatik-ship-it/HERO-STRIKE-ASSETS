@@ -13,6 +13,19 @@ var _joystick: Control
 var _jump_button: Control
 var _crouch_button: Control
 var _fire_button: Control
+var _attack_button: Control
+var _skill_button: Control
+var _weapon_pivot: Node3D
+var _combat_hud: CanvasLayer
+var _health := 100.0
+var _max_health := 100.0
+var _combat_kills := 0
+var _attack_cooldown := 0.0
+var _skill_cooldown := 0.0
+var _fire_cooldown := 0.0
+var _attack_pose_time := 0.0
+var _action_animation_until := 0.0
+var _is_dead := false
 var _crouching := false
 var _fire_held := false
 var _camera_finger := -1
@@ -31,11 +44,13 @@ var _active_animation_name := ""
 
 func _ready() -> void:
     name = "Player"
+    add_to_group("combat_player")
     _add_collision()
     _add_camera()
     _add_touch_controls()
     _camera.current = true
     _add_fallback_visual()
+    _add_combat_hud()
     call_deferred("_finalize_spawn_on_ground")
     _load_cloud_character()
 
@@ -93,11 +108,15 @@ func _add_touch_controls() -> void:
     _jump_button = _create_action_button(safe_area, "jump", "ПРЫЖОК", Vector2(0.82, 0.70), Color(0.08, 0.38, 0.22, 0.92))
     _crouch_button = _create_action_button(safe_area, "crouch", "ПРИСЕСТЬ", Vector2(0.70, 0.84), Color(0.30, 0.22, 0.08, 0.92))
     _fire_button = _create_action_button(safe_area, "fire", "ОГОНЬ", Vector2(0.91, 0.86), Color(0.62, 0.10, 0.12, 0.96))
+    _attack_button = _create_combat_button(safe_area, "attack", "УДАР", Vector2(0.72, 0.57), 92.0, Color(0.72, 0.22, 0.12, 0.96))
+    _skill_button = _create_combat_button(safe_area, "skill", "СУПЕР", Vector2(0.86, 0.45), 96.0, Color(0.35, 0.18, 0.88, 0.97))
     _jump_button.action_pressed.connect(_on_action_pressed)
     _crouch_button.action_pressed.connect(_on_action_pressed)
     _crouch_button.action_released.connect(_on_action_released)
     _fire_button.action_pressed.connect(_on_action_pressed)
     _fire_button.action_released.connect(_on_action_released)
+    _attack_button.action_pressed.connect(_on_action_pressed)
+    _skill_button.action_pressed.connect(_on_action_pressed)
     var look_hint := Label.new()
     look_hint.name = "CameraLookHint"
     look_hint.text = "ПОВОРОТ КАМЕРЫ"
@@ -240,6 +259,7 @@ func _load_cloud_character() -> void:
         _fallback_visual = null
     _collect_rig(generated)
     _setup_embedded_animations(generated)
+    _setup_combat_weapon(character_id)
     _add_camera_follow_offset()
     print("HERO STRIKE: spawned selected character ", character_id, " from ", model_path)
 
@@ -408,6 +428,15 @@ func _add_camera_follow_offset() -> void:
     _camera.look_at(_camera_pivot.global_position, Vector3.UP)
 
 func _physics_process(delta: float) -> void:
+    _attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+    _skill_cooldown = maxf(0.0, _skill_cooldown - delta)
+    _fire_cooldown = maxf(0.0, _fire_cooldown - delta)
+    _action_animation_until = maxf(0.0, _action_animation_until - delta)
+    if _is_dead:
+        velocity = Vector3.ZERO
+        return
+    if _fire_held and _fire_cooldown <= 0.0:
+        _fire_energy_projectile()
     var input_vector: Vector2 = _joystick.call("get_value") if is_instance_valid(_joystick) else Vector2.ZERO
     var forward := -global_transform.basis.z
     var right := global_transform.basis.x
@@ -424,8 +453,11 @@ func _physics_process(delta: float) -> void:
         velocity.y = -0.15
     move_and_slide()
     _update_locomotion(delta, input_vector)
+    _update_combat_pose(delta)
 
 func _update_locomotion(delta: float, input_vector: Vector2) -> void:
+    if _action_animation_until > 0.0 and _animation_player != null and _animation_player.is_playing():
+        return
     if _has_embedded_locomotion:
         _play_embedded_locomotion()
         return
@@ -499,6 +531,8 @@ func _apply_control_layout(control: Control, key: String, fallback_position: Vec
     control.modulate.a = float(data.get("alpha", 0.9))
 
 func _on_action_pressed(action: String) -> void:
+    if _is_dead:
+        return
     match action:
         "jump":
             if is_on_floor():
@@ -507,6 +541,11 @@ func _on_action_pressed(action: String) -> void:
             _crouching = true
         "fire":
             _fire_held = true
+            _fire_energy_projectile()
+        "attack":
+            _perform_melee_attack()
+        "skill":
+            _perform_special_attack()
 
 func _on_action_released(action: String) -> void:
     match action:
@@ -516,7 +555,186 @@ func _on_action_released(action: String) -> void:
             _fire_held = false
 
 func _touch_over_action_button(screen_position: Vector2) -> bool:
-    for control in [_jump_button, _crouch_button, _fire_button]:
+    for control in [_jump_button, _crouch_button, _fire_button, _attack_button, _skill_button]:
         if is_instance_valid(control) and control.get_global_rect().has_point(screen_position):
             return true
     return false
+
+
+func _create_combat_button(parent: Control, key: String, title: String, anchor: Vector2, diameter: float, tint: Color) -> Control:
+    var button = preload("res://CircleActionButton.gd").new()
+    button.name = key.capitalize() + "Button"
+    button.action = key
+    button.caption = title
+    button.fill = tint
+    button.anchor_left = anchor.x
+    button.anchor_right = anchor.x
+    button.anchor_top = anchor.y
+    button.anchor_bottom = anchor.y
+    button.offset_left = -diameter * 0.5
+    button.offset_right = diameter * 0.5
+    button.offset_top = -diameter * 0.5
+    button.offset_bottom = diameter * 0.5
+    button.custom_minimum_size = Vector2(diameter, diameter)
+    button.mouse_filter = Control.MOUSE_FILTER_STOP
+    parent.add_child(button)
+    return button
+
+
+func _add_combat_hud() -> void:
+    _combat_hud = preload("res://CombatHUD.gd").new()
+    add_child(_combat_hud)
+    _combat_hud.update_health(_health, _max_health)
+    _combat_hud.update_objective(1, 0, _combat_kills)
+
+
+func _setup_combat_weapon(character_id: String) -> void:
+    if is_instance_valid(_weapon_pivot):
+        _weapon_pivot.queue_free()
+    _weapon_pivot = preload("res://CombatWeapon.gd").new()
+    _weapon_pivot.name = "HeroWeaponPivot"
+    _weapon_pivot.setup(character_id)
+    _weapon_pivot.position = Vector3(0.42, 1.02, -0.24)
+    _weapon_pivot.rotation_degrees = Vector3(8.0, -16.0, -42.0)
+    add_child(_weapon_pivot)
+
+
+func _perform_melee_attack() -> void:
+    if _is_dead or _attack_cooldown > 0.0:
+        return
+    _attack_cooldown = 0.62
+    _attack_pose_time = 0.42
+    _play_combat_animation("attack")
+    _swing_weapon()
+    var forward := -global_transform.basis.z.normalized()
+    var hit_count := 0
+    var candidates := get_tree().get_nodes_in_group("combat_enemy")
+    for candidate in candidates:
+        if not is_instance_valid(candidate) or not candidate.has_method("receive_damage"):
+            continue
+        var offset: Vector3 = candidate.global_position - global_position
+        var distance := offset.length()
+        var flat_offset := Vector3(offset.x, 0.0, offset.z)
+        if distance > 3.25 or flat_offset.length() < 0.01:
+            continue
+        if forward.dot(flat_offset.normalized()) < 0.12:
+            continue
+        candidate.call("receive_damage", 34.0, self)
+        hit_count += 1
+    var tint := _hero_energy_color()
+    CombatVFX.spawn_slash(get_parent() as Node3D, global_position + Vector3.UP * 1.08 + forward * 1.0, forward, tint)
+    if hit_count > 0:
+        CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.0 + forward * 1.4, tint, 0.7)
+
+
+func _fire_energy_projectile() -> void:
+    if _is_dead or _fire_cooldown > 0.0:
+        return
+    _fire_cooldown = 0.42
+    var forward := -global_transform.basis.z.normalized()
+    var projectile := preload("res://CombatProjectile.gd").new() as Area3D
+    projectile.call("configure", global_position + Vector3.UP * 1.25 + forward * 0.9, forward, "blue", 19.0, _hero_energy_color(), self)
+    get_parent().add_child(projectile)
+    _play_combat_animation("attack")
+    CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.25 + forward * 0.55, _hero_energy_color(), 0.45)
+
+
+func _perform_special_attack() -> void:
+    if _is_dead or _skill_cooldown > 0.0:
+        return
+    _skill_cooldown = 5.5
+    _attack_pose_time = 0.62
+    _play_combat_animation("special")
+    var tint := _hero_energy_color()
+    CombatVFX.spawn_ground_burst(get_parent() as Node3D, global_position, tint)
+    CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.2, tint, 1.65)
+    var hit_count := 0
+    for candidate in get_tree().get_nodes_in_group("combat_enemy"):
+        if not is_instance_valid(candidate) or not candidate.has_method("receive_damage"):
+            continue
+        if global_position.distance_to(candidate.global_position) <= 7.0:
+            candidate.call("receive_damage", 58.0, self)
+            hit_count += 1
+    show_combat_message("УДАР ПО ОБЛАСТИ  •  ПОПАДАНИЙ: %d" % hit_count, tint)
+
+
+func _swing_weapon() -> void:
+    if not is_instance_valid(_weapon_pivot):
+        return
+    var base_rotation := Vector3(deg_to_rad(8.0), deg_to_rad(-16.0), deg_to_rad(-42.0))
+    var tween := create_tween()
+    tween.tween_property(_weapon_pivot, "rotation", base_rotation + Vector3(0.45, 0.0, 2.0), 0.12)
+    tween.tween_property(_weapon_pivot, "rotation", base_rotation, 0.24)
+
+
+func _play_combat_animation(kind: String) -> void:
+    if _animation_player == null:
+        return
+    var chosen := ""
+    for animation_name in _animation_player.get_animation_list():
+        var lowered := animation_name.to_lower()
+        if kind == "attack" and (lowered.contains("attack") or lowered.contains("slash") or lowered.contains("swing") or lowered.contains("punch")):
+            chosen = animation_name
+            break
+        if kind == "special" and (lowered.contains("skill") or lowered.contains("special") or lowered.contains("magic") or lowered.contains("attack")):
+            chosen = animation_name
+            break
+    if not chosen.is_empty():
+        _active_animation_name = chosen
+        _action_animation_until = 0.62
+        _animation_player.play(chosen)
+
+
+func _update_combat_pose(delta: float) -> void:
+    if _attack_pose_time <= 0.0:
+        return
+    _attack_pose_time = maxf(0.0, _attack_pose_time - delta)
+    var duration := 0.62 if _action_animation_until > 0.0 else 0.42
+    var progress := 1.0 - clampf(_attack_pose_time / duration, 0.0, 1.0)
+    var swing := sin(progress * PI) * (1.7 if duration < 0.5 else 1.35)
+    _apply_bone_group("right_arm", -swing)
+    _apply_bone_group("right_forearm", -swing * 0.62)
+    if duration > 0.5:
+        _apply_bone_group("left_arm", swing * 0.55)
+
+
+func receive_damage(amount: float, _source: Node = null) -> void:
+    if _is_dead or amount <= 0.0:
+        return
+    _health = maxf(0.0, _health - amount)
+    if _combat_hud != null:
+        _combat_hud.update_health(_health, _max_health)
+    if _health <= 0.0:
+        _is_dead = true
+        _fire_held = false
+        show_combat_message("ТЫ ПОВЕРЖЕН", Color(1.0, 0.2, 0.18))
+
+
+func register_combat_kill() -> void:
+    _combat_kills += 1
+    if _combat_hud != null:
+        _combat_hud.update_objective(1, get_tree().get_nodes_in_group("combat_enemy").size(), _combat_kills)
+
+
+func update_battle_status(wave: int, enemies_alive: int, kills: int) -> void:
+    _combat_kills = kills
+    if _combat_hud != null:
+        _combat_hud.update_objective(wave, enemies_alive, kills)
+
+
+func show_combat_message(message: String, color: Color = Color(1.0, 0.88, 0.48)) -> void:
+    if _combat_hud != null:
+        _combat_hud.show_message(message, color)
+
+
+func _hero_energy_color() -> Color:
+    match Settings.selected_character:
+        "saitama": return Color(1.0, 0.56, 0.20)
+        "yuji-itadori": return Color(0.92, 0.18, 0.3)
+        "meliodas": return Color(0.25, 0.92, 0.5)
+        "gabimaru": return Color(1.0, 0.34, 0.16)
+        "ichigo": return Color(1.0, 0.38, 0.12)
+        "albedo": return Color(0.65, 0.82, 1.0)
+        "naruto": return Color(1.0, 0.62, 0.16)
+        "sung-jin-woo": return Color(0.48, 0.3, 1.0)
+        _: return Color(0.3, 0.78, 1.0)
