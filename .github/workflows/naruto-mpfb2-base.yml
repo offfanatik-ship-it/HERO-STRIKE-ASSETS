@@ -1,0 +1,62 @@
+name: MPFB2 Naruto volumetric base
+on:
+  push:
+    branches: [combat-animations]
+    paths:
+      - 'tools/blender/build_naruto_mpfb_base.py'
+      - '.github/workflows/naruto-mpfb2-base.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: naruto-mpfb2-base
+  cancel-in-progress: false
+jobs:
+  mpfb2-base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install Blender 4.5 headless
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 4 https://download.blender.org/release/Blender4.5/blender-4.5.6-linux-x64.tar.xz -o /tmp/blender.tar.xz
+          mkdir -p /opt/blender45
+          tar -xf /tmp/blender.tar.xz -C /opt/blender45 --strip-components=1
+          /opt/blender45/blender --version | head -3
+          echo '/opt/blender45' >> "$GITHUB_PATH"
+      - name: Download official MPFB2 v2.0.18 source
+        run: |
+          set -euxo pipefail
+          curl -fL --retry 4 https://api.github.com/repos/makehumancommunity/mpfb2/zipball/v2.0.18 -o /tmp/mpfb2.zip
+          mkdir -p /tmp/mpfb2
+          unzip -q /tmp/mpfb2.zip -d /tmp/mpfb2
+          MPFB_SRC="$(find /tmp/mpfb2 -type d -path '*/src/mpfb' -printf '%h\n' | head -1)"
+          test -n "$MPFB_SRC"
+          echo "MPFB_SRC=$MPFB_SRC" >> "$GITHUB_ENV"
+          test -f "$MPFB_SRC/mpfb/__init__.py"
+          echo "MPFB2_SOURCE_OK $MPFB_SRC"
+      - name: Install and register MPFB2 in Blender headless
+        run: |
+          set -euxo pipefail
+          MPFB_ROOT="$(dirname "$MPFB_SRC")"
+          blender --background --python-expr "import sys; sys.path.insert(0, r'$MPFB_ROOT'); import mpfb; mpfb.register(); print('MPFB2_REGISTERED', mpfb.VERSION)"
+      - name: Generate real MPFB2 male humanoid, rig and turnaround
+        env:
+          NARUTO_OUT: build/naruto/mpfb_base
+        run: |
+          set -euxo pipefail
+          mkdir -p build/naruto
+          MPFB_ROOT="$(dirname "$MPFB_SRC")"
+          PYTHONPATH="$MPFB_ROOT" blender --background --python tools/blender/build_naruto_mpfb_base.py
+          test -s build/naruto/mpfb_base/MPFB2_Male_Base.glb
+          for v in FRONT SIDE BACK THREE_QUARTER; do test -s "build/naruto/mpfb_base/renders/$v.png"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: MPFB2-Male-Volumetric-Base-and-Turnaround
+          path: build/naruto/mpfb_base/
+          if-no-files-found: warn
+          retention-days: 30
