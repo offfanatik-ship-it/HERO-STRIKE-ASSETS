@@ -244,25 +244,28 @@ func _apply_bone_group(group_name: String, angle: float) -> void:
 func _play_animation(wanted: String) -> void:
 	if _animation_player == null:
 		return
+	var aliases := {
+		"idle": ["idle", "stand", "breath"],
+		"walk": ["walk", "run", "sprint"],
+		"attack": ["attack", "slash", "swing", "punch", "strike"],
+		"hit": ["hit", "hurt", "damage", "react"],
+		"death": ["death", "die", "dead", "knockout"]
+	}
+	var tokens: Array = aliases.get(wanted, [wanted])
 	var chosen := ""
 	for animation_name in _animation_player.get_animation_list():
 		var lower := animation_name.to_lower()
-		if wanted == "walk" and (lower.contains("walk") or lower.contains("run")):
-			chosen = animation_name
-			break
-		if wanted == "idle" and (lower.contains("idle") or lower.contains("stand")):
-			chosen = animation_name
-			break
-		if wanted == "attack" and (lower.contains("attack") or lower.contains("slash") or lower.contains("swing") or lower.contains("punch")):
-			chosen = animation_name
+		for token in tokens:
+			if lower.contains(str(token)):
+				chosen = animation_name
+				break
+		if not chosen.is_empty():
 			break
 	if not chosen.is_empty() and chosen != _active_animation:
 		_active_animation = chosen
 		_animation_player.play(chosen)
-	elif chosen.is_empty() and wanted == "attack" and not _has_attack_animation:
-		_active_animation = ""
-		if _animation_player.is_playing():
-			_animation_player.stop()
+		if wanted == "death":
+			_animation_player.pause()
 
 func _physics_process(delta: float) -> void:
 	if _dead:
@@ -330,6 +333,8 @@ func receive_damage(amount: float, source: Node = null) -> void:
 	if _dead or amount <= 0.0:
 		return
 	health = maxf(0.0, health - amount)
+	if health > 0.0:
+		_play_animation("hit")
 	_update_health_bar()
 	var away := Vector3.FORWARD
 	if source is Node3D:
@@ -349,6 +354,7 @@ func _die() -> void:
 	if _dead:
 		return
 	_dead = true
+	_play_animation("death")
 	remove_from_group("combat_enemy")
 	defeated.emit(self)
 	CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.0, Color(1.0, 0.42, 0.18), 1.4)
