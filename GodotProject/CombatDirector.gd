@@ -1,5 +1,5 @@
 extends Node3D
-## Single-player combat director: four cloud-roster fighters per wave.
+## Five-versus-five combat director with four persistent allied roster fighters.
 
 const ENEMIES_PER_WAVE := 5
 const ALLIES_PER_TEAM := 4
@@ -13,6 +13,7 @@ var active_enemies := 0
 var total_kills := 0
 var _spawning := false
 var _allies_spawned := false
+var _spawned_ally_ids: Array[String] = []
 var active_allies := 0
 
 func setup(player_node: CharacterBody3D) -> void:
@@ -40,6 +41,12 @@ func _spawn_next_wave() -> void:
 
 	if not _allies_spawned:
 		await _spawn_allied_fighters()
+		if not _allies_spawned:
+			_spawning = false
+			push_error("Cannot start 5v5 battle: all four allied fighters did not load.")
+			if player.has_method("show_combat_message"):
+				player.call("show_combat_message", "НЕ УДАЛОСЬ ЗАГРУЗИТЬ СОЮЗНИКОВ", Color(1.0, 0.25, 0.2))
+			return
 
 	var candidates: Array[String] = []
 	for hero_id in ROSTER:
@@ -83,9 +90,11 @@ func _spawn_allied_fighters() -> void:
 	for hero_id in ROSTER:
 		if hero_id != Settings.selected_character:
 			ally_candidates.append(hero_id)
-	active_allies = 0
+	active_allies = get_tree().get_nodes_in_group("combat_ally").size()
 	for index in range(mini(ALLIES_PER_TEAM, ally_candidates.size())):
 		var hero_id := ally_candidates[index]
+		if _spawned_ally_ids.has(hero_id):
+			continue
 		var model_path: String = await CloudCharacterService.ensure_character(hero_id)
 		if model_path.is_empty():
 			push_error("Combat ally model is unavailable: " + hero_id)
@@ -95,9 +104,10 @@ func _spawn_allied_fighters() -> void:
 		add_child(ally)
 		ally.global_position = _find_ally_spawn_position(index)
 		ally.connect("defeated", _on_ally_defeated)
+		_spawned_ally_ids.append(hero_id)
 		active_allies += 1
 		await get_tree().process_frame
-	_allies_spawned = true
+	_allies_spawned = _spawned_ally_ids.size() == ALLIES_PER_TEAM
 	if player.has_method("show_combat_message"):
 		player.call("show_combat_message", "СОЮЗНИКИ: %d  •  ПРОТИВНИКИ: %d" % [active_allies + 1, ENEMIES_PER_WAVE], Color(0.35, 0.85, 1.0))
 
