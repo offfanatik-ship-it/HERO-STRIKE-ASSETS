@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/character-animation-audit.yml'
       - 'tools/audit_glb_animations.py'
+      - 'tools/analyze_character_rigs.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -80,6 +81,10 @@ jobs:
               shutil.copy2(model, out / f"{character_id}.glb")
           print("Prepared all 8 original/prepared GLBs for animation audit")
           PY
+      - name: Analyze character skeleton and mesh rig readiness
+        run: |
+          set -euo pipefail
+          python3 tools/analyze_character_rigs.py --characters-dir build/character-audit --output build/character-rig-profile.json
       - name: Download CC0 humanoid animation library
         run: |
           set -euo pipefail
@@ -98,6 +103,7 @@ jobs:
           name: HERO-STRIKE-CHARACTER-ANIMATION-AUDIT
           path: |
             build/character-animation-audit.json
+            build/character-rig-profile.json
             build/roster/roster-build-report.json
             source/cc0-animations/**/LICENSE*
             source/cc0-animations/**/README*
