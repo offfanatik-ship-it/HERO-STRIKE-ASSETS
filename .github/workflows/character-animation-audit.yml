@@ -1,5 +1,5 @@
 name: Audit real character animation clips
-# Triggered after robust fallback skin-weight repair.
+# Triggered after robust fallback skin-weight repair and retarget probe fixes.
 on:
   push:
     branches: [combat-animations]
