@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Inspect Blender's imported GLB animation and target rig before retargeting."""
-import argparse, json
+import argparse, json, sys
 from pathlib import Path
 import bpy
 
@@ -24,7 +24,10 @@ def main():
     ap.add_argument("--target",required=True)
     ap.add_argument("--motion",required=True)
     ap.add_argument("--output",required=True)
-    a=ap.parse_args()
+    argv=sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if not argv:
+        raise SystemExit("Blender did not forward script arguments after '--': " + repr(sys.argv))
+    a=ap.parse_args(argv)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     before=set(o.name for o in bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=a.target)
