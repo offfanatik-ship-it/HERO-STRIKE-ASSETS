@@ -137,6 +137,7 @@ jobs:
             character-source-extraction.json
             GodotProject/Assets/Characters/Imported/conversion-report.json
             GodotProject/Assets/Characters/Imported/naruto-rebuild-report.json
+            artifacts/naruto-control/*.png
             GodotProject/Assets/Characters/Variants/variants-report.json
             cloud/characters/manifest.json
             /tmp/character-import.log
