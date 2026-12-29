@@ -37,15 +37,33 @@ def displacement(a, b):
     total = 0.0
     count = 0
     peak = 0.0
+    per_mesh = {}
     for name in set(a) & set(b):
         aa, bb = a[name], b[name]
+        mesh_total = 0.0
+        mesh_count = 0
+        mesh_peak = 0.0
         for i in range(0, min(len(aa), len(bb)), 3):
             dx,dy,dz = bb[i]-aa[i], bb[i+1]-aa[i+1], bb[i+2]-aa[i+2]
             d2 = dx*dx+dy*dy+dz*dz
             total += d2
             count += 1
-            peak = max(peak, math.sqrt(d2))
-    return {"rms": math.sqrt(total/max(1,count)), "peak": peak, "points": count}
+            mesh_total += d2
+            mesh_count += 1
+            distance = math.sqrt(d2)
+            peak = max(peak, distance)
+            mesh_peak = max(mesh_peak, distance)
+        per_mesh[name] = {
+            "rms": math.sqrt(mesh_total/max(1, mesh_count)),
+            "peak": mesh_peak,
+            "points": mesh_count,
+        }
+    return {
+        "rms": math.sqrt(total/max(1,count)),
+        "peak": peak,
+        "points": count,
+        "per_mesh": per_mesh,
+    }
 
 def main():
     a=args_after_dash()
@@ -134,9 +152,15 @@ def main():
     # Retargeting must not explode or scatter a character. A non-zero displacement
     # alone is insufficient: the previous audit accepted detached mesh fragments.
     if peak_rms > 0.15 or peak_vertex > 1.0:
+        mesh_peaks = {}
+        for metric in metrics.values():
+            for mesh_name, mesh_metric in metric.get("per_mesh", {}).items():
+                mesh_peaks[mesh_name] = max(mesh_peaks.get(mesh_name, 0.0), mesh_metric["peak"])
+        worst_mesh = max(mesh_peaks, key=mesh_peaks.get) if mesh_peaks else "unknown"
         raise SystemExit(
             f"{a.character}: deformation is outside safe visual bounds "
-            f"(peak_rms={peak_rms:.6f}, peak_vertex={peak_vertex:.6f}); "
+            f"(peak_rms={peak_rms:.6f}, peak_vertex={peak_vertex:.6f}, "
+            f"worst_mesh={worst_mesh}, mesh_peak={mesh_peaks.get(worst_mesh, 0.0):.6f}); "
             "rejecting retarget instead of reporting a false pass"
         )
     report={
