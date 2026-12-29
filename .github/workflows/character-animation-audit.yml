@@ -193,6 +193,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/build_animation_retarget_map.py --profile build/character-rig-profile.json --output build/character-retarget-map.json
+      - name: Validate retarget map hierarchy and rest-pose data
+        run: |
+          set -euo pipefail
+          python3 tools/validate_animation_retarget.py --profile build/character-rig-profile.json --mapping build/character-retarget-map.json --output build/character-retarget-validation.json
       - name: Upload animation audit
         uses: actions/upload-artifact@v4
         with:
@@ -201,6 +205,7 @@ jobs:
             build/character-animation-audit.json
             build/character-rig-profile.json
             build/character-retarget-map.json
+            build/character-retarget-validation.json
             build/rigged-characters/*.glb
             build/character-audit/*.glb
             build/roster/roster-build-report.json
