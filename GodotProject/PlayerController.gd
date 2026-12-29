@@ -458,7 +458,7 @@ func _physics_process(delta: float) -> void:
     _update_combat_pose(delta)
 
 func _update_locomotion(delta: float, input_vector: Vector2) -> void:
-    if _action_animation_until > 0.0 and _animation_player != null and _animation_player.is_playing():
+    if _action_animation_until > 0.0:
         return
     if _has_embedded_locomotion:
         _play_embedded_locomotion()
@@ -693,6 +693,12 @@ func _play_combat_animation(kind: String) -> void:
         _active_animation_name = chosen
         _action_animation_until = 0.62
         _animation_player.play(chosen)
+    else:
+        # Stop any idle/walk clip briefly so the procedural sword/fist pose can take over.
+        _action_animation_until = 0.62 if kind == "special" else 0.42
+        _active_animation_name = ""
+        if _animation_player.is_playing():
+            _animation_player.stop()
 
 
 func _update_combat_pose(delta: float) -> void:
