@@ -239,13 +239,16 @@ jobs:
               if enemies.size() < 5 or allies.size() < 4:
                   _fail(15, "CombatDirector did not assemble five enemies and four allied fighters for a complete 5v5.")
                   return
-              for enemy in enemies:
-                  if enemy.get_node_or_null("EnemyVisual") == null:
-                      _fail(16, "An AI fighter has no imported GLB model: " + str(enemy.name))
+              for fighter in enemies + allies:
+                  if fighter.get_node_or_null("EnemyVisual") == null:
+                      _fail(16, "A team fighter has no imported GLB model: " + str(fighter.name))
                       return
               var initial_enemy_positions: Dictionary = {}
+              var initial_ally_positions: Dictionary = {}
               for enemy in enemies:
                   initial_enemy_positions[enemy.get_instance_id()] = enemy.global_position
+              for ally in allies:
+                  initial_ally_positions[ally.get_instance_id()] = ally.global_position
               await create_timer(2.0).timeout
               var moving_enemies := 0
               for enemy in enemies:
@@ -253,7 +256,15 @@ jobs:
                       if enemy.global_position.distance_to(initial_enemy_positions[enemy.get_instance_id()]) > 0.25:
                           moving_enemies += 1
               if moving_enemies == 0:
-                  _fail(21, "Enemy AI did not move toward the player.")
+                  _fail(21, "Enemy AI did not move toward the player team.")
+                  return
+              var moving_allies := 0
+              for ally in allies:
+                  if is_instance_valid(ally) and initial_ally_positions.has(ally.get_instance_id()):
+                      if ally.global_position.distance_to(initial_ally_positions[ally.get_instance_id()]) > 0.25:
+                          moving_allies += 1
+              if moving_allies == 0:
+                  _fail(25, "Allied AI did not move toward the enemy team.")
                   return
 
               var forward := -player.global_transform.basis.z.normalized()
