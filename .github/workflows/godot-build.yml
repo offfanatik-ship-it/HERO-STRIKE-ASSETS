@@ -190,6 +190,15 @@ jobs:
               if not service.is_map_installed(map_info):
                   _fail(8, "Morthéa is not marked installed after download")
                   return
+              # Install the selected hero and four real opponent models before the
+              # scene starts, matching the game's mandatory cloud-resource contract.
+              Settings.set_selected_character("sung-jin-woo")
+              var combat_test_roster: Array[String] = ["sung-jin-woo", "saitama", "yuji-itadori", "meliodas", "gabimaru"]
+              for hero_id in combat_test_roster:
+                  var hero_path: String = await CloudCharacterService.ensure_character(hero_id)
+                  if hero_path.is_empty() or not FileAccess.file_exists(hero_path):
+                      _fail(19, "Combat smoke test could not install real hero GLB: " + hero_id)
+                      return
               if not service.launch_installed_map("morthea"):
                   _fail(9, "CloudMapService could not mount and launch original Morthéa scene")
                   return
@@ -209,6 +218,13 @@ jobs:
               var director := scene.get_node_or_null("CombatDirector")
               if director == null:
                   _fail(14, "CombatDirector was not attached to original Morthéa PCK launch")
+                  return
+              for frame in range(600):
+                  if player.get_node_or_null("PlayerCharacter_sung-jin-woo") != null:
+                      break
+                  await process_frame
+              if player.get_node_or_null("PlayerCharacter_sung-jin-woo") == null:
+                  _fail(20, "Selected Sung Jin-Woo GLB was not attached to the player.")
                   return
               for frame in range(1200):
                   if get_nodes_in_group("combat_enemy").size() >= 4:
