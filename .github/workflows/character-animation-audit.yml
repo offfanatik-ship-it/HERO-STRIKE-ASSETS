@@ -1,6 +1,7 @@
 name: Audit real character animation clips
 # Triggered after robust fallback skin-weight repair and retarget probe fixes.
 # Visual validation samples Blender mesh collections by explicit indices (no bpy_prop_collection slicing).
+# Ensure Blender 5.x validation initializes a World datablock before setting its color.
 on:
   push:
     branches: [combat-animations]
