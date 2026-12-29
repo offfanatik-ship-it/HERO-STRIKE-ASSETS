@@ -88,6 +88,36 @@ try:
 except Exception as exc:
     raise RuntimeError(f"Automatic skin weighting failed for {src.name}: {exc}") from exc
 
+# Blender's heat solver can fail on disconnected, thin, or overlapping parts.
+# For those meshes, fall back to deterministic nearest-bone segment weights so
+# every vertex is still deformable and the GLB exporter can emit a valid skin.
+def point_segment_distance(point, a, b):
+    ab = b - a
+    denom = ab.length_squared
+    if denom < 1e-12:
+        return (point - a).length
+    t = max(0.0, min(1.0, (point - a).dot(ab) / denom))
+    return (point - (a + t * ab)).length
+
+for obj in meshes:
+    has_weights = any(v.groups for v in obj.data.vertices)
+    if has_weights:
+        continue
+    for group in list(obj.vertex_groups):
+        obj.vertex_groups.remove(group)
+    groups_by_name = {name: obj.vertex_groups.new(name=name) for name in bones}
+    bone_segments = [
+        (b.name, rig.matrix_world @ b.head_local, rig.matrix_world @ b.tail_local)
+        for b in rig.data.bones if b.use_deform
+    ]
+    for vertex in obj.data.vertices:
+        world_point = obj.matrix_world @ vertex.co
+        nearest_name = min(
+            bone_segments,
+            key=lambda item: point_segment_distance(world_point, item[1], item[2])
+        )[0]
+        groups_by_name[nearest_name].add([vertex.index], 1.0, "REPLACE")
+
 weighted = []
 for obj in meshes:
     groups = [g for g in obj.vertex_groups if g.name in bones]
