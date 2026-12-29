@@ -2,7 +2,7 @@ name: Godot Android APK and Web build (1080p startup — validation fix)
 
 on:
   push:
-    branches: [main, hero-strike-cloud-site, cloud-roster-eight, combat-gameplay]
+    branches: [main, hero-strike-cloud-site, cloud-roster-eight, combat-gameplay, combat-animations]
     paths:
       - "GodotProject/**"
       - "tools/validate_godot_project.py"
