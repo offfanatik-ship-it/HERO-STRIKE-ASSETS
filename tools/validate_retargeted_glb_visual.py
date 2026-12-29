@@ -8,6 +8,7 @@ from mathutils import Vector
 def args_after_dash():
     argv = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     ap = argparse.ArgumentParser()
+    ap.add_argument("--character", default="ichigo")
     ap.add_argument("--input", required=True)
     ap.add_argument("--out-dir", required=True)
     return ap.parse_args(argv)
@@ -57,7 +58,7 @@ def main():
     if len(armatures)!=1 or not meshes:
         raise SystemExit(f"Expected one armature and skinned meshes; armatures={len(armatures)} skinned_meshes={len(meshes)}")
     arm=armatures[0]
-    actions=[x for x in bpy.data.actions if "Ichigo_Idle_relaxed_Retarget" in x.name]
+    actions=[x for x in bpy.data.actions if f"{a.character}_Idle_relaxed_Retarget" in x.name]
     if not actions:
         actions=list(bpy.data.actions)
     if not actions:
@@ -122,7 +123,7 @@ def main():
     renders=[]
     for frame in (start,middle,end):
         scene.frame_set(frame); bpy.context.view_layer.update()
-        path=out/f"ichigo-pose-{frame:04d}.png"
+        path=out/f"{a.character}-pose-{frame:04d}.png"
         scene.render.filepath=str(path)
         bpy.ops.render.render(write_still=True)
         if not path.is_file() or path.stat().st_size<1000:
@@ -138,10 +139,10 @@ def main():
       "vertex_displacement":metrics,
       "renders":renders
     }
-    (out/"ichigo-visual-validation.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+    (out/f"{a.character}-visual-validation.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
     print(json.dumps(report,indent=2))
     if max(v["rms"] for v in metrics.values()) < 1e-5:
-        raise SystemExit("Retargeted animation does not measurably deform the skinned mesh")
+        raise SystemExit(f"{a.character}: retargeted animation does not measurably deform the skinned mesh")
 
 if __name__=="__main__":
     main()
