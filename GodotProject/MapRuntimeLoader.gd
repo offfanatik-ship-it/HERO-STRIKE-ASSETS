@@ -453,6 +453,14 @@ func build_map(map_directory: String) -> Node3D:
 	player.position = player_spawn.position
 	player.quaternion = player_spawn.quaternion
 	map_root.add_child(player)
+
+	# Launch a real battle loop on the active runtime map: roster-based AI enemies,
+	# melee attacks, projectiles, health and wave progression.
+	var combat_director := preload("res://CombatDirector.gd").new() as Node3D
+	combat_director.name = "CombatDirector"
+	combat_director.call("setup", player)
+	map_root.add_child(combat_director)
+
 	var base_collision_shapes := int(map_root.get_meta("model_placement_count", 0)) + int(map_root.get_meta("voxbox_chunk_count", 0))
 	map_root.set_meta("external_fallback_collision_shapes", maxi(0, collision_shape_count - base_collision_shapes))
 	map_root.set_meta("static_collision_shapes", collision_shape_count)
