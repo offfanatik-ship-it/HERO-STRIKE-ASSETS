@@ -1,16 +1,19 @@
 extends Node3D
 ## Single-player combat director: four cloud-roster fighters per wave.
 
-const ENEMIES_PER_WAVE := 4
+const ENEMIES_PER_WAVE := 5
+const ALLIES_PER_TEAM := 4
 const MAX_WAVES := 3
 const ROSTER := ["saitama", "yuji-itadori", "meliodas", "gabimaru", "ichigo", "albedo", "naruto", "sung-jin-woo"]
-const SPAWN_ANGLES := [45.0, 135.0, 225.0, 315.0]
+const SPAWN_ANGLES := [18.0, 90.0, 162.0, 234.0, 306.0]
 
 var player: CharacterBody3D
 var current_wave := 0
 var active_enemies := 0
 var total_kills := 0
 var _spawning := false
+var _allies_spawned := false
+var active_allies := 0
 
 func setup(player_node: CharacterBody3D) -> void:
 	player = player_node
@@ -35,13 +38,16 @@ func _spawn_next_wave() -> void:
 	if player.has_method("show_combat_message"):
 		player.call("show_combat_message", "ВОЛНА %d  •  ПРИГОТОВЬСЯ" % current_wave, Color(1.0, 0.78, 0.28))
 
+	if not _allies_spawned:
+		await _spawn_allied_fighters()
+
 	var candidates: Array[String] = []
 	for hero_id in ROSTER:
 		if hero_id != Settings.selected_character:
 			candidates.append(hero_id)
 	var active_ids: Array[String] = []
 	var rotation_index: int = (current_wave - 1) % maxi(1, candidates.size())
-	for index in range(mini(ENEMIES_PER_WAVE, candidates.size())):
+	for index in range(ENEMIES_PER_WAVE):
 		active_ids.append(candidates[(index + rotation_index) % candidates.size()])
 
 	active_enemies = 0
@@ -67,6 +73,51 @@ func _spawn_next_wave() -> void:
 	if active_enemies <= 0:
 		if player.has_method("show_combat_message"):
 			player.call("show_combat_message", "ПРОТИВНИКИ НЕ ЗАГРУЗИЛИСЬ", Color(1.0, 0.25, 0.2))
+
+	# Five opponents face the player team; allies persist across waves.
+
+func _spawn_allied_fighters() -> void:
+	if not is_instance_valid(player):
+		return
+	var ally_candidates: Array[String] = []
+	for hero_id in ROSTER:
+		if hero_id != Settings.selected_character:
+			ally_candidates.append(hero_id)
+	active_allies = 0
+	for index in range(mini(ALLIES_PER_TEAM, ally_candidates.size())):
+		var hero_id := ally_candidates[index]
+		var model_path: String = await CloudCharacterService.ensure_character(hero_id)
+		if model_path.is_empty():
+			push_error("Combat ally model is unavailable: " + hero_id)
+			continue
+		var ally := preload("res://CombatEnemy.gd").new() as CharacterBody3D
+		ally.call("setup", hero_id, model_path, player, "ally")
+		add_child(ally)
+		ally.global_position = _find_ally_spawn_position(index)
+		ally.connect("defeated", _on_ally_defeated)
+		active_allies += 1
+		await get_tree().process_frame
+	_allies_spawned = true
+	if player.has_method("show_combat_message"):
+		player.call("show_combat_message", "СОЮЗНИКИ: %d  •  ПРОТИВНИКИ: %d" % [active_allies + 1, ENEMIES_PER_WAVE], Color(0.35, 0.85, 1.0))
+
+func _find_ally_spawn_position(index: int) -> Vector3:
+	var angle := deg_to_rad(float(index) * 90.0 + 45.0)
+	var offset := Vector3(cos(angle), 0.0, sin(angle)) * 3.8
+	var desired := player.global_position + offset
+	var query := PhysicsRayQueryParameters3D.create(desired + Vector3.UP * 28.0, desired - Vector3.UP * 100.0)
+	query.exclude = [player.get_rid()]
+	query.collide_with_areas = false
+	query.collide_with_bodies = true
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		return hit.position + Vector3.UP * 0.12
+	return Vector3(desired.x, player.global_position.y, desired.z)
+
+func _on_ally_defeated(_ally: Node) -> void:
+	active_allies = maxi(0, active_allies - 1)
+	if is_instance_valid(player) and player.has_method("show_combat_message"):
+		player.call("show_combat_message", "СОЮЗНИК ПОВЕРЖЕН  •  ОСТАЛОСЬ: %d" % active_allies, Color(1.0, 0.62, 0.28))
 
 func _find_spawn_position(index: int) -> Vector3:
 	var angle := deg_to_rad(SPAWN_ANGLES[index % SPAWN_ANGLES.size()])
