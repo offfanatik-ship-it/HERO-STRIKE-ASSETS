@@ -1,7 +1,7 @@
 name: Inspect Sung Jin-Woo skeleton hierarchy
 on:
   push:
-    branches: [hero-strike-cloud-site]
+    branches: [hero-strike-cloud-site, combat-animations]
     paths:
       - ".github/workflows/inspect-sung-jin-woo-hierarchy.yml"
   workflow_dispatch:
