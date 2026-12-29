@@ -2,7 +2,7 @@ name: Godot Android APK and Web build (1080p startup — validation fix)
 
 on:
   push:
-    branches: [main, hero-strike-cloud-site, cloud-roster-eight]
+    branches: [main, hero-strike-cloud-site, cloud-roster-eight, combat-gameplay]
     paths:
       - "GodotProject/**"
       - "tools/validate_godot_project.py"
@@ -108,6 +108,12 @@ jobs:
         run: |
           set -euo pipefail
           "$GODOT_BIN" --headless --path GodotProject --editor --quit
+
+      - name: Run combat runtime smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$GODOT_BIN" --headless --path GodotProject --audio-driver Dummy --script res://tests/test_combat_system.gd
 
       - name: Smoke test cloud Morthéa download, install and PCK mount
         shell: bash
