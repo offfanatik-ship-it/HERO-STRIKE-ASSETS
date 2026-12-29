@@ -355,6 +355,13 @@ func _safe_relative_path(path: String) -> bool:
 	return true
 
 
+func _attach_combat_director(scene: Node3D, player: CharacterBody3D) -> void:
+	var director := preload("res://CombatDirector.gd").new() as Node3D
+	director.name = "CombatDirector"
+	director.call("setup", player)
+	scene.add_child(director)
+
+
 func _create_player_for_scene(scene: Node3D) -> CharacterBody3D:
 	var player := preload("res://PlayerController.gd").new() as CharacterBody3D
 	var spawn := _find_player_spawn(scene)
@@ -496,6 +503,7 @@ func launch_installed_map(map_id: String) -> bool:
 		# receive the same playable controller/HUD as runtime-generated maps.
 		var original_player := _create_player_for_scene(original_scene)
 		original_scene.add_child(original_player)
+		_attach_combat_director(original_scene, original_player)
 		var previous_original_scene := get_tree().current_scene
 		get_tree().root.add_child(original_scene)
 		get_tree().current_scene = original_scene
@@ -532,6 +540,7 @@ func launch_installed_map(map_id: String) -> bool:
 		return false
 	var player := _create_player_for_scene(gameplay_scene)
 	gameplay_scene.add_child(player)
+	_attach_combat_director(gameplay_scene, player)
 	var previous_scene := get_tree().current_scene
 	get_tree().root.add_child(gameplay_scene)
 	get_tree().current_scene = gameplay_scene
