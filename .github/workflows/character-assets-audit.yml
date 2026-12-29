@@ -2,13 +2,14 @@ name: Character source asset audit
 
 on:
   push:
-    branches: [main]
+    branches: [main, naruto-anime-rebuild]
     paths:
       - "GodotProject/Assets/Characters/Incoming/**"
       - "SourceAssets/CharacterArchives/**"
       - "tools/audit_character_assets.py"
       - "tools/prepare_character_sources.py"
       - "tools/convert_fbx_to_glb.py"
+      - "tools/rebuild_naruto_anime.py"
       - "tools/build_character_variants.py"
       - "tools/generate_character_manifest.py"
       - "tools/verify_cloud_character_urls.py"
@@ -59,6 +60,13 @@ jobs:
           find GodotProject/Assets/Characters/Imported -maxdepth 1 -type f -name '*.glb' -printf '%p %s bytes\\n'
           test -s GodotProject/Assets/Characters/Imported/albedo.glb
           test -s GodotProject/Assets/Characters/Imported/naruto.glb
+
+      - name: Rebuild Naruto from source mesh with humanoid skin and 12 clips
+        run: |
+          set -euo pipefail
+          "$BLENDER_BIN" --background --factory-startup --python tools/rebuild_naruto_anime.py
+          test -s GodotProject/Assets/Characters/Imported/naruto.glb
+          test -s GodotProject/Assets/Characters/Imported/naruto-rebuild-report.json
 
       - name: Build LOW, MEDIUM and ULTRA variants for all seven available rigged models
         run: |
@@ -128,6 +136,7 @@ jobs:
             character-assets-audit.json
             character-source-extraction.json
             GodotProject/Assets/Characters/Imported/conversion-report.json
+            GodotProject/Assets/Characters/Imported/naruto-rebuild-report.json
             GodotProject/Assets/Characters/Variants/variants-report.json
             cloud/characters/manifest.json
             /tmp/character-import.log
