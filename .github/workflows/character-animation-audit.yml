@@ -7,6 +7,7 @@ on:
       - '.github/workflows/character-animation-audit.yml'
       - 'tools/audit_glb_animations.py'
       - 'tools/analyze_character_rigs.py'
+      - 'tools/build_animation_retarget_map.py'
       - 'tools/build_character_roster.py'
       - 'tools/export_character_glb.py'
       - 'tools/rig_unskinned_characters.py'
@@ -45,7 +46,7 @@ jobs:
           echo "INSTALL_PHASE complete $(date -u +%FT%TZ)"
       - name: Download original eight-character sources
         env:
-          DROPBOX_SKINS_URL: "https://www.dropbox.com/scl/fo/8or5zeav0b63vzxk6zzsk/ADQcClREARmEjNgWyUWyJeQ?rlkey=6qbzq8pctpv54nmccu0amwnfz&dl=1"
+          DROPBOX_SKINS_URL: "https://www.dropbox.com/scl/fo/8or5zeav0b63vzxk6zzsk/ADQcClREARmEjNgWyUWyJeQ?rlkey=6qbz8pctpv54nmccu0amwnfz&dl=1"
         run: |
           set -euo pipefail
           mkdir -p source/characters
@@ -137,6 +138,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/audit_glb_animations.py --characters-dir build/character-audit --animation-dir source/cc0-animations --output build/character-animation-audit.json
+      - name: Build conservative per-character retarget mapping candidates
+        run: |
+          set -euo pipefail
+          python3 tools/build_animation_retarget_map.py --profile build/character-rig-profile.json --output build/character-retarget-map.json
       - name: Upload animation audit
         uses: actions/upload-artifact@v4
         with:
@@ -144,6 +149,7 @@ jobs:
           path: |
             build/character-animation-audit.json
             build/character-rig-profile.json
+            build/character-retarget-map.json
             build/rigged-characters/*.glb
             build/roster/roster-build-report.json
             source/cc0-animations/**/*.glb
