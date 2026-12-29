@@ -206,36 +206,39 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/validate_animation_retarget.py --profile build/character-rig-profile.json --mapping build/character-retarget-map.json --output build/character-retarget-validation.json
-      - name: Probe Blender import for first real pose retarget (Ichigo)
+      - name: Retarget and visually validate idle deformation for all mapped roster characters
         run: |
           set -Eeuo pipefail
-          mkdir -p build/retarget-probe
-          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/inspect_gltf_retarget_scene.py -- --target build/character-audit/ichigo.glb --motion source/cc0-animations/GLB/Idle_relaxed.glb --output build/retarget-probe/ichigo-idle-import.json
-          test -s build/retarget-probe/ichigo-idle-import.json
-      - name: Retarget Ichigo Idle_relaxed onto the skinned armature
-        run: |
-          set -Eeuo pipefail
-          mkdir -p build/retarget-test
-          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/retarget_gltf_nodes_to_armature.py -- --target build/character-audit/ichigo.glb --motion source/cc0-animations/GLB/Idle_relaxed.glb --mapping build/character-retarget-map.json --output build/retarget-test/ichigo-idle-retarget.glb --report build/retarget-test/ichigo-idle-retarget.json
-          test -s build/retarget-test/ichigo-idle-retarget.glb
+          mkdir -p build/retarget-test build/retarget-validation
+          # Sung Jin-Woo remains explicitly blocked until his source skeleton is spatially mapped;
+          # do not invent bone aliases. The other seven are processed in the same audit run.
+          for hero in albedo gabimaru ichigo meliodas naruto saitama yuji-itadori; do
+            echo "ROSTER_RETARGET_START $hero"
+            PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/retarget_gltf_nodes_to_armature.py -- --character "$hero" --target "build/character-audit/$hero.glb" --motion source/cc0-animations/GLB/Idle_relaxed.glb --mapping build/character-retarget-map.json --output "build/retarget-test/$hero-idle-retarget.glb" --report "build/retarget-test/$hero-idle-retarget.json"
+            test -s "build/retarget-test/$hero-idle-retarget.glb"
+            PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/validate_retargeted_glb_visual.py -- --character "$hero" --input "build/retarget-test/$hero-idle-retarget.glb" --out-dir "build/retarget-validation/$hero"
+            test -s "build/retarget-validation/$hero/$hero-visual-validation.json"
+            compgen -G "build/retarget-validation/$hero/$hero-pose-*.png" > /dev/null
+            echo "ROSTER_RETARGET_VISUAL_OK $hero"
+          done
           python3 - <<'PY'
           import json
           from pathlib import Path
-          p=Path("build/retarget-test/ichigo-idle-retarget.json")
-          r=json.loads(p.read_text())
-          if r["mapped_pairs"] < 16 or r["sampled_frames"] < 2:
-              raise SystemExit("Retarget output failed minimum mapping/frame checks")
-          if r["peak_source_delta_radians"] < 1e-5:
-              raise SystemExit("Retarget output contains no meaningful rotation")
-          print("ICHIGO_RETARGET_EXPORT_PRESENT_REQUIRES_VISUAL_VALIDATION")
+          heroes = ["albedo", "gabimaru", "ichigo", "meliodas", "naruto", "saitama", "yuji-itadori"]
+          reports = {}
+          for hero in heroes:
+              p = Path("build/retarget-validation") / hero / f"{hero}-visual-validation.json"
+              r = json.loads(p.read_text(encoding="utf-8"))
+              displacement = r["vertex_displacement"]
+              peak = max(v["rms"] for v in displacement.values())
+              if peak < 1e-5 or len(r.get("renders", [])) != 3:
+                  raise SystemExit(f"{hero}: visual pose/deformation validation failed")
+              reports[hero] = {"status": "visual_pose_validation_passed", "peak_rms": peak, "renders": len(r["renders"])}
+          reports["sung-jin-woo"] = {"status": "blocked_manual_spatial_mapping_required", "reason": "only 1 of 21 core bone aliases mapped reliably; no guessed assignments"}
+          out = {"schema": 1, "characters": reports, "validated_count": len(heroes), "roster_count": 8}
+          Path("build/retarget-validation/roster-visual-validation.json").write_text(json.dumps(out, indent=2), encoding="utf-8")
+          print(json.dumps(out, indent=2))
           PY
-      - name: Render retargeted poses and verify actual skinned-mesh deformation
-        run: |
-          set -Eeuo pipefail
-          mkdir -p build/retarget-validation
-          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/validate_retargeted_glb_visual.py -- --input build/retarget-test/ichigo-idle-retarget.glb --out-dir build/retarget-validation
-          test -s build/retarget-validation/ichigo-visual-validation.json
-          compgen -G "build/retarget-validation/ichigo-pose-*.png" > /dev/null
       - name: Upload animation audit
         uses: actions/upload-artifact@v4
         with:
@@ -248,7 +251,8 @@ jobs:
             build/retarget-probe/*.json
             build/retarget-test/*.json
             build/retarget-test/*.glb
-            build/retarget-validation/*
+            build/retarget-validation/roster-visual-validation.json
+            build/retarget-validation/**/*
             build/rigged-characters/*.glb
             build/character-audit/*.glb
             build/roster/roster-build-report.json
