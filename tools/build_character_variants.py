@@ -241,7 +241,31 @@ for character, source in SOURCES.items():
         if rigged["armatures"] == 0 or rigged["bones"] < 15:
             raise RuntimeError(f"{character}: automatic humanoid rig generation failed")
         rig_objects = [obj for obj in bpy.context.scene.objects if obj.type == "ARMATURE"]
-        ensure_basic_animation_clips(rig_objects[0])
+        if character == "naruto":
+            # Preserve the 12 authored Naruto clips instead of replacing them with
+            # the generic three-clip fallback used for unanimated source models.
+            armature = rig_objects[0]
+            armature.animation_data_create()
+            animation_data = armature.animation_data
+            for track in list(animation_data.nla_tracks):
+                if track.name.startswith("HS_"):
+                    animation_data.nla_tracks.remove(track)
+            required = ["HS_Idle", "HS_Walk", "HS_Run", "HS_Jump", "HS_Landing",
+                        "HS_Attack", "HS_Combo", "HS_Special", "HS_Block",
+                        "HS_Dodge", "HS_Hit", "HS_Death"]
+            for clip_name in required:
+                action = bpy.data.actions.get(clip_name)
+                if action is None:
+                    raise RuntimeError(f"Naruto is missing required animation action: {clip_name}")
+                track = animation_data.nla_tracks.new()
+                track.name = clip_name
+                strip = track.strips.new(clip_name, 1, action)
+                strip.blend_type = "REPLACE"
+                strip.action_frame_start = action.frame_range[0]
+                strip.action_frame_end = action.frame_range[1]
+            animation_data.action = None
+        else:
+            ensure_basic_animation_clips(rig_objects[0])
         skipped = simplify_meshes(ratio)
         resize_textures(texture_limit)
         after = model_stats()
