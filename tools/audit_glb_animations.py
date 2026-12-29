@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit embedded skeletal animation clips in HERO STRIKE GLB sources and CC0 motion pack."""
+"""Audit embedded skeletal animation clips in HERO STRIKE GLB sources and CC0 motion pack. (Roster manifest input.)"""
 from __future__ import annotations
 import argparse, json, zipfile
 from pathlib import Path
