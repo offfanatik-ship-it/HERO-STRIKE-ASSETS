@@ -71,7 +71,7 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if _spent or body == source:
 		return
-	var target_groups: Array[String] = ["combat_enemy"] if owner_team == "blue" else ["combat_player", "combat_ally"]
+	var target_groups: Array = ["combat_enemy"] if owner_team == "blue" else ["combat_player", "combat_ally"]
 	var is_opponent := false
 	for group_name in target_groups:
 		if body.is_in_group(group_name):
