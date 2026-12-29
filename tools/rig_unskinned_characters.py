@@ -119,6 +119,18 @@ for obj in meshes:
             if normalized >= 0.015:
                 groups_by_name[name].add([vertex.index], normalized, "REPLACE")
 
+# Attach the generated deform rig to every mesh. Vertex groups alone are not a skin:
+# without an Armature modifier Blender exports meshes with weights but no skin binding,
+# and the retargeter rejects them as unbound.
+for obj in meshes:
+    armature_modifiers = [m for m in obj.modifiers if m.type == "ARMATURE"]
+    if armature_modifiers:
+        for modifier in armature_modifiers:
+            modifier.object = rig
+    else:
+        modifier = obj.modifiers.new(name="HERO_STRIKE_Armature", type="ARMATURE")
+        modifier.object = rig
+
 weighted = []
 for obj in meshes:
     groups = [g for g in obj.vertex_groups if g.name in bones]
