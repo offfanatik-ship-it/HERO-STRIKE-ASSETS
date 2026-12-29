@@ -124,6 +124,7 @@ var _quality_option: OptionButton
 var _hd_install_button: Button
 var _hd_status_label: Label
 var _character_panel: PanelContainer
+var _character_background: TextureRect
 
 
 func _ready() -> void:
@@ -694,6 +695,18 @@ func _on_fps_selected(index: int, option: OptionButton) -> void:
 
 
 func _build_character_selection_panel() -> void:
+	# The final main-menu buttons are baked into menu_bg_final.png. Replace the
+	# complete artwork layer with the clean background while selecting a hero.
+	_character_background = TextureRect.new()
+	_character_background.name = "CharacterSelectionBackground"
+	_character_background.texture = load("res://UI/Backgrounds/menu_bg_raw.png") as Texture2D
+	_character_background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_character_background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_character_background.stretch_mode = TextureRect.STRETCH_SCALE
+	_character_background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_character_background)
+	move_child(_character_background, 0)
+	_character_background.hide()
 	_character_panel = preload("res://CharacterSelectionPanel.gd").new()
 	_character_panel.confirmed.connect(_on_character_confirmed)
 	_character_panel.back_requested.connect(_on_character_back)
@@ -705,6 +718,9 @@ func _build_character_selection_panel() -> void:
 func _on_character_back() -> void:
 	if _character_panel != null:
 		_character_panel.hide()
+	if is_instance_valid(_character_background):
+		_character_background.hide()
+	_artwork_area.show()
 	for button in _main_buttons:
 		button.hide()
 	_maps_panel.show()
@@ -714,7 +730,9 @@ func _on_map_selected(map_id: String) -> void:
 	if _startup_loading:
 		return
 	Settings.set_selected_map(map_id)
-	# Hide all main-menu artwork hit areas while the character picker is active.
+	_artwork_area.hide()
+	if is_instance_valid(_character_background):
+		_character_background.show()
 	for button in _main_buttons:
 		button.hide()
 	_maps_panel.hide()
