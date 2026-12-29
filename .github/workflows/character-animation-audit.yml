@@ -61,7 +61,25 @@ jobs:
           set -euo pipefail
           python3 tools/build_character_roster.py --source-root source/characters --output-dir build/roster
           mkdir -p build/character-audit
-          cp build/roster/sources/*.glb build/character-audit/
+          python3 - <<'PY'
+          import json, shutil
+          from pathlib import Path
+          report = json.loads(Path("build/roster/roster-build-report.json").read_text(encoding="utf-8"))
+          source_root = Path("source/characters")
+          roster_root = Path("build/roster")
+          out = Path("build/character-audit")
+          out.mkdir(parents=True, exist_ok=True)
+          entries = report.get("roster", {})
+          if len(entries) != 8:
+              raise SystemExit(f"Expected 8 roster entries, got {len(entries)}")
+          for character_id, entry in sorted(entries.items()):
+              prepared = entry.get("prepared_glb", "original-glb")
+              model = source_root / entry["source"] if prepared == "original-glb" else roster_root / prepared
+              if not model.is_file():
+                  raise SystemExit(f"Prepared model missing for {character_id}: {model}")
+              shutil.copy2(model, out / f"{character_id}.glb")
+          print("Prepared all 8 original/prepared GLBs for animation audit")
+          PY
       - name: Download CC0 humanoid animation library
         run: |
           set -euo pipefail
