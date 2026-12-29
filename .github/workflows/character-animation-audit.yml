@@ -1,5 +1,6 @@
 name: Audit real character animation clips
 # Triggered after robust fallback skin-weight repair and retarget probe fixes.
+# Visual validation uses integer-safe vertex sampling for Blender mesh collections.
 on:
   push:
     branches: [combat-animations]
