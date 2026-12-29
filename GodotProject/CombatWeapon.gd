@@ -1,4 +1,5 @@
 extends Node3D
+class_name CombatWeapon
 ## Runtime-crafted lightweight weapon silhouettes, tinted per fighter.
 
 var character_id := ""
