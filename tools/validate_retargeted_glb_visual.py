@@ -113,6 +113,10 @@ def main():
     scene.render.resolution_x=720; scene.render.resolution_y=720; scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG"
     scene.render.film_transparent=False
+    # Empty factory scenes may have no World datablock in Blender 5.x.
+    # Create one before assigning the neutral background color.
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("RetargetValidationWorld")
     scene.world.color=(0.055,0.055,0.055)
     scene.view_settings.view_transform="Standard"
     renders=[]
