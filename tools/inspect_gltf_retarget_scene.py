@@ -19,6 +19,28 @@ def describe(label, before):
         rows.append(row)
     return rows
 
+def action_curves(action):
+    """Support legacy Actions (Blender <=4.3) and layered Actions (Blender >=4.4)."""
+    legacy = getattr(action, "fcurves", None)
+    if legacy is not None:
+        return list(legacy)
+    curves=[]
+    seen=set()
+    for layer in getattr(action, "layers", []):
+        for strip in getattr(layer, "strips", []):
+            for slot in getattr(action, "slots", []):
+                try:
+                    bag=strip.channelbag(slot)
+                except (TypeError, RuntimeError, AttributeError):
+                    bag=None
+                if bag is None:
+                    continue
+                for fc in getattr(bag, "fcurves", []):
+                    key=(fc.data_path,fc.array_index,fc.group.name if fc.group else "")
+                    if key not in seen:
+                        seen.add(key); curves.append(fc)
+    return curves
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--target",required=True)
@@ -38,10 +60,12 @@ def main():
     actions=[]
     for action in bpy.data.actions:
         curves=[]
-        for fc in action.fcurves:
+        for fc in action_curves(action):
             curves.append({"data_path":fc.data_path,"array_index":fc.array_index,
                            "keyframes":len(fc.keyframe_points)})
-        actions.append({"name":action.name,"fcurves":len(curves),"curves":curves[:24]})
+        actions.append({"name":action.name,"fcurves":len(curves),"curves":curves[:24],
+                        "layers":len(getattr(action,"layers",[])),
+                        "slots":len(getattr(action,"slots",[]))})
     report={"blender":bpy.app.version_string,"target_file":a.target,"motion_file":a.motion,
             "target_objects":target,"motion_objects":motion,"actions":actions,
             "summary":{"target_armatures":sum(x["type"]=="ARMATURE" for x in target),
