@@ -21,7 +21,10 @@ def evaluated_vertices(meshes, depsgraph):
             # Deterministic sampling bounds memory while retaining broad body coverage.
             step = max(1, int(len(mesh.vertices) // 2500))
             coords = []
-            for v in mesh.vertices[::step]:
+            # Blender's bpy_prop_collection does not support Python slice steps;
+            # index the collection explicitly for version-independent sampling.
+            for index in range(0, len(mesh.vertices), step):
+                v = mesh.vertices[index]
                 p = ev.matrix_world @ v.co
                 coords.extend((p.x, p.y, p.z))
             result[obj.name] = coords
@@ -81,7 +84,11 @@ def main():
     points=[]
     for obj in meshes:
         ev=obj.evaluated_get(depsgraph); me=ev.to_mesh()
-        points.extend([ev.matrix_world @ v.co for v in me.vertices[::max(1,int(len(me.vertices)//1000))]])
+        point_step = max(1, int(len(me.vertices) // 1000))
+        points.extend(
+            ev.matrix_world @ me.vertices[index].co
+            for index in range(0, len(me.vertices), point_step)
+        )
         ev.to_mesh_clear()
     if not points: raise SystemExit("No evaluated mesh vertices available for render")
     lo=Vector((min(p.x for p in points),min(p.y for p in points),min(p.z for p in points)))
