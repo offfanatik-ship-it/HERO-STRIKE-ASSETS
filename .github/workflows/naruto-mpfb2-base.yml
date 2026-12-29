@@ -41,7 +41,7 @@ jobs:
       - name: Install and register MPFB2 in Blender headless
         run: |
           set -euxo pipefail
-          MPFB_ROOT="$(dirname "$MPFB_SRC")"
+          MPFB_ROOT="$MPFB_SRC"
           blender --background --python-expr "import sys; sys.path.insert(0, r'$MPFB_ROOT'); import mpfb; mpfb.register(); print('MPFB2_REGISTERED', mpfb.VERSION)"
       - name: Generate real MPFB2 male humanoid, rig and turnaround
         env:
@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euxo pipefail
           mkdir -p build/naruto
-          MPFB_ROOT="$(dirname "$MPFB_SRC")"
+          MPFB_ROOT="$MPFB_SRC"
           PYTHONPATH="$MPFB_ROOT" blender --background --python tools/blender/build_naruto_mpfb_base.py
           test -s build/naruto/mpfb_base/MPFB2_Male_Base.glb
           for v in FRONT SIDE BACK THREE_QUARTER; do test -s "build/naruto/mpfb_base/renders/$v.png"; done
