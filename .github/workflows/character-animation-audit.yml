@@ -11,6 +11,7 @@ on:
       - 'tools/validate_animation_retarget.py'
       - 'tools/inspect_gltf_retarget_scene.py'
       - 'tools/retarget_gltf_nodes_to_armature.py'
+      - 'tools/validate_retargeted_glb_visual.py'
       - 'tools/build_character_roster.py'
       - 'tools/export_character_glb.py'
       - 'tools/rig_unskinned_characters.py'
@@ -223,6 +224,13 @@ jobs:
               raise SystemExit("Retarget output contains no meaningful rotation")
           print("ICHIGO_RETARGET_EXPORT_PRESENT_REQUIRES_VISUAL_VALIDATION")
           PY
+      - name: Render retargeted poses and verify actual skinned-mesh deformation
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/retarget-validation
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/validate_retargeted_glb_visual.py -- --input build/retarget-test/ichigo-idle-retarget.glb --out-dir build/retarget-validation
+          test -s build/retarget-validation/ichigo-visual-validation.json
+          test -s build/retarget-validation/ichigo-pose-*.png
       - name: Upload animation audit
         uses: actions/upload-artifact@v4
         with:
@@ -235,6 +243,7 @@ jobs:
             build/retarget-probe/*.json
             build/retarget-test/*.json
             build/retarget-test/*.glb
+            build/retarget-validation/*
             build/rigged-characters/*.glb
             build/character-audit/*.glb
             build/roster/roster-build-report.json
