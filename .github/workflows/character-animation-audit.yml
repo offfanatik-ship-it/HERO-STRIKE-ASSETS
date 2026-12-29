@@ -1,0 +1,82 @@
+name: Audit real character animation clips
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hero-strike-character-animation-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout animation work branch
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install cloud conversion tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y python3-pil python3-numpy blender
+          npm install --global @gltf-transform/cli@4.2.1
+          blender --background --python-expr "import bpy; print('BLENDER_READY', bpy.app.version_string)"
+      - name: Download original eight-character sources
+        env:
+          DROPBOX_SKINS_URL: "https://www.dropbox.com/scl/fo/8or5zeav0b63vzxk6zzsk/ADQcClREARmEjNgWyUWyJeQ?rlkey=6qbzq8pctpv54nmccu0amwnfz&dl=1"
+        run: |
+          set -euo pipefail
+          mkdir -p source/characters
+          curl --fail --location --retry 4 --retry-delay 4 --connect-timeout 30 --max-time 2400 "$DROPBOX_SKINS_URL" -o /tmp/skins.zip
+          python3 - <<'PY'
+          import zipfile
+          from pathlib import Path, PurePosixPath
+          root=Path("source/characters")
+          with zipfile.ZipFile("/tmp/skins.zip") as z:
+              bad=z.testzip()
+              if bad: raise SystemExit(f"ZIP CRC failure: {bad}")
+              for item in z.infolist():
+                  name=item.filename.replace("\\","/")
+                  if name in ("", "/", "./"): continue
+                  rel=PurePosixPath(name)
+                  if rel.is_absolute() or ".." in rel.parts: raise SystemExit(f"Unsafe path: {name}")
+                  target=root.joinpath(*rel.parts)
+                  if item.is_dir(): target.mkdir(parents=True,exist_ok=True)
+                  else:
+                      target.parent.mkdir(parents=True,exist_ok=True)
+                      with z.open(item) as src,target.open("wb") as dst:
+                          while chunk:=src.read(8*1024*1024): dst.write(chunk)
+          PY
+          curl --fail --location --retry 4 --max-time 1800 'https://www.dropbox.com/scl/fi/3kru765peub7if0y88bjt/fanatik-Off-arise_solo_leveling.glb?rlkey=mjol5qao9fjq6ixv7900bvpof&dl=1' -o source/characters/fanatik-Off-arise_solo_leveling.glb
+          test "$(stat -c%s source/characters/fanatik-Off-arise_solo_leveling.glb)" -eq 129129836
+          echo "0a8b5d4c34c9f6dfa0e2f785b5f568f52d1f9eaa32b04daad90512edcb0a4ae9  source/characters/fanatik-Off-arise_solo_leveling.glb" | sha256sum --check
+      - name: Build prepared roster GLBs preserving source rigs
+        run: |
+          set -euo pipefail
+          python3 tools/build_character_roster.py --source-root source/characters --output-dir build/roster
+          mkdir -p build/character-audit
+          cp build/roster/sources/*.glb build/character-audit/
+      - name: Download CC0 humanoid animation library
+        run: |
+          set -euo pipefail
+          mkdir -p source/cc0-animations
+          curl --fail --location --retry 4 'https://github.com/Kinemiq/free-game-animations/releases/download/v1.0/KinemIQ_Free_Animations_CC0_GLB.zip' -o /tmp/cc0-animations.zip
+          unzip -tq /tmp/cc0-animations.zip
+          unzip -q /tmp/cc0-animations.zip -d source/cc0-animations
+          find source/cc0-animations -type f | sort | head -80
+      - name: Audit skeletons and embedded keyframed clips
+        run: |
+          set -euo pipefail
+          python3 tools/audit_glb_animations.py --characters-dir build/character-audit --animation-dir source/cc0-animations --output build/character-animation-audit.json
+      - name: Upload animation audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: HERO-STRIKE-CHARACTER-ANIMATION-AUDIT
+          path: |
+            build/character-animation-audit.json
+            build/roster/roster-build-report.json
+            source/cc0-animations/**/LICENSE*
+            source/cc0-animations/**/README*
+          if-no-files-found: warn
+          retention-days: 30
