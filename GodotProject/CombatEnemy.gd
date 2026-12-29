@@ -13,6 +13,7 @@ var target: CharacterBody3D
 var health := MAX_HEALTH
 var _dead := false
 var _attack_cooldown := 1.1
+var _ranged_cooldown := 2.4
 var _animation_player: AnimationPlayer
 var _active_animation := ""
 var _visual_root: Node3D
@@ -267,6 +268,7 @@ func _physics_process(delta: float) -> void:
 	if _dead:
 		return
 	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	_ranged_cooldown = maxf(0.0, _ranged_cooldown - delta)
 	if target == null or not is_instance_valid(target) or bool(target.get("_is_dead")):
 		velocity.x = move_toward(velocity.x, 0.0, MOVE_SPEED * delta)
 		velocity.z = move_toward(velocity.z, 0.0, MOVE_SPEED * delta)
@@ -279,6 +281,8 @@ func _physics_process(delta: float) -> void:
 	var distance := offset.length()
 	var direction := offset.normalized() if distance > 0.01 else Vector3.ZERO
 	var is_moving := distance > 2.15
+	if distance > 5.5 and _ranged_cooldown <= 0.0:
+		_fire_energy_bolt(direction)
 	if is_moving:
 		velocity.x = direction.x * MOVE_SPEED
 		velocity.z = direction.z * MOVE_SPEED
@@ -301,6 +305,14 @@ func _apply_gravity(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 	else:
 		velocity.y = -0.12
+
+func _fire_energy_bolt(direction: Vector3) -> void:
+	_ranged_cooldown = 3.8
+	var bolt := preload("res://CombatProjectile.gd").new() as Area3D
+	bolt.call("configure", global_position + Vector3.UP * 1.18 + direction * 0.9, direction, "red", 8.0, Color(1.0, 0.18, 0.24), self)
+	get_parent().add_child(bolt)
+	CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.18 + direction * 0.65, Color(1.0, 0.2, 0.25), 0.4)
+
 
 func _attack_player(direction: Vector3) -> void:
 	_attack_cooldown = 1.45
