@@ -547,6 +547,7 @@ func _on_action_pressed(action: String) -> void:
         "jump":
             if is_on_floor():
                 velocity.y = 7.0
+                _play_combat_animation("jump")
         "crouch":
             _crouching = true
         "fire":
@@ -680,26 +681,40 @@ func _swing_weapon() -> void:
 func _play_combat_animation(kind: String) -> void:
     if _animation_player == null:
         return
+    var aliases := {
+        "idle": ["idle", "stand", "breath"],
+        "walk": ["walk", "locomotion"],
+        "run": ["run", "sprint", "jog"],
+        "jump": ["jump", "leap", "takeoff"],
+        "attack": ["attack", "slash", "swing", "punch", "strike", "light"],
+        "combo": ["combo", "chain", "finisher", "heavy", "attack"],
+        "special": ["skill", "special", "magic", "ultimate", "attack"],
+        "block": ["block", "guard", "defend", "parry"],
+        "dodge": ["dodge", "evade", "roll", "dash"],
+        "hit": ["hit", "hurt", "damage", "react"],
+        "death": ["death", "die", "dead", "knockout"]
+    }
+    var tokens: Array = aliases.get(kind, [kind])
     var chosen := ""
     for animation_name in _animation_player.get_animation_list():
         var lowered := animation_name.to_lower()
-        if kind == "attack" and (lowered.contains("attack") or lowered.contains("slash") or lowered.contains("swing") or lowered.contains("punch")):
-            chosen = animation_name
-            break
-        if kind == "special" and (lowered.contains("skill") or lowered.contains("special") or lowered.contains("magic") or lowered.contains("attack")):
-            chosen = animation_name
+        for token in tokens:
+            if lowered.contains(str(token)):
+                chosen = animation_name
+                break
+        if not chosen.is_empty():
             break
     if not chosen.is_empty():
         _active_animation_name = chosen
-        _action_animation_until = 0.62
+        _action_animation_until = 0.85 if kind in ["special", "combo", "death"] else 0.48
         _animation_player.play(chosen)
-    else:
-        # Stop any idle/walk clip briefly so the procedural sword/fist pose can take over.
-        _action_animation_until = 0.62 if kind == "special" else 0.42
+        if kind == "death":
+            _animation_player.pause()
+    elif kind in ["attack", "combo", "special", "block", "dodge", "hit", "death", "jump"]:
+        _action_animation_until = 0.85 if kind in ["special", "combo", "death"] else 0.48
         _active_animation_name = ""
         if _animation_player.is_playing():
             _animation_player.stop()
-
 
 func _update_combat_pose(delta: float) -> void:
     if _attack_pose_time <= 0.0:
@@ -723,7 +738,10 @@ func receive_damage(amount: float, _source: Node = null) -> void:
     if _health <= 0.0:
         _is_dead = true
         _fire_held = false
+        _play_combat_animation("death")
         show_combat_message("ТЫ ПОВЕРЖЕН", Color(1.0, 0.2, 0.18))
+    else:
+        _play_combat_animation("hit")
 
 
 func register_combat_kill() -> void:
