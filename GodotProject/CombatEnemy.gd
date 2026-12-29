@@ -312,7 +312,7 @@ func _physics_process(delta: float) -> void:
 	_animate_rig(delta, is_moving)
 
 func _find_combat_target() -> CharacterBody3D:
-	var groups: Array[String] = ["combat_enemy"] if faction == "ally" else ["combat_player", "combat_ally"]
+	var groups: Array = ["combat_enemy"] if faction == "ally" else ["combat_player", "combat_ally"]
 	var nearest: CharacterBody3D = null
 	var nearest_distance := INF
 	for group_name in groups:
