@@ -182,6 +182,49 @@ for name,fn,end,loop in clips:
 bpy.context.scene.render.fps=FPS
 bpy.context.scene.frame_end=37
 
+# Render review angles from the actual source-derived mesh (not an illustration).
+RENDERS.mkdir(parents=True,exist_ok=True)
+scene=bpy.context.scene
+scene.render.engine="BLENDER_EEVEE_NEXT"
+scene.render.resolution_x=900
+scene.render.resolution_y=1200
+scene.render.resolution_percentage=100
+scene.render.image_settings.file_format="PNG"
+scene.render.film_transparent=False
+scene.world.color=(0.12,0.12,0.12)
+target=Vector((cx,cy,z(.52)))
+def aim(obj, point):
+    obj.rotation_euler=(Vector(point)-obj.location).to_track_quat("-Z","Y").to_euler()
+def camera(name, loc, target_point, scale):
+    data=bpy.data.cameras.new(name); data.type="ORTHO"; data.ortho_scale=scale
+    obj=bpy.data.objects.new(name,data); scene.collection.objects.link(obj)
+    obj.location=loc; aim(obj,target_point); return obj
+def area_light(name,loc,power,size):
+    data=bpy.data.lights.new(name,"AREA"); data.energy=power; data.shape="DISK"; data.size=size
+    obj=bpy.data.objects.new(name,data); scene.collection.objects.link(obj); obj.location=loc; aim(obj,target)
+for name,loc,power,size_l in [
+    ("Key", (cx-size.x*1.6,cy-size.z*1.8,z(.95)+size.z),1800,5),
+    ("Fill",(cx+size.x*1.8,cy-size.z,z(.65)+size.z*.6),900,4),
+    ("Rim",(cx,cy+size.z*1.8,z(.85)+size.z),1500,3)]:
+    area_light(name,loc,power,size_l)
+views=[
+ ("FRONT",(cx,cy-size.z*3,z(.52)),target,size.z*1.35,1),
+ ("SIDE",(cx+size.z*3,cy,z(.52)),target,size.z*1.35,1),
+ ("BACK",(cx,cy+size.z*3,z(.52)),target,size.z*1.35,1),
+ ("THREE_QUARTER",(cx-size.z*2,cy-size.z*2,z(.52)),target,size.z*1.35,1),
+ ("FACE",(cx,cy-size.z*2,z(.91)),Vector((cx,cy,z(.90))),size.z*.48,1),
+]
+for name,loc,tgt,scale,frame in views:
+    scene.frame_set(frame)
+    cam=camera("Review_"+name,loc,tgt,scale); scene.camera=cam
+    scene.render.filepath=str(RENDERS/(name.lower()+".png"))
+    bpy.ops.render.render(write_still=True)
+# Dedicated action-pose frame.
+scene.frame_set(13)
+cam=camera("Review_ACTION",(cx-size.z*2,cy-size.z*2,z(.55)),target,size.z*1.4)
+scene.camera=cam; scene.render.filepath=str(RENDERS/"action.png")
+bpy.ops.render.render(write_still=True)
+
 # Export the source-derived, skinned model and all named actions.
 OUT.parent.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action="DESELECT")
