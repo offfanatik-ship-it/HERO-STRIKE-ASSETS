@@ -1,0 +1,243 @@
+extends CharacterBody3D
+## Lightweight enemy fighter that uses an actual roster GLB and attacks the player.
+
+signal defeated(enemy: Node)
+
+const MOVE_SPEED := 3.15
+const GRAVITY := 18.0
+const MAX_HEALTH := 115.0
+
+var character_id := ""
+var model_path := ""
+var target: CharacterBody3D
+var health := MAX_HEALTH
+var _dead := false
+var _attack_cooldown := 1.1
+var _animation_player: AnimationPlayer
+var _active_animation := ""
+var _visual_root: Node3D
+var _weapon_pivot: Node3D
+var _health_fill: MeshInstance3D
+var _display_name := ""
+
+func setup(hero_id: String, glb_path: String, player_target: CharacterBody3D) -> void:
+	character_id = hero_id
+	model_path = glb_path
+	target = player_target
+	_display_name = hero_id.replace("-", " ").to_upper()
+
+func _ready() -> void:
+	name = "Enemy_" + character_id
+	add_to_group("combat_enemy")
+	collision_layer = 1
+	collision_mask = 1
+	_add_collision()
+	_add_health_display()
+	_load_model()
+
+func _add_collision() -> void:
+	var collision := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.36
+	capsule.height = 1.78
+	collision.shape = capsule
+	collision.position.y = 0.89
+	add_child(collision)
+
+func _add_health_display() -> void:
+	var label := Label3D.new()
+	label.name = "EnemyName"
+	label.text = _display_name
+	label.font_size = 30
+	label.pixel_size = 0.006
+	label.position.y = 2.35
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.modulate = Color(1.0, 0.52, 0.46)
+	add_child(label)
+
+	var bar_root := Node3D.new()
+	bar_root.name = "EnemyHealthBar"
+	bar_root.position.y = 2.12
+	bar_root.scale = Vector3(0.75, 0.75, 0.75)
+	add_child(bar_root)
+	var background := MeshInstance3D.new()
+	var back_mesh := BoxMesh.new()
+	back_mesh.size = Vector3(1.25, 0.10, 0.035)
+	background.mesh = back_mesh
+	var back_material := StandardMaterial3D.new()
+	back_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	back_material.albedo_color = Color(0.08, 0.035, 0.045)
+	background.material_override = back_material
+	bar_root.add_child(background)
+
+	_health_fill = MeshInstance3D.new()
+	_health_fill.name = "HealthFill"
+	var fill_mesh := BoxMesh.new()
+	fill_mesh.size = Vector3(1.18, 0.065, 0.045)
+	_health_fill.mesh = fill_mesh
+	var fill_material := StandardMaterial3D.new()
+	fill_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fill_material.albedo_color = Color(1.0, 0.13, 0.19)
+	_health_fill.material_override = fill_material
+	_health_fill.position.z = 0.025
+	bar_root.add_child(_health_fill)
+
+func _load_model() -> void:
+	if model_path.is_empty() or not FileAccess.file_exists(model_path):
+		push_error("Combat enemy model is missing: " + character_id)
+		queue_free()
+		return
+	var document := GLTFDocument.new()
+	var state := GLTFState.new()
+	var error := document.append_from_file(ProjectSettings.globalize_path(model_path), state)
+	if error != OK:
+		push_error("Cannot parse combat enemy GLB %s (code %d)." % [character_id, error])
+		queue_free()
+		return
+	var generated := document.generate_scene(state) as Node3D
+	if generated == null:
+		push_error("Combat enemy GLB did not create a scene: " + character_id)
+		queue_free()
+		return
+	_visual_root = Node3D.new()
+	_visual_root.name = "EnemyVisual"
+	add_child(_visual_root)
+	_visual_root.add_child(generated)
+	_fit_model(generated)
+	_find_animation_player(generated)
+	_weapon_pivot = CombatWeapon.new()
+	_weapon_pivot.setup(character_id)
+	_weapon_pivot.name = "EnemyWeapon"
+	_weapon_pivot.position = Vector3(0.42, 1.0, -0.22)
+	_weapon_pivot.rotation_degrees = Vector3(10, -12, -38)
+	add_child(_weapon_pivot)
+	_play_animation("idle")
+
+func _fit_model(model: Node3D) -> void:
+	var bounds := _model_bounds(model)
+	if bounds.size.y <= 0.001:
+		return
+	var factor := 1.68 / bounds.size.y
+	model.scale = Vector3.ONE * factor
+	model.position = Vector3(-bounds.position.x - bounds.size.x * 0.5, -bounds.position.y, -bounds.position.z - bounds.size.z * 0.5) * factor
+
+func _model_bounds(root: Node3D) -> AABB:
+	var result := AABB()
+	var valid := false
+	var pending: Array[Node] = [root]
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+			var mesh_node := node as MeshInstance3D
+			var relative := root.global_transform.affine_inverse() * mesh_node.global_transform
+			var box := mesh_node.get_aabb() * relative
+			result = box if not valid else result.merge(box)
+			valid = true
+		for child in node.get_children():
+			pending.append(child)
+	return result if valid else AABB()
+
+func _find_animation_player(root: Node) -> void:
+	var pending: Array[Node] = [root]
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		if node is AnimationPlayer and _animation_player == null:
+			_animation_player = node as AnimationPlayer
+		for child in node.get_children():
+			pending.append(child)
+
+func _play_animation(wanted: String) -> void:
+	if _animation_player == null:
+		return
+	var chosen := ""
+	for animation_name in _animation_player.get_animation_list():
+		var lower := animation_name.to_lower()
+		if wanted == "walk" and (lower.contains("walk") or lower.contains("run")):
+			chosen = animation_name
+			break
+		if wanted == "idle" and (lower.contains("idle") or lower.contains("stand")):
+			chosen = animation_name
+			break
+		if wanted == "attack" and (lower.contains("attack") or lower.contains("slash") or lower.contains("swing") or lower.contains("punch")):
+			chosen = animation_name
+			break
+	if not chosen.is_empty() and chosen != _active_animation:
+		_active_animation = chosen
+		_animation_player.play(chosen)
+
+func _physics_process(delta: float) -> void:
+	if _dead:
+		return
+	_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
+	if target == null or not is_instance_valid(target) or bool(target.get("_is_dead")):
+		velocity.x = move_toward(velocity.x, 0.0, MOVE_SPEED * delta)
+		velocity.z = move_toward(velocity.z, 0.0, MOVE_SPEED * delta)
+		_apply_gravity(delta)
+		move_and_slide()
+		return
+
+	var offset := target.global_position - global_position
+	offset.y = 0.0
+	var distance := offset.length()
+	var direction := offset.normalized() if distance > 0.01 else Vector3.ZERO
+	if distance > 2.15:
+		velocity.x = direction.x * MOVE_SPEED
+		velocity.z = direction.z * MOVE_SPEED
+		_play_animation("walk")
+		velocity.y = maxf(velocity.y, 0.0)
+		look_at(global_position + direction, Vector3.UP)
+	else:
+		velocity.x = move_toward(velocity.x, 0.0, MOVE_SPEED * 5.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, MOVE_SPEED * 5.0 * delta)
+		_play_animation("idle")
+		if _attack_cooldown <= 0.0:
+			_attack_player(direction)
+	_apply_gravity(delta)
+	move_and_slide()
+
+func _apply_gravity(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	else:
+		velocity.y = -0.12
+
+func _attack_player(direction: Vector3) -> void:
+	_attack_cooldown = 1.45
+	_play_animation("attack")
+	if _weapon_pivot != null:
+		var tween := create_tween()
+		tween.tween_property(_weapon_pivot, "rotation:z", deg_to_rad(80.0), 0.18)
+		tween.tween_property(_weapon_pivot, "rotation:z", deg_to_rad(-38.0), 0.24)
+	CombatVFX.spawn_slash(get_parent() as Node3D, global_position + Vector3.UP * 1.05 + direction * 0.9, direction, Color(1.0, 0.24, 0.22))
+	if target.has_method("receive_damage"):
+		target.call("receive_damage", 9.0, self)
+
+func receive_damage(amount: float, source: Node = null) -> void:
+	if _dead or amount <= 0.0:
+		return
+	health = maxf(0.0, health - amount)
+	_update_health_bar()
+	var away := Vector3.FORWARD
+	if source is Node3D:
+		away = (global_position - (source as Node3D).global_position).normalized()
+	CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.05 + away * 0.35, Color(0.95, 0.35, 0.28), 0.65)
+	if health <= 0.0:
+		_die()
+
+func _update_health_bar() -> void:
+	if _health_fill == null:
+		return
+	var ratio := clampf(health / MAX_HEALTH, 0.0, 1.0)
+	_health_fill.scale.x = ratio
+	_health_fill.position.x = -0.44 * (1.0 - ratio)
+
+func _die() -> void:
+	if _dead:
+		return
+	_dead = true
+	remove_from_group("combat_enemy")
+	defeated.emit(self)
+	CombatVFX.spawn_impact(get_parent() as Node3D, global_position + Vector3.UP * 1.0, Color(1.0, 0.42, 0.18), 1.4)
+	var tween := create_tween()
+	tween.tween_property(self, "scale", Vector3(0.01, 0.01, 0.01), 0.22)
+	tween.tween_callback(Callable(self, "queue_free"))
