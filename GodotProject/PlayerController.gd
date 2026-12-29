@@ -15,6 +15,8 @@ var _crouch_button: Control
 var _fire_button: Control
 var _attack_button: Control
 var _skill_button: Control
+var _block_button: Control
+var _dodge_button: Control
 var _weapon_pivot: Node3D
 var _combat_hud: CanvasLayer
 var _health := 100.0
@@ -25,6 +27,12 @@ var _enemies_alive := 0
 var _attack_cooldown := 0.0
 var _skill_cooldown := 0.0
 var _fire_cooldown := 0.0
+var _dodge_cooldown := 0.0
+var _dodge_time := 0.0
+var _dodge_direction := Vector3.ZERO
+var _combo_window := 0.0
+var _combo_count := 0
+var _blocking := false
 var _attack_pose_time := 0.0
 var _action_animation_until := 0.0
 var _is_dead := false
@@ -112,6 +120,8 @@ func _add_touch_controls() -> void:
     _fire_button = _create_action_button(safe_area, "fire", "ОГОНЬ", Vector2(0.91, 0.86), Color(0.62, 0.10, 0.12, 0.96))
     _attack_button = _create_combat_button(safe_area, "attack", "УДАР", Vector2(0.72, 0.57), 92.0, Color(0.72, 0.22, 0.12, 0.96))
     _skill_button = _create_combat_button(safe_area, "skill", "СУПЕР", Vector2(0.86, 0.45), 96.0, Color(0.35, 0.18, 0.88, 0.97))
+    _block_button = _create_combat_button(safe_area, "block", "БЛОК", Vector2(0.57, 0.69), 76.0, Color(0.12, 0.42, 0.72, 0.96))
+    _dodge_button = _create_combat_button(safe_area, "dodge", "УКЛОН", Vector2(0.57, 0.85), 76.0, Color(0.12, 0.58, 0.42, 0.96))
     _jump_button.action_pressed.connect(_on_action_pressed)
     _crouch_button.action_pressed.connect(_on_action_pressed)
     _crouch_button.action_released.connect(_on_action_released)
@@ -119,6 +129,9 @@ func _add_touch_controls() -> void:
     _fire_button.action_released.connect(_on_action_released)
     _attack_button.action_pressed.connect(_on_action_pressed)
     _skill_button.action_pressed.connect(_on_action_pressed)
+    _block_button.action_pressed.connect(_on_action_pressed)
+    _block_button.action_released.connect(_on_action_released)
+    _dodge_button.action_pressed.connect(_on_action_pressed)
     var look_hint := Label.new()
     look_hint.name = "CameraLookHint"
     look_hint.text = "ПОВОРОТ КАМЕРЫ"
@@ -433,6 +446,11 @@ func _physics_process(delta: float) -> void:
     _attack_cooldown = maxf(0.0, _attack_cooldown - delta)
     _skill_cooldown = maxf(0.0, _skill_cooldown - delta)
     _fire_cooldown = maxf(0.0, _fire_cooldown - delta)
+    _dodge_cooldown = maxf(0.0, _dodge_cooldown - delta)
+    _dodge_time = maxf(0.0, _dodge_time - delta)
+    _combo_window = maxf(0.0, _combo_window - delta)
+    if _combo_window <= 0.0:
+        _combo_count = 0
     _action_animation_until = maxf(0.0, _action_animation_until - delta)
     if _is_dead:
         velocity = Vector3.ZERO
@@ -444,9 +462,13 @@ func _physics_process(delta: float) -> void:
     var right := global_transform.basis.x
     var direction := (right * input_vector.x + forward * -input_vector.y).normalized()
     _locomotion_speed = direction.length() * (MOVE_SPEED if direction.length() > 0.01 else 0.0)
-    var movement_speed := MOVE_SPEED * (0.55 if _crouching else 1.0)
-    velocity.x = direction.x * movement_speed
-    velocity.z = direction.z * movement_speed
+    var movement_speed := MOVE_SPEED * (0.55 if _crouching else (0.72 if _blocking else 1.0))
+    if _dodge_time > 0.0:
+        velocity.x = _dodge_direction.x * 10.5
+        velocity.z = _dodge_direction.z * 10.5
+    else:
+        velocity.x = direction.x * movement_speed
+        velocity.z = direction.z * movement_speed
     if _crouching:
         _locomotion_speed *= 0.55
     if not is_on_floor():
@@ -557,6 +579,11 @@ func _on_action_pressed(action: String) -> void:
             _perform_melee_attack()
         "skill":
             _perform_special_attack()
+        "block":
+            _blocking = true
+            _play_combat_animation("block")
+        "dodge":
+            _perform_dodge()
 
 func _on_action_released(action: String) -> void:
     match action:
@@ -564,9 +591,24 @@ func _on_action_released(action: String) -> void:
             _crouching = false
         "fire":
             _fire_held = false
+        "block":
+            _blocking = false
+
+func _perform_dodge() -> void:
+    if _is_dead or _dodge_cooldown > 0.0 or not is_on_floor():
+        return
+    var input_vector: Vector2 = _joystick.call("get_value") if is_instance_valid(_joystick) else Vector2.ZERO
+    var forward := -global_transform.basis.z.normalized()
+    var right := global_transform.basis.x.normalized()
+    var intended := (right * input_vector.x + forward * -input_vector.y)
+    _dodge_direction = intended.normalized() if intended.length() > 0.1 else forward
+    _dodge_time = 0.20
+    _dodge_cooldown = 1.35
+    _blocking = false
+    _play_combat_animation("dodge")
 
 func _touch_over_action_button(screen_position: Vector2) -> bool:
-    for control in [_jump_button, _crouch_button, _fire_button, _attack_button, _skill_button]:
+    for control in [_jump_button, _crouch_button, _fire_button, _attack_button, _skill_button, _block_button, _dodge_button]:
         if is_instance_valid(control) and control.get_global_rect().has_point(screen_position):
             return true
     return false
@@ -615,7 +657,13 @@ func _perform_melee_attack() -> void:
         return
     _attack_cooldown = 0.62
     _attack_pose_time = 0.42
-    _play_combat_animation("attack")
+    _combo_count = _combo_count + 1 if _combo_window > 0.0 else 1
+    _combo_window = 1.05
+    var is_combo_finisher := _combo_count >= 3
+    if is_combo_finisher:
+        _combo_count = 0
+        _combo_window = 0.0
+    _play_combat_animation("combo" if is_combo_finisher else "attack")
     _swing_weapon()
     var forward := -global_transform.basis.z.normalized()
     var hit_count := 0
@@ -630,7 +678,7 @@ func _perform_melee_attack() -> void:
             continue
         if forward.dot(flat_offset.normalized()) < 0.12:
             continue
-        candidate.call("receive_damage", 34.0, self)
+        candidate.call("receive_damage", 48.0 if is_combo_finisher else 34.0, self)
         hit_count += 1
     var tint := _hero_energy_color()
     CombatVFX.spawn_slash(get_parent() as Node3D, global_position + Vector3.UP * 1.08 + forward * 1.0, forward, tint)
@@ -733,12 +781,14 @@ func _update_combat_pose(delta: float) -> void:
 func receive_damage(amount: float, _source: Node = null) -> void:
     if _is_dead or amount <= 0.0:
         return
-    _health = maxf(0.0, _health - amount)
+    var applied_damage := amount * (0.35 if _blocking else 1.0)
+    _health = maxf(0.0, _health - applied_damage)
     if _combat_hud != null:
         _combat_hud.call("update_health", _health, _max_health)
     if _health <= 0.0:
         _is_dead = true
         _fire_held = false
+        _blocking = false
         _play_combat_animation("death")
         show_combat_message("ТЫ ПОВЕРЖЕН", Color(1.0, 0.2, 0.18))
     else:
