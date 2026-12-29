@@ -4,6 +4,7 @@ on:
     branches: [hero-strike-cloud-site, combat-animations]
     paths:
       - ".github/workflows/inspect-sung-jin-woo-hierarchy.yml"
+      - "tools/inspect_sung_jin_woo_spatial.py"
   workflow_dispatch:
 permissions:
   contents: read
