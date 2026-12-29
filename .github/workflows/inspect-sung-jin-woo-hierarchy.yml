@@ -15,6 +15,10 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout spatial inspection script
+        uses: actions/checkout@v4
+        with:
+          ref: combat-animations
       - name: Download model
         run: |
           set -euo pipefail
