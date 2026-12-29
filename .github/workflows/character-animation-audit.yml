@@ -6,6 +6,8 @@ on:
       - '.github/workflows/character-animation-audit.yml'
       - 'tools/audit_glb_animations.py'
       - 'tools/analyze_character_rigs.py'
+      - 'tools/build_character_roster.py'
+      - 'tools/export_character_glb.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,13 +31,14 @@ jobs:
           echo "INSTALL_PHASE apt-update start $(date -u +%FT%TZ)"
           timeout --signal=TERM --kill-after=30s 8m sudo apt-get update -o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30
           echo "INSTALL_PHASE blender start $(date -u +%FT%TZ)"
-          timeout --signal=TERM --kill-after=30s 12m sudo apt-get install -y --no-install-recommends blender
+          timeout --signal=TERM --kill-after=30s 12m sudo apt-get install -y --no-install-recommends blender python3-numpy
           echo "INSTALL_PHASE gltf-transform start $(date -u +%FT%TZ)"
           timeout --signal=TERM --kill-after=30s 5m npm install --global --no-audit --no-fund @gltf-transform/cli@4.2.1
           echo "INSTALL_PHASE verification start $(date -u +%FT%TZ)"
           command -v blender
           command -v gltf-transform
-          blender --background --python-expr "import bpy; print('BLENDER_READY', bpy.app.version_string)"
+          echo 'PYTHONPATH=/usr/lib/python3/dist-packages' >> "$GITHUB_ENV"
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python-expr "import bpy, numpy; print('BLENDER_READY', bpy.app.version_string, 'NUMPY_READY', numpy.__version__)"
           gltf-transform --version
           echo "INSTALL_PHASE complete $(date -u +%FT%TZ)"
       - name: Download original eight-character sources
