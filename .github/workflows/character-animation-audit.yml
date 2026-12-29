@@ -8,6 +8,7 @@ on:
       - 'tools/analyze_character_rigs.py'
       - 'tools/build_character_roster.py'
       - 'tools/export_character_glb.py'
+      - 'tools/rig_unskinned_characters.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -94,6 +95,31 @@ jobs:
               shutil.copy2(model, out / f"{character_id}.glb")
           print("Prepared all 8 original/prepared GLBs for animation audit")
           PY
+      - name: Generate humanoid rigs for unskinned roster characters
+        run: |
+          set -euo pipefail
+          mkdir -p build/rigged-characters
+          for hero in albedo gabimaru naruto saitama; do
+            input="build/character-audit/${hero}.glb"
+            output="build/rigged-characters/${hero}.glb"
+            test -s "$input"
+            PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/rig_unskinned_characters.py -- --input "$input" --output "$output"
+            test -s "$output"
+            cp "$output" "$input"
+          done
+          python3 tools/analyze_character_rigs.py --characters-dir build/character-audit --output build/character-rig-profile.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("build/character-rig-profile.json")
+          report=json.loads(p.read_text(encoding="utf-8"))
+          unskinned=[c["file"] for c in report["characters"] if c["rig_class"] != "skinned"]
+          if unskinned:
+              raise SystemExit("Humanoid rigging incomplete; still unskinned: " + ", ".join(unskinned))
+          if len(report["characters"]) != 8:
+              raise SystemExit("Expected exactly eight rigged roster models")
+          print("ALL_EIGHT_CHARACTER_MODELS_SKINNED")
+          PY
       - name: Analyze character skeleton and mesh rig readiness
         run: |
           set -euo pipefail
@@ -117,6 +143,7 @@ jobs:
           path: |
             build/character-animation-audit.json
             build/character-rig-profile.json
+            build/rigged-characters/*.glb
             build/roster/roster-build-report.json
             source/cc0-animations/**/LICENSE*
             source/cc0-animations/**/README*
