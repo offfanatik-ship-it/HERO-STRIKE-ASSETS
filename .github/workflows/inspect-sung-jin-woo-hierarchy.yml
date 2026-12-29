@@ -5,6 +5,7 @@ on:
     paths:
       - ".github/workflows/inspect-sung-jin-woo-hierarchy.yml"
       - "tools/inspect_sung_jin_woo_spatial.py"
+      - "tools/render_sung_jin_woo_rig.py"
   workflow_dispatch:
 permissions:
   contents: read
@@ -35,11 +36,26 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/inspect_sung_jin_woo_spatial.py --target model.glb --motion source/cc0-animations/GLB/Idle_relaxed.glb --output sung-jin-woo-spatial-profile.json
+      - name: Install Blender for visual rig inspection
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+      - name: Render model and armature overlays
+        run: |
+          set -euo pipefail
+          blender --background --python tools/render_sung_jin_woo_rig.py -- --target model.glb --output-dir jinwoo-rig-renders
       - name: Upload global rest-pose profile
         uses: actions/upload-artifact@v4
         with:
           name: SUNG-JIN-WOO-SPATIAL-REST-POSE
           path: sung-jin-woo-spatial-profile.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload Blender rig renders and armature report
+        uses: actions/upload-artifact@v4
+        with:
+          name: SUNG-JIN-WOO-BLENDER-RIG-RENDERS
+          path: jinwoo-rig-renders/*
           if-no-files-found: error
           retention-days: 30
       - name: Report node hierarchy and local transforms
