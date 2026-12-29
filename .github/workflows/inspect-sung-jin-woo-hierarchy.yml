@@ -43,7 +43,7 @@ jobs:
       - name: Render model and armature overlays
         run: |
           set -euo pipefail
-          blender --background --python tools/render_sung_jin_woo_rig.py -- --target model.glb --output-dir jinwoo-rig-renders
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/render_sung_jin_woo_rig.py -- --target model.glb --output-dir jinwoo-rig-renders
       - name: Upload global rest-pose profile
         uses: actions/upload-artifact@v4
         with:
