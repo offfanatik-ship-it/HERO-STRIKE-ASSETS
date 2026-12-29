@@ -220,6 +220,7 @@ for name,loc,tgt,scale,frame in views:
     scene.render.filepath=str(RENDERS/(name.lower()+".png"))
     bpy.ops.render.render(write_still=True)
 # Dedicated action-pose frame.
+rig.animation_data.action=bpy.data.actions.get("HS_Attack")
 scene.frame_set(13)
 cam=camera("Review_ACTION",(cx-size.z*2,cy-size.z*2,z(.55)),target,size.z*1.4)
 scene.camera=cam; scene.render.filepath=str(RENDERS/"action.png")
@@ -232,7 +233,7 @@ for obj in meshes+[rig]: obj.select_set(True)
 bpy.context.view_layer.objects.active=rig
 bpy.ops.export_scene.gltf(filepath=str(OUT),export_format="GLB",export_animations=True,
     export_skins=True,export_materials="EXPORT",export_image_format="AUTO",
-    export_apply=False,export_nla_strips=True,export_yup=True)
+    export_apply=False,export_animation_mode='ACTIONS',export_nla_strips=False,export_yup=True)
 if not OUT.is_file() or OUT.stat().st_size<10000:
     raise SystemExit("Naruto GLB export failed or is implausibly small")
 
