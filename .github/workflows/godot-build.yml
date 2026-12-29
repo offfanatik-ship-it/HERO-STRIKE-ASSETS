@@ -192,10 +192,15 @@ jobs:
                   return
               # Install the selected hero and four real opponent models before the
               # scene starts, matching the game's mandatory cloud-resource contract.
-              Settings.set_selected_character("sung-jin-woo")
+              var settings := root.get_node_or_null("Settings")
+              var character_service := root.get_node_or_null("CloudCharacterService")
+              if settings == null or character_service == null:
+                  _fail(24, "Settings or CloudCharacterService autoload is unavailable in combat smoke test.")
+                  return
+              settings.call("set_selected_character", "sung-jin-woo")
               var combat_test_roster: Array[String] = ["sung-jin-woo", "saitama", "yuji-itadori", "meliodas", "gabimaru"]
               for hero_id in combat_test_roster:
-                  var hero_path: String = await CloudCharacterService.ensure_character(hero_id)
+                  var hero_path: String = await character_service.call("ensure_character", hero_id)
                   if hero_path.is_empty() or not FileAccess.file_exists(hero_path):
                       _fail(19, "Combat smoke test could not install real hero GLB: " + hero_id)
                       return
