@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a rigging/retargeting feasibility matrix for the eight HERO STRIKE characters."""
+"""Build a rigging/retargeting feasibility matrix for the eight HERO STRIKE characters. CI profile pass."""
 from __future__ import annotations
 import argparse, json
 from pathlib import Path
