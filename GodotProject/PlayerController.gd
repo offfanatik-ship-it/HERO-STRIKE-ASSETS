@@ -20,6 +20,8 @@ var _combat_hud: CanvasLayer
 var _health := 100.0
 var _max_health := 100.0
 var _combat_kills := 0
+var _current_wave := 1
+var _enemies_alive := 0
 var _attack_cooldown := 0.0
 var _skill_cooldown := 0.0
 var _fire_cooldown := 0.0
@@ -485,6 +487,14 @@ func _apply_bone_group(group_name: String, angle: float) -> void:
         skeleton.set_bone_pose_rotation(index, base * Quaternion(Vector3.RIGHT, angle))
 
 func _input(event: InputEvent) -> void:
+    if event is InputEventKey and event.pressed and not event.echo:
+        match event.keycode:
+            KEY_J:
+                _perform_melee_attack()
+            KEY_K:
+                _perform_special_attack()
+            KEY_L:
+                _fire_energy_projectile()
     if event is InputEventScreenTouch and event.pressed and _touch_over_action_button(event.position):
         return
     if event is InputEventScreenDrag and _touch_over_action_button(event.position):
@@ -712,14 +722,17 @@ func receive_damage(amount: float, _source: Node = null) -> void:
 
 func register_combat_kill() -> void:
     _combat_kills += 1
+    _enemies_alive = get_tree().get_nodes_in_group("combat_enemy").size()
     if _combat_hud != null:
-        _combat_hud.update_objective(1, get_tree().get_nodes_in_group("combat_enemy").size(), _combat_kills)
+        _combat_hud.update_objective(_current_wave, _enemies_alive, _combat_kills)
 
 
 func update_battle_status(wave: int, enemies_alive: int, kills: int) -> void:
+    _current_wave = wave
+    _enemies_alive = enemies_alive
     _combat_kills = kills
     if _combat_hud != null:
-        _combat_hud.update_objective(wave, enemies_alive, kills)
+        _combat_hud.update_objective(_current_wave, _enemies_alive, _combat_kills)
 
 
 func show_combat_message(message: String, color: Color = Color(1.0, 0.88, 0.48)) -> void:
