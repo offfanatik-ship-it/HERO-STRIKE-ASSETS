@@ -149,34 +149,109 @@ func _load_character_portrait(character_id: String, viewport: SubViewport, stage
 	_cards[character_id].loading = true
 	var model_path := CloudCharacterService.get_character_path(character_id)
 	if model_path.is_empty() or not FileAccess.file_exists(model_path):
-		_status.text = "Портрет %s пока недоступен. Повторите загрузку базовых ресурсов." % character_id
+		_status.text = "Портрет %s недоступен: базовая модель не найдена." % character_id
 		_cards[character_id].loading = false
 		return
 	var document := GLTFDocument.new()
 	var state := GLTFState.new()
-	var error := document.append_from_file(model_path, state)
+	var error := document.append_from_file(ProjectSettings.globalize_path(model_path), state)
 	if error != OK:
-		_status.text = "Не удалось открыть настоящую модель %s (код %d)." % [character_id, error]
+		_status.text = "Ошибка чтения модели %s (код %d)." % [character_id, error]
 		_cards[character_id].loading = false
 		return
 	var model := document.generate_scene(state) as Node3D
 	if model == null:
-		_status.text = "Модель %s не создала сцену для портрета." % character_id
+		_status.text = "Модель %s не создала 3D-сцену." % character_id
 		_cards[character_id].loading = false
 		return
-	model.name = "ActualCharacterModel"
+	model.name = "Actual_" + character_id
 	stage.add_child(model)
 	await get_tree().process_frame
 	var bounds := _collect_bounds(model, model)
-	if bounds.size.length() > 0.001:
-		var center := bounds.position + bounds.size * 0.5
-		var height := maxf(bounds.size.y, 0.5)
-		camera.position = center + Vector3(0, height * 0.08, maxf(height * 1.35, 1.2))
-		camera.look_at(center, Vector3.UP)
-		camera.fov = 34.0
+	if bounds.size.length() <= 0.001 or bounds.size.y <= 0.001:
+		_status.text = "У модели %s не найдена геометрия." % character_id
+		model.queue_free()
+		_cards[character_id].loading = false
+		return
+	# Normalize the complete mesh bounds, not only the model root origin.
+	var target_height := 2.05
+	var scale_factor := target_height / bounds.size.y
+	model.scale = Vector3.ONE * scale_factor
+	model.position = -bounds.get_center() * scale_factor
+	# Keep every body part inside the portrait, including wide poses and accessories.
+	var normalized_size := bounds.size * scale_factor
+	var vertical_half_fov := deg_to_rad(30.0 * 0.5)
+	var aspect := float(viewport.size.x) / maxf(1.0, float(viewport.size.y))
+	var horizontal_half_fov := atan(tan(vertical_half_fov) * aspect)
+	var fit_height := (normalized_size.y * 0.5) / maxf(0.01, tan(vertical_half_fov))
+	var fit_width := (normalized_size.x * 0.5) / maxf(0.01, tan(horizontal_half_fov))
+	var fit_depth := normalized_size.z * 0.5
+	var camera_distance := maxf(maxf(fit_height, fit_width), fit_depth) * 1.48 + 0.28
+	var target := Vector3.ZERO
+	camera.fov = 30.0
+	camera.position = target + Vector3(0.0, 0.0, camera_distance)
+	camera.look_at(target, Vector3.UP)
+	_apply_missing_material_fallbacks(model, character_id)
+	_start_portrait_animation(model)
 	_cards[character_id].loaded = true
 	_cards[character_id].loading = false
 	_update_selection_state()
+
+func _apply_missing_material_fallbacks(root: Node, character_id: String) -> void:
+	# Preserve every valid imported texture/material. Only tint surfaces that
+	# arrived as plain white untextured defaults (common in the Albedo/Naruto archives).
+	var fallback := Color(0.88, 0.76, 0.58)
+	if character_id == "naruto":
+		fallback = Color(0.95, 0.48, 0.16)
+	elif character_id == "albedo":
+		fallback = Color(0.78, 0.76, 0.72)
+	var nodes: Array[Node] = [root]
+	while not nodes.is_empty():
+		var node: Node = nodes.pop_back()
+		if node is MeshInstance3D:
+			var mesh_instance := node as MeshInstance3D
+			if mesh_instance.mesh != null:
+				for surface in range(mesh_instance.mesh.get_surface_count()):
+					var material := mesh_instance.get_active_material(surface)
+					if material == null:
+						var generated := StandardMaterial3D.new()
+						generated.albedo_color = fallback
+						mesh_instance.set_surface_override_material(surface, generated)
+					elif material is StandardMaterial3D:
+						var standard := material as StandardMaterial3D
+						if standard.albedo_texture == null and standard.albedo_color.r > 0.94 and standard.albedo_color.g > 0.94 and standard.albedo_color.b > 0.94:
+							var replacement := standard.duplicate() as StandardMaterial3D
+							replacement.albedo_color = fallback
+							mesh_instance.set_surface_override_material(surface, replacement)
+		for child in node.get_children():
+			nodes.append(child)
+
+func _start_portrait_animation(root: Node3D) -> void:
+	var nodes: Array[Node] = [root]
+	var player: AnimationPlayer
+	while not nodes.is_empty():
+		var node: Node = nodes.pop_back()
+		if node is AnimationPlayer and player == null:
+			player = node as AnimationPlayer
+		for child in node.get_children():
+			nodes.append(child)
+	if player != null:
+		var selected := ""
+		for animation_name in player.get_animation_list():
+			var lowered := animation_name.to_lower()
+			if lowered.contains("idle") or lowered.contains("stand") or lowered.contains("breath"):
+				selected = animation_name
+				break
+		if selected.is_empty() and not player.get_animation_list().is_empty():
+			selected = player.get_animation_list()[0]
+		if not selected.is_empty():
+			player.play(selected)
+			return
+	# Keep the portrait alive even when the source has no animation clips.
+	var tween := root.create_tween().set_loops()
+	tween.tween_property(root, "rotation:y", 0.10, 2.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(root, "rotation:y", -0.10, 2.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
 
 func _collect_bounds(root: Node3D, current: Node) -> AABB:
 	var result := AABB()
