@@ -9,6 +9,7 @@ on:
       - 'tools/analyze_character_rigs.py'
       - 'tools/build_animation_retarget_map.py'
       - 'tools/validate_animation_retarget.py'
+      - 'tools/inspect_gltf_retarget_scene.py'
       - 'tools/build_character_roster.py'
       - 'tools/export_character_glb.py'
       - 'tools/rig_unskinned_characters.py'
@@ -198,6 +199,12 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/validate_animation_retarget.py --profile build/character-rig-profile.json --mapping build/character-retarget-map.json --output build/character-retarget-validation.json
+      - name: Probe Blender import for first real pose retarget (Ichigo)
+        run: |
+          set -Eeuo pipefail
+          mkdir -p build/retarget-probe
+          PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/inspect_gltf_retarget_scene.py -- --target build/character-audit/ichigo.glb --motion source/cc0-animations/GLB/Idle_relaxed.glb --output build/retarget-probe/ichigo-idle-import.json
+          test -s build/retarget-probe/ichigo-idle-import.json
       - name: Upload animation audit
         uses: actions/upload-artifact@v4
         with:
@@ -207,6 +214,7 @@ jobs:
             build/character-rig-profile.json
             build/character-retarget-map.json
             build/character-retarget-validation.json
+            build/retarget-probe/*.json
             build/rigged-characters/*.glb
             build/character-audit/*.glb
             build/roster/roster-build-report.json
