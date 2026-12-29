@@ -129,6 +129,16 @@ def main():
         if not path.is_file() or path.stat().st_size<1000:
             raise SystemExit(f"Pose render missing or empty: {path}")
         renders.append(str(path))
+    peak_rms=max(v["rms"] for v in metrics.values())
+    peak_vertex=max(v["peak"] for v in metrics.values())
+    # Retargeting must not explode or scatter a character. A non-zero displacement
+    # alone is insufficient: the previous audit accepted detached mesh fragments.
+    if peak_rms > 0.15 or peak_vertex > 1.0:
+        raise SystemExit(
+            f"{a.character}: deformation is outside safe visual bounds "
+            f"(peak_rms={peak_rms:.6f}, peak_vertex={peak_vertex:.6f}); "
+            "rejecting retarget instead of reporting a false pass"
+        )
     report={
       "status":"visual_pose_renders_created",
       "blender":bpy.app.version_string,
