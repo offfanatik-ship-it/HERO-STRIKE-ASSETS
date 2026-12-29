@@ -19,7 +19,7 @@ def evaluated_vertices(meshes, depsgraph):
         mesh = ev.to_mesh()
         try:
             # Deterministic sampling bounds memory while retaining broad body coverage.
-            step = max(1, len(mesh.vertices)//2500)
+            step = max(1, int(len(mesh.vertices) // 2500))
             coords = []
             for v in mesh.vertices[::step]:
                 p = ev.matrix_world @ v.co
@@ -81,7 +81,7 @@ def main():
     points=[]
     for obj in meshes:
         ev=obj.evaluated_get(depsgraph); me=ev.to_mesh()
-        points.extend([ev.matrix_world @ v.co for v in me.vertices[::max(1,len(me.vertices)//1000)]])
+        points.extend([ev.matrix_world @ v.co for v in me.vertices[::max(1,int(len(me.vertices)//1000))]])
         ev.to_mesh_clear()
     if not points: raise SystemExit("No evaluated mesh vertices available for render")
     lo=Vector((min(p.x for p in points),min(p.y for p in points),min(p.z for p in points)))
