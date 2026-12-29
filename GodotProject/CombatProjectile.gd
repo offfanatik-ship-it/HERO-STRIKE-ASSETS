@@ -7,6 +7,7 @@ var damage := 18.0
 var speed := 23.0
 var tint := Color(0.25, 0.78, 1.0)
 var source: Node
+var spawn_origin := Vector3.ZERO
 var life_left := 3.0
 var _spent := false
 
@@ -22,6 +23,7 @@ func configure(origin: Vector3, travel_direction: Vector3, team: String, damage_
 
 func _ready() -> void:
 	name = "EnergyProjectile"
+	global_position = spawn_origin
 	collision_layer = 0
 	collision_mask = 1
 	monitoring = true
