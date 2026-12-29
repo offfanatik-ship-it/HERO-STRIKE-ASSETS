@@ -18,6 +18,9 @@ on:
       - 'tools/build_character_roster.py'
       - 'tools/export_character_glb.py'
       - 'tools/rig_unskinned_characters.py'
+      - 'GodotProject/**/*.gd'
+      - 'GodotProject/**/*.tscn'
+      - 'GodotProject/project.godot'
   workflow_dispatch:
 permissions:
   contents: read
@@ -214,7 +217,7 @@ jobs:
           # do not invent bone aliases. The other seven are processed in the same audit run.
           for hero in albedo gabimaru ichigo meliodas naruto saitama yuji-itadori; do
             echo "ROSTER_RETARGET_START $hero"
-            PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/retarget_gltf_nodes_to_armature.py -- --character "$hero" --target "build/character-audit/$hero.glb" --motion source/cc0-animations/GLB/Idle_relaxed.glb --mapping build/character-retarget-map.json --output "build/retarget-test/$hero-idle-retarget.glb" --report "build/retarget-test/$hero-idle-retarget.json"
+            PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/retarget_gltf_nodes_to_armature.py -- --character "$hero" --target "build/character-audit/$hero.glb" --motion source/cc0-animations/GLB/Idle_relaxed.glb --mapping build/character-retarget-map.json --output "build/retarget-test/${hero}-idle-retarget.glb" --report "build/retarget-test/${hero}-idle-retarget.json"
             test -s "build/retarget-test/$hero-idle-retarget.glb"
             PYTHONPATH=/usr/lib/python3/dist-packages blender --background --python tools/validate_retargeted_glb_visual.py -- --character "$hero" --input "build/retarget-test/$hero-idle-retarget.glb" --out-dir "build/retarget-validation/$hero"
             test -s "build/retarget-validation/$hero/$hero-visual-validation.json"
