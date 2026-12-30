@@ -137,10 +137,21 @@ scene=bpy.context.scene; scene.render.engine=('BLENDER_EEVEE_NEXT' if 'BLENDER_E
 world=bpy.data.worlds.new('Naruto Studio') if not bpy.data.worlds else bpy.data.worlds[0]; scene.world=world; world.use_nodes=True; world.node_tree.nodes['Background'].inputs[0].default_value=(.045,.05,.07,1)
 for n,loc,power,size in [('Key',(-3,-4,5),900,4),('Fill',(3,-2,3),500,3),('Rim',(0,3,4),1100,3)]:
  d=bpy.data.lights.new(n,'AREA'); o=bpy.data.objects.new(n,d); bpy.context.collection.objects.link(o); o.location=loc; d.energy=power; d.shape='DISK'; d.size=size; o.rotation_euler=(Vector((0,0,1))-o.location).to_track_quat('-Z','Y').to_euler()
-rig.hide_render=True
+rig.hide_render=False
 def cam(label,loc,target,scale):
  d=bpy.data.cameras.new(label); c=bpy.data.objects.new(label,d); bpy.context.collection.objects.link(c); c.location=loc; c.rotation_euler=(Vector(target)-c.location).to_track_quat('-Z','Y').to_euler(); d.type='ORTHO'; d.ortho_scale=scale; scene.camera=c; scene.render.filepath=os.path.join(args.renders,label+'.png'); bpy.ops.render.render(write_still=True)
 for label,loc,target,scale in [('FRONT',(0,-5,1),(0,0,1),2.15),('SIDE',(5,0,1),(0,0,1),2.15),('BACK',(0,5,1),(0,0,1),2.15),('THREE_QUARTER',(3,-5,1),(0,0,1),2.15),('FACE',(0,-3,1.68),(0,0,1.68),.62)]:cam(label,loc,target,scale)
+# Render a real combat pose (not a static placeholder).
+scene.frame_set(1)
+for pb in rig.pose.bones:
+ pb.rotation_mode='XYZ'
+ if pb.name=='upper_arm.R': pb.rotation_euler=(-1.05,0,0)
+ elif pb.name=='forearm.R': pb.rotation_euler=(-.75,0,0)
+ elif pb.name=='upper_arm.L': pb.rotation_euler=(.35,0,0)
+ elif pb.name=='spine': pb.rotation_euler=(0,0,-.18)
+scene.frame_set(1); bpy.context.view_layer.update()
+cam('COMBAT_POSE',(2.8,-4.5,1.45),(0,0,1.02),2.15)
+
 bpy.ops.object.select_all(action='DESELECT'); rig.select_set(True)
 for ob in scene.objects:
  if ob.type=='MESH':ob.select_set(True)
