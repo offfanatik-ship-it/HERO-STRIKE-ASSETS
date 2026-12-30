@@ -14,8 +14,12 @@ renders=out/"renders"
 renders.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action="SELECT"); bpy.ops.object.delete(use_global=False)
 # Load MPFB2 directly from its official source distribution (src/ is on sys.path).
-mpfb = importlib.import_module("bl_ext.user_default.mpfb")
-mpfb.register()
+import addon_utils
+mpfb = addon_utils.enable("bl_ext.user_default.mpfb", default_set=True, persistent=True)
+if mpfb is None:
+    raise RuntimeError("Blender addon_utils could not enable the installed MPFB2 extension")
+if "bl_ext.user_default.mpfb" not in bpy.context.preferences.addons:
+    raise RuntimeError("MPFB2 enabled without an addon-preferences entry; refusing to build")
 HumanService = dyn("mpfb.services.humanservice", "HumanService")
 HumanObjectProperties = dyn("mpfb.entities.objectproperties", "HumanObjectProperties")
 human=HumanService.create_human()
