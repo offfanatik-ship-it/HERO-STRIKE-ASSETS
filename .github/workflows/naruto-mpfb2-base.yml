@@ -44,8 +44,8 @@ jobs:
           MPFB_EXT="$HOME/.config/blender/4.5/extensions/user_default/mpfb"
           mkdir -p "$(dirname "$MPFB_EXT")"
           cp -a "$MPFB_SRC/mpfb" "$MPFB_EXT"
-          cp "$MPFB_SRC/../blender_manifest.toml" "$MPFB_EXT/blender_manifest.toml" 2>/dev/null || true
-          blender --background --python-expr "import importlib; m=importlib.import_module('bl_ext.user_default.mpfb'); m.register(); print('MPFB2_REGISTERED', getattr(m, 'VERSION', 'version metadata unavailable'))"
+          test -f "$MPFB_EXT/blender_manifest.toml"
+          blender --background --python-expr "import bpy, addon_utils; repos=[(r.module, r.directory, r.enabled) for r in bpy.context.preferences.extensions.repos]; print('BLENDER_EXTENSION_REPOS', repos); m=addon_utils.enable('bl_ext.user_default.mpfb', default_set=True, persistent=True); assert m is not None, 'MPFB2 extension enable failed'; assert 'bl_ext.user_default.mpfb' in bpy.context.preferences.addons, 'MPFB2 addon preferences were not created'; print('MPFB2_REGISTERED', getattr(m, 'VERSION', 'version metadata unavailable'))"
       - name: Generate real MPFB2 male humanoid, rig and turnaround
         env:
           NARUTO_OUT: build/naruto/mpfb_base
