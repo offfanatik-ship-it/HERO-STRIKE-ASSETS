@@ -1,29 +1,7 @@
 {
   "schema_version": 1,
   "project": "HERO STRIKE 5V5",
-  "maps": [
-    {
-      "id": "morthea",
-      "title": "Morthéa Gothic Village",
-      "description": "Оригинальная ночная готическая деревня Morthéa: исходные здания, стены, ворота, деревья, фиолетовое освещение, туман и три светящихся водоёма.",
-      "version": "4.0.0",
-      "size": 39837872,
-      "sha256": "be49332833abd08b1a7add0fc2f20b2382f68ba63d7de48c322793b8ae08f7cb",
-      "archive_url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/Morthea-Low.zip",
-      "resource_pack": "Morthea-Low.pck",
-      "entry_scene": "res://scenes/maps/Morthea.tscn",
-      "files": [
-        {
-          "variant": "low",
-          "url": "https://github.com/offfanatik-ship-it/HERO-STRIKE-ASSETS/releases/download/hero-strike-roster-26/Morthea-Low.zip",
-          "size": 39837872,
-          "sha256": "be49332833abd08b1a7add0fc2f20b2382f68ba63d7de48c322793b8ae08f7cb"
-        }
-      ],
-      "resource_pack_size": 39837744,
-      "resource_pack_sha256": "62b5ac625a45ac631995d5d904cef3fa9f59a0e2d38b57cf55cc3880ec0b6c21"
-    }
-  ],
+  "maps": [],
   "characters": [
     {
       "id": "saitama",
